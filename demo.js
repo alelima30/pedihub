@@ -160,7 +160,7 @@ function semear(){
                  crediario:true, mensagens_mes:100}},
       {codigo:'individual', nome:'Essencial',    maxProfissionais:3,  precoMes:97,
        recursos:{loja:true, caixa:true, relatorios:true, cupons:true, aparencia:true,
-                 crediario:true, mensagens_mes:0}},
+                 crediario:false, mensagens_mes:0}},
       {codigo:'time',       nome:'Profissional', maxProfissionais:3,  precoMes:147,
        recursos:{loja:true, caixa:true, relatorios:true, cupons:true, aparencia:true,
                  crediario:true, mensagens_mes:1000}},

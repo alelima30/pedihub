@@ -10914,7 +10914,7 @@ update public.planos set
   recursos = (recursos - 'pedidos_mes') || jsonb_build_object(
     'loja', true, 'max_produtos', 1000, 'max_clientes', 20000,
     'caixa', true, 'relatorios', true, 'cupons', true, 'pacotes', false,
-    'aparencia', true, 'crediario', true,
+    'aparencia', true, 'crediario', false,
     'mensagens_mes', 0, 'lembrete_whatsapp', false)
  where codigo = 'individual';
 update public.planos set
@@ -10926,7 +10926,7 @@ update public.planos set
     'mensagens_mes', 1000, 'lembrete_whatsapp', true)
  where codigo = 'time';
 update public.planos e
-   set recursos = e.recursos || (t.recursos - 'mensagens_mes' - 'lembrete_whatsapp')
+   set recursos = e.recursos || (t.recursos - 'mensagens_mes' - 'lembrete_whatsapp' - 'crediario')
   from public.planos t
  where e.codigo = 'individual' and t.codigo = 'time';
 update public.planos set ativo = false

@@ -8,7 +8,7 @@
      Grátis        até 50 pedidos no mês pelo link, 40 itens no cardápio,
                    300 clientes; sem caixa, relatórios, cupons, aparência e
                    mensagens; o link sai simples (com o selo)
-     Essencial     R$ 97 — tudo (com o Crediário), sem mensagens automáticas
+     Essencial     R$ 97 — tudo, sem mensagens automáticas (o Crediário, à parte)
      Profissional  R$ 147 — o Essencial + 1.000 mensagens; na tela, "em breve"
                    até o WhatsApp automático ficar pronto
      Os planos que vieram do AgendaPro (Básico, Dupla, Equipe, Restaurante)
@@ -103,9 +103,9 @@ igual('Essencial: com todos os módulos, sem mensagens',
   [true,true,true,true,true,0]);
 igual('Profissional: 1.000 mensagens e o Crediário',
   [Number(pl.time.recursos.mensagens_mes), pl.time.recursos.crediario], [1000, true]);
-igual('Essencial: o Crediário e os mesmos limites do Profissional (1.000 itens, 20.000 clientes)',
+igual('Essencial: os mesmos limites do Profissional (1.000 itens, 20.000 clientes); o Crediário, à parte',
   [pl.individual.recursos.crediario, pl.individual.recursos.max_produtos, pl.individual.recursos.max_clientes],
-  [true, pl.time.recursos.max_produtos, pl.time.recursos.max_clientes]);
+  [false, pl.time.recursos.max_produtos, pl.time.recursos.max_clientes]);
 
 /* ══════════════════════════════════════════════════════════════════════════
    1 — O GRÁTIS, RECUSADO PELO BANCO

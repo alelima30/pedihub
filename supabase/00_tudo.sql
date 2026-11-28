@@ -23707,16 +23707,16 @@ create trigger pedido_entregue_vira_venda
 --   Essencial     R$ 97      tudo para vender, sem o WhatsApp automático:
 --                            pedidos ilimitados, entrega, mesas, caixa,
 --                            relatórios, cupons, a aparência do link, 1.000
---                            itens e 20.000 clientes — e o crediário pronto
---                            (ele só vale quando o Crediário for posto à venda
---                            na plataforma: ver o recurso_bool do 46)
+--                            itens e 20.000 clientes
 --   Profissional  R$ 147     o Essencial, igualzinho, + os avisos automáticos
 --                            no WhatsApp (1.000 por mês)
 --
 -- "De pedidos não precisa de diversos planos: só o Grátis, o plano que usa
 -- sem WhatsApp e o plano que usa com WhatsApp — que ainda não está pronto, mas
--- pode deixar os planos prontos" (28/11/2026). Por isso o Essencial ganhou o
--- crediário e os limites do Profissional. O Profissional fica PRONTO aqui; o
+-- pode deixar os planos prontos" (28/11/2026). Por isso o Essencial ganhou os
+-- limites do Profissional. O Crediário continua MÓDULO À PARTE (46): no
+-- Essencial ele se contrata como adicional; no Profissional ele vem junto — e,
+-- fora da venda na plataforma, não vale para ninguém. O Profissional fica PRONTO aqui; o
 -- painel e a página de venda o mostram como "em breve", sem venda, até a conta
 -- da Meta estar ligada (`WHATSAPP_AUTOMATICO_PRONTO`, no app.html).
 --
@@ -23757,7 +23757,7 @@ update public.planos set
   recursos = (recursos - 'pedidos_mes') || jsonb_build_object(
     'loja', true, 'max_produtos', 1000, 'max_clientes', 20000,
     'caixa', true, 'relatorios', true, 'cupons', true, 'pacotes', false,
-    'aparencia', true, 'crediario', true,
+    'aparencia', true, 'crediario', false,
     'mensagens_mes', 0, 'lembrete_whatsapp', false)
  where codigo = 'individual';
 
@@ -23770,12 +23770,12 @@ update public.planos set
     'mensagens_mes', 1000, 'lembrete_whatsapp', true)
  where codigo = 'time';
 
--- O Essencial é o Profissional sem o WhatsApp automático — em TUDO. Copiar
--- daqui garante isso também para as chaves que vieram do AgendaPro (o
--- `max_servicos`, que era 50 num e 200 no outro) e para as que um módulo
--- futuro puser no Profissional.
+-- O Essencial é o Profissional sem o WhatsApp automático (e sem o Crediário,
+-- que é módulo à parte). Copiar daqui garante isso também para as chaves que
+-- vieram do AgendaPro (o `max_servicos`, que era 50 num e 200 no outro) e para
+-- as que um módulo futuro puser no Profissional.
 update public.planos e
-   set recursos = e.recursos || (t.recursos - 'mensagens_mes' - 'lembrete_whatsapp')
+   set recursos = e.recursos || (t.recursos - 'mensagens_mes' - 'lembrete_whatsapp' - 'crediario')
   from public.planos t
  where e.codigo = 'individual' and t.codigo = 'time';
 

@@ -1847,15 +1847,15 @@ with conferencia(ordem, item, veredito, detalhe) as (
          case when to_regprocedure('public.cliente_para_pedido(uuid,text)') is null then 'cole o 87_cliente_no_pedido.sql' else '' end
   union all
   /* PediHub (66, de novo): três planos — o Essencial com tudo menos o
-     WhatsApp automático (crediário incluso), o Profissional com ele, R$ 97 e
-     R$ 147. */
+     WhatsApp automático (os mesmos 1.000 itens do Profissional), o
+     Profissional com ele, R$ 97 e R$ 147. */
   select 104, 'Planos: Essencial sem WhatsApp, Profissional com',
-         case when (select (recursos->>'crediario')::boolean from public.planos where codigo = 'individual') is distinct from true
+         case when (select (recursos->>'max_produtos')::int from public.planos where codigo = 'individual') is distinct from 1000
                 or (select (recursos->>'mensagens_mes')::int from public.planos where codigo = 'individual') is distinct from 0
                 or (select preco_mes from public.planos where codigo = 'individual') is distinct from 97.00
                 or (select preco_mes from public.planos where codigo = 'time') is distinct from 147.00
               then 'FALTA' else 'certo' end,
-         case when (select (recursos->>'crediario')::boolean from public.planos where codigo = 'individual') is distinct from true
+         case when (select (recursos->>'max_produtos')::int from public.planos where codigo = 'individual') is distinct from 1000
                 or (select (recursos->>'mensagens_mes')::int from public.planos where codigo = 'individual') is distinct from 0
                 or (select preco_mes from public.planos where codigo = 'individual') is distinct from 97.00
                 or (select preco_mes from public.planos where codigo = 'time') is distinct from 147.00
