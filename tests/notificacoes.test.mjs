@@ -68,7 +68,7 @@ async function montar(nome, profs = 1){
     p_tipo:'salao', p_telefone:'(11) 3333-4444', p_documento:null, p_origem:null });
   const salao = cr[0].salao_id;
   await banco.query(
-    `update public.assinaturas set plano='salao', status='ativa' where salao_id=$1`,
+    `update public.assinaturas set plano='time', status='ativa' where salao_id=$1`,   // o plano com o WhatsApp automático (88)
     [salao]);
 
   const equipe = await d.lista('profissionais', { salaoId: salao });

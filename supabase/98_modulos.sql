@@ -15378,6 +15378,17 @@ update public.planos p set
  where p.codigo = v.codigo and e.codigo = 'individual';
 update public.planos set recursos = recursos - 'pedidos_faixa' where codigo = 'salao';
 update public.planos set ativo = false, ordem = 9 where codigo = 'time';
+create or replace function public.plano_de_casa_minha(p_codigo text)
+returns boolean language sql stable security definer set search_path = public as $$
+  select auth.uid() is not null
+     and exists (select 1 from public.assinaturas a
+                  where a.plano = p_codigo and public.e_equipe(a.salao_id))
+$$;
+revoke all on function public.plano_de_casa_minha(text) from public;
+grant execute on function public.plano_de_casa_minha(text) to anon, authenticated;
+drop policy if exists plano_ler on public.planos;
+create policy plano_ler on public.planos for select to anon, authenticated
+  using ( ativo or is_super() or public.plano_de_casa_minha(codigo) );
 create or replace function public.pedidos_do_mes(p_salao uuid, p_meses_atras int default 0)
 returns int language sql stable security definer set search_path = public as $$
   with f as (select coalesce(s.fuso, 'America/Sao_Paulo') as fuso from public.saloes s where s.id = p_salao),

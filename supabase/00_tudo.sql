@@ -29763,6 +29763,29 @@ update public.planos set recursos = recursos - 'pedidos_faixa' where codigo = 's
 -- O Profissional sai da venda: o WhatsApp automático vira pacote à parte.
 update public.planos set ativo = false, ordem = 9 where codigo = 'time';
 
+/* ⚠ QUEM ESTÁ NUM PLANO FORA DA VENDA CONTINUA LENDO O SEU PLANO.
+   A leitura de `planos` era só dos ativos (02_rls: é a vitrine de preços). Com
+   o Profissional fora da venda, o painel de quem está nele não achava o
+   próprio plano, tratava a casa como Grátis e escondia o Caixa (o
+   papeis.test.mjs pegou). Agora lê também o plano de um restaurante em que a
+   pessoa trabalha — o visitante sem login continua vendo só a vitrine. */
+-- A pergunta "é o plano de uma casa minha?" passa por uma função do dono do
+-- banco: o visitante não lê `assinaturas`, e uma subconsulta direta na regra
+-- derrubava a vitrine inteira para ele ("permission denied for table
+-- assinaturas"). Ela só responde sim/não, e só sobre as casas de quem pergunta.
+create or replace function public.plano_de_casa_minha(p_codigo text)
+returns boolean language sql stable security definer set search_path = public as $$
+  select auth.uid() is not null
+     and exists (select 1 from public.assinaturas a
+                  where a.plano = p_codigo and public.e_equipe(a.salao_id))
+$$;
+revoke all on function public.plano_de_casa_minha(text) from public;
+grant execute on function public.plano_de_casa_minha(text) to anon, authenticated;
+
+drop policy if exists plano_ler on public.planos;
+create policy plano_ler on public.planos for select to anon, authenticated
+  using ( ativo or is_super() or public.plano_de_casa_minha(codigo) );
+
 -- ---------------------------------------------------------------------------
 -- 2) OS PEDIDOS DE UM MÊS
 --

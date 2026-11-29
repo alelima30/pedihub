@@ -162,3 +162,17 @@ select t_verdade('quem é de fora não lê',
                           'select public.faixa_de_pedidos(''58800000-0000-0000-0000-00000000000a'')')$$) is not null);
 select t_verdade('nem quem não entrou',
   erro_de($$select t_como(null, 'select public.faixa_de_pedidos(''58800000-0000-0000-0000-00000000000a'')')$$) is not null);
+
+\echo ''
+\echo '7. Quem está num plano fora da venda continua lendo o seu'
+update public.assinaturas set plano = 'time' where salao_id = '58800000-0000-0000-0000-00000000000a';
+select t_texto('a dona do restaurante no Profissional lê o plano dela',
+  (select r ->> 'nome' from t_como('a8800000-0000-0000-0000-00000000000a',
+     $q$select to_jsonb(p) from public.planos p where codigo = 'time'$q$) r), 'Profissional');
+select t_verdade('quem é de fora não lê o Profissional (fora da venda)',
+  (select r from t_como('c8800000-0000-0000-0000-00000000000c',
+     $q$select to_jsonb(p) from public.planos p where codigo = 'time'$q$) r) is null);
+select t_verdade('nem o visitante',
+  (select r from t_como(null, $q$select to_jsonb(p) from public.planos p where codigo = 'time'$q$) r) is null);
+select t_texto('e a vitrine continua aberta ao visitante',
+  (select r ->> 'nome' from t_como(null, $q$select to_jsonb(p) from public.planos p where codigo = 'duo'$q$) r), 'Avançado');

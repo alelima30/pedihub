@@ -93,8 +93,8 @@ igual('à venda, pelo porte (88): Grátis, Essencial 97, Avançado 197, Grande 3
   ['duo 197', 'equipe 397', 'gratuito 0', 'individual 97', 'salao 797']);
 igual('as faixas de pedidos por mês: 1.000, 3.000, 10.000 e a Rede sem faixa',
   ['individual', 'duo', 'equipe', 'salao'].map(k => pl[k].recursos.pedidos_faixa ?? null), [1000, 3000, 10000, null]);
-igual('os planos do AgendaPro estão desligados', ['basico', 'duo', 'equipe', 'salao'].map(k => pl[k] ? pl[k].ativo : false),
-  [false, false, false, false]);
+igual('fora da venda: o Básico do AgendaPro e o Profissional (o WhatsApp virou pacote)',
+  ['basico', 'time'].map(k => pl[k] ? pl[k].ativo : false), [false, false]);
 const g = pl.gratuito.recursos;
 igual('Grátis: 50 pedidos no mês, 40 itens, 300 clientes, 0 mensagem',
   [g.pedidos_mes, g.max_produtos, g.max_clientes, g.mensagens_mes], [50, 40, 300, 0]);
@@ -249,7 +249,8 @@ verdade('e o WhatsApp automático "em breve", em pacotes, sem botão de assinar'
   /EM BREVE\s*WhatsApp automático/.test(planoTxt) && /1\.000 mensagens por R\$\s?69,00/.test(planoTxt)
   && await pg1.evaluate(() => !document.querySelector('#whatsEmBreve button')), planoTxt.slice(0, 900));
 igual('a régua com os quatro portes e a faixa de cada um',
-  await pg1.evaluate(() => [...document.querySelectorAll('#reguaPlanos button')].map(b => b.textContent.replace(/\s+/g, ' ').trim())),
+  await pg1.evaluate(() => [...document.querySelectorAll('#reguaPlanos button')].map(b =>
+    b.childNodes[0].textContent.trim() + ' ' + b.querySelector('small').textContent.trim())),
   ['Essencial até 1.000 pedidos/mês', 'Avançado até 3.000 pedidos/mês', 'Grande até 10.000 pedidos/mês', 'Rede mais de 10.000/mês']);
 verdade('o uso do plano fala de itens do cardápio, e não de serviços',
   /Itens no cardápio/.test(planoTxt) && !/Serviços no cardápio/.test(planoTxt), planoTxt.slice(0, 400));
