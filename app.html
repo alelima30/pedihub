@@ -2267,7 +2267,7 @@ function ligarViradaDoDia(){
 
    Sobe a cada correção publicada. É o mesmo número do `sw.js`, e é de
    propósito: se os dois discordassem, o carimbo mentiria. */
-const VERSAO_APP = 'v9.a98bd0';
+const VERSAO_APP = 'v9.f5c8e4';
 
 function recarregarDeVerdade(){
   /* Recarregar com F5 pode devolver a mesma página do cache. Isto derruba o
@@ -17981,22 +17981,22 @@ function avisoDaFaixa(f){
   if(!f || !f.faixa) return '';
   const p = planoEfetivo();
   const faixa = Number(f.faixa), noMes = Number(f.noMes || 0);
-  const nome = escapar((p && p.nome) || 'seu plano');
+  const rotPlano = escapar((p && p.nome) || 'seu plano');
   if(f.exigido && f.exigido !== (p && p.codigo) && (Number(f.exigidoFaixa) || Infinity) > faixa){
     return `<div class="aviso atencao" style="margin-top:12px" id="avisoFaixa">
-      <b>Nos dois últimos meses você passou de ${milhar(faixa)} pedidos</b>, a faixa do ${nome}.
+      <b>Nos dois últimos meses você passou de ${milhar(faixa)} pedidos</b>, a faixa do ${rotPlano}.
       A próxima renovação é no <b>${escapar(f.exigidoNome || '')}</b>${f.exigidoFaixa
         ? ` (até ${milhar(f.exigidoFaixa)} pedidos por mês)` : ''}, por ${real(Number(f.exigidoPreco || 0))}.
       Nenhum pedido foi travado.</div>`;
   }
   if(noMes > faixa){
     return `<div class="aviso info" style="margin-top:12px" id="avisoFaixa">
-      Este mês você já passou de <b>${milhar(faixa)} pedidos</b>, a faixa do ${nome}. Nada trava.
+      Este mês você já passou de <b>${milhar(faixa)} pedidos</b>, a faixa do ${rotPlano}. Nada trava.
       Se passar também no mês que vem, a renovação vai para o plano da faixa seguinte.</div>`;
   }
   if(noMes >= faixa * 0.9){
     return `<div class="aviso info" style="margin-top:12px" id="avisoFaixa">
-      Você está perto da faixa do ${nome} (${milhar(faixa)} pedidos por mês). Passar dela não trava nada.</div>`;
+      Você está perto da faixa do ${rotPlano} (${milhar(faixa)} pedidos por mês). Passar dela não trava nada.</div>`;
   }
   return '';
 }
