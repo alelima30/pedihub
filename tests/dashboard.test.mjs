@@ -149,8 +149,8 @@ console.log('      ' + JSON.stringify(zerado.cartoes));
 verdade('sem ter escolhido nada, ele mostra o padrão e não fica em branco',
   zerado.cartoes.length > 0,
   'abriu sem cartão nenhum — é a lista vazia lida como "nenhum"');
-igual('que são os três do padrão, nesta ordem',
-  zerado.cartoes, ['pendentes', 'fatAno', 'fatSemana']);
+igual('que são os quatro do padrão, nesta ordem (os pedidos de hoje primeiro)',
+  zerado.cartoes, ['hoje', 'pendentes', 'fatAno', 'fatSemana']);
 
 /* ⚠ A DIVISÃO POR ZERO. Com tudo zerado o máximo é zero, e a proporção vira
    NaN. O `d` do SVG sai com "NaN" no meio, o navegador descarta o caminho
@@ -268,8 +268,8 @@ verdade('e o catálogo tem pelo menos os sete de antes', NO_CATALOGO >= 7, Strin
 /* ⚠ O DESLIGADO APARECE APAGADO, E NÃO SOME. Lista que só mostra o que já
    está ligado não ensina o que mais existe — a pessoa precisa ver para
    poder querer. */
-igual('e só três estão marcados', naJanela.marcados, 3);
-igual('os mesmos três que estão na tela', naJanela.ligados, 3);
+igual('e só os quatro do padrão estão marcados', naJanela.marcados, 4);
+igual('os mesmos quatro que estão na tela', naJanela.ligados, 4);
 
 /* ══════════════════════════════════════════════════════════════════════════
    ⚠ A LINHA NÃO PODE MUDAR DE LUGAR QUANDO A CAIXINHA É TOCADA
@@ -324,7 +324,7 @@ await p.evaluate(() => { virarCartaoDash('topServicos'); virarCartaoDash('fatSem
 await p.waitForTimeout(300);
 /* E sobe o novo até o topo, com as setas — que passaram a ser o ÚNICO jeito
    de uma linha mudar de lugar. A ordem da janela ao abrir é
-   [pendentes, fatAno, fatSemana, hoje, topServicos, topClientes, sumidas]:
+   [hoje, pendentes, fatAno, fatSemana, topServicos, topClientes, sumidas]:
    os escolhidos na frente, o resto na ordem do catálogo. Marcar e desmarcar
    não mexeu nela, então o `topServicos` continua na 5ª posição e precisa de
    quatro subidas para chegar ao topo. */
@@ -337,7 +337,7 @@ await p.waitForTimeout(1800);
 
 const noBanco = (await dona.lista('saloes', { id: SALAO }))[0].cfg || {};
 igual('a escolha chega ao banco, na ordem em que ficou',
-  noBanco.dashboard, ['topServicos', 'pendentes', 'fatAno']);
+  noBanco.dashboard, ['topServicos', 'hoje', 'pendentes', 'fatAno']);
 
 /* ⚠ E O RESTO DO `cfg` CONTINUA LÁ. Gravar `{dashboard}` por cima em vez de
    somar apagaria cor, tema e janela da agenda de uma vez — e o estrago só
@@ -348,7 +348,7 @@ verdade('e o resto do cfg não foi apagado',
 
 const depois = await naTela();
 igual('a tela obedece: três cartões, na ordem escolhida',
-  depois.cartoes, ['topServicos', 'pendentes', 'fatAno']);
+  depois.cartoes, ['topServicos', 'hoje', 'pendentes', 'fatAno']);
 verdade('o ranque traz o serviço vendido', /Corte/.test(depois.texto),
   depois.texto.slice(0, 200));
 

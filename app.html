@@ -2267,7 +2267,7 @@ function ligarViradaDoDia(){
 
    Sobe a cada correção publicada. É o mesmo número do `sw.js`, e é de
    propósito: se os dois discordassem, o carimbo mentiria. */
-const VERSAO_APP = 'v9.f5c8e4';
+const VERSAO_APP = 'v9.0ef9e5';
 
 function recarregarDeVerdade(){
   /* Recarregar com F5 pode devolver a mesma página do cache. Isto derruba o
@@ -4064,9 +4064,9 @@ function pintarCupons(){
   const lista = cuponsDoSalao().slice().sort((a, b) => a.codigo.localeCompare(b.codigo));
   if(!lista.length){
     alvo.innerHTML = `<div class="vazio"><b>Nenhum cupom ainda</b>
-      Crie um código, como BEMVINDA10 ou NATAL15, e divulgue no Instagram ou
-      no WhatsApp. A cliente digita no link na hora de confirmar o horário (e
-      no carrinho da loja, se você quiser), e o desconto aparece no total.</div>`;
+      Crie um código, como BEMVINDO10 ou NATAL15, e divulgue no Instagram ou
+      no WhatsApp. O cliente digita no link na hora de fechar o pedido, e o
+      desconto aparece no total.</div>`;
     return;
   }
 
@@ -4191,7 +4191,7 @@ function salvarCupom(cid){
   const codigo = v('cpCodigo').toUpperCase().replace(/\s/g, '');
   if(!/^[A-Z0-9_-]{3,30}$/.test(codigo)){
     alert('O código precisa ter de 3 a 30 letras ou números, sem espaço e sem acento.'
-        + '\n\nExemplo: BEMVINDA10');
+        + '\n\nExemplo: BEMVINDO10');
     return;
   }
   if(cuponsDoSalao().some(x => x.codigo === codigo && x.id !== cid)){
@@ -5854,8 +5854,8 @@ function dashAniversarios(){
   if(!lista.length){
     const algumaData = clientesDo().some(c => c.nascimento);
     return '<div class="vazio">Ninguém faz aniversário nos próximos 7 dias.'
-      + (algumaData ? '' : '<br>Nenhuma ficha tem a data ainda: o link de '
-        + 'agendamento pede, e dá para preencher em Clientes.')
+      + (algumaData ? '' : '<br>Nenhuma ficha tem a data ainda: o pedido pelo '
+        + 'link pergunta, e dá para preencher em Clientes.')
       + '</div>';
   }
   const hoje0 = lista.filter(x => x.faltam === 0);
@@ -6024,12 +6024,15 @@ function pintarAniversarios(){
    `painel_grafico()` devolveu. Acrescentar um cartão é acrescentar uma linha
    aqui — nada mais no sistema precisa saber que ele existe. */
 const CARTOES_DASH = [
-  ['pendentes',   'Agendamentos pendentes', d => dashPendentes(d)],
-  ['hoje',        'Quem ainda vem hoje',    d => dashHoje(d)],
+  /* PediHub (89): os números são de PEDIDOS — o `painel_grafico()` do
+     89_dashboard_pedidos.sql. As chaves ficam as de antes, que a configuração
+     de cada restaurante já guarda. */
+  ['pendentes',   'Pedidos esperando',      d => dashPendentes(d)],
+  ['hoje',        'Pedidos de hoje',        d => dashHoje(d)],
   ['fatAno',      'Faturamento anual',      d => dashFatAno(d)],
   ['fatSemana',   'Faturamento semanal',    d => dashFatSemana(d)],
-  ['topServicos', 'O que mais vende',       d => dashRanque(d.topServicos, 'qtd', 'vez')],
-  ['topClientes', 'Quem mais gasta',        d => dashRanque(d.topClientes, 'visitas', 'visita')],
+  ['topServicos', 'O que mais vende',       d => dashRanque(d.topServicos, 'qtd', 'vendido')],
+  ['topClientes', 'Quem mais gasta',        d => dashRanque(d.topClientes, 'visitas', 'pedido')],
   ['sumidas',     'Clientes que sumiram',   d => dashSumidas(d)],
   ['aniversarios','Aniversariantes',        () => dashAniversarios()],
 ];
@@ -6037,7 +6040,8 @@ const CARTOES_DASH = [
 /* O que um restaurante vê sem ter escolhido nada: os dois gráficos, porque são o
    que o dono reconhece como "dashboard", e os pendentes, porque é o único
    cartão que pede AÇÃO — os outros informam, este cobra. */
-const PADRAO_DASHBOARD = ['pendentes', 'fatAno', 'fatSemana'];
+// PediHub (89): os pedidos de hoje primeiro — é a pergunta de quem abre o painel.
+const PADRAO_DASHBOARD = ['hoje', 'pendentes', 'fatAno', 'fatSemana'];
 
 /* ⚠ AUSENTE E VAZIO SÃO COISAS DIFERENTES, e confundi-las custou uma
    correção aqui.
@@ -6150,24 +6154,26 @@ function dashPendentes(d){
   const n = Number(d.pendentes) || 0;
   return `<div class="dash-num${n ? ' alerta' : ''}">${n}</div>
     <p class="dash-sub">${n
-      ? (n === 1 ? 'cliente esperando resposta' : 'clientes esperando resposta')
-      : 'ninguém esperando resposta'}</p>
-    ${n ? '<button class="btn btn-peq" onclick="irPara(\'agenda\')">Ver na agenda</button>' : ''}`;
+      ? (n === 1 ? 'pedido esperando você aceitar' : 'pedidos esperando você aceitar')
+      : 'nenhum pedido esperando'}</p>
+    ${n ? '<button class="btn btn-peq" onclick="irPara(\'pedidos\')">Ver os pedidos</button>' : ''}`;
 }
 
 function dashHoje(d){
-  const n = Number(d.hojeRestam) || 0;
+  const n = Number(d.hojePedidos != null ? d.hojePedidos : d.hojeRestam) || 0;
+  const andando = Number(d.hojeRestam) || 0;
   return `<div class="dash-num">${n}</div>
-    <p class="dash-sub">${n === 1 ? 'atendimento ainda hoje'
-                                  : 'atendimentos ainda hoje'}</p>
-    <button class="btn btn-peq" onclick="irPara('hoje')">Ver o dia</button>`;
+    <p class="dash-sub">${n === 1 ? 'pedido hoje' : 'pedidos hoje'}${
+      andando ? ' · ' + andando + ' em andamento' : ''}${
+      Number(d.hojeValor) ? ' · ' + real(Number(d.hojeValor)) + ' entregues' : ''}</p>
+    <button class="btn btn-peq" onclick="irPara('pedidos')">Ver os pedidos</button>`;
 }
 
 function dashSumidas(d){
   const n = Number(d.sumidas) || 0;
   return `<div class="dash-num">${n}</div>
-    <p class="dash-sub">${n === 1 ? 'cliente sem vir há mais de 60 dias'
-                                  : 'clientes sem vir há mais de 60 dias'}</p>
+    <p class="dash-sub">${n === 1 ? 'cliente sem pedir há mais de 60 dias'
+                                  : 'clientes sem pedir há mais de 60 dias'}</p>
     ${n ? '<button class="btn btn-peq" onclick="irPara(\'clientes\')">Ver a lista</button>' : ''}`;
 }
 
@@ -6176,7 +6182,7 @@ function dashSumidas(d){
    lugares para consertar o mesmo alinhamento. */
 function dashRanque(lista, campo, unidade){
   const itens = Array.isArray(lista) ? lista : [];
-  if(!itens.length) return '<div class="vazio">Ainda não há venda fechada '
+  if(!itens.length) return '<div class="vazio">Ainda não há pedido entregue '
                          + 'para ranquear.</div>';
   const teto = Math.max(1, ...itens.map(x => Number(x.valor) || 0));
   return '<div class="ranque">' + itens.map(x => {
@@ -10488,7 +10494,7 @@ function abrirProduto(pid){
       <input type="checkbox" id="pOnline" ${p ? (p.vendaOnline ? 'checked' : '') : (restaurantePainel() ? 'checked' : '')}>
       <span class="i"><span class="n">${restaurantePainel() ? 'Aparece no cardápio do link' : 'Vender na página do restaurante'}</span>
         <span class="d">${restaurantePainel()
-          ? 'A cliente vê e pede. No restaurante o item novo já nasce no cardápio.'
+          ? 'O cliente vê e pede. No restaurante o item novo já nasce no cardápio.'
           : 'A cliente vê e põe no carrinho. Nasce desligado — quem publica é você.'}</span></span></label>
 
     <!-- ══════════ O PRECO PODE FICAR ESCONDIDO ══════════
@@ -11253,15 +11259,16 @@ function campoDoFuso(sl){
   return `
       <div class="linha-fina" style="margin:18px 0"></div>
       <h3 class="secao">Horário da sua cidade</h3>
-      <p class="secao-sub">É o relógio que o sistema segue: o <b>agora</b> da
-        agenda, o <b>hoje</b> do caixa e a hora de sair cada lembrete. Escolha
-        a linha que mostra a mesma hora do relógio da sua parede.</p>
+      <p class="secao-sub">É o relógio que o sistema segue: a hora de cada
+        <b>pedido</b>, o <b>hoje</b> do caixa e dos relatórios e o horário de
+        funcionamento do link. Escolha a linha que mostra a mesma hora do
+        relógio da sua parede.</p>
       <div class="campo"><label for="cFuso">Fuso horário</label>
         <select id="cFuso" onchange="pedirTrocaDeFuso(this.value)"${souGestor() ? '' : ' disabled'}>
           ${opcoes}
         </select>
-        <span class="ajuda">Trocar <b>não muda nenhum horário marcado</b>: quem
-          marcou às 14:00 continua às 14:00.</span></div>
+        <span class="ajuda">Trocar <b>não muda nenhum pedido já feito</b>: o
+          que entrou às 14:00 continua às 14:00.</span></div>
       ${dicaDoFuso(sl)}`;
 }
 
@@ -11585,7 +11592,7 @@ function pintarSalao(){
       <h3 class="secao" id="secaoDuvidas">Dúvidas frequentes</h3>
       <p class="secao-sub">Aparecem no botão <b>Dúvidas</b> da sua página, cada
         uma numa moldura com o título. Escreva a pergunta e responda do seu
-        jeito, com tudo o que a cliente precisa saber. Sem resposta, a dúvida
+        jeito, com tudo o que o cliente precisa saber. Sem resposta, a dúvida
         não aparece.</p>
       <div id="duvidasCasa">${duvidasDoCfg(sl).map(linhaDuvidaCasa).join('')}</div>
       <p class="ajuda" style="margin:10px 0 0">Ideias de perguntas — toque para adicionar:</p>
@@ -15654,7 +15661,7 @@ function pintarPreviaFone(){
        ${previaDoRodape(sl, comServicos, temPr)}
      </div>
      <p class="secao-sub" style="text-align:center;margin-top:8px">
-       Prévia — é assim que a cliente vê.<br>
+       Prévia — é assim que o cliente vê.<br>
        <b>Toque em qualquer parte do celular</b> para ir direto à configuração dela.</p>`;
   /* Os ícones (atalhos, carrinho, presente do produto sem foto) só viravam
      desenho na primeira pintura da aba: qualquer mudança redesenhava a
@@ -16372,7 +16379,7 @@ async function abrirExcluirConta(){
     <div class="aviso"><b>Isto não tem volta.</b> Não guardamos cópia: o que for
       apagado não pode ser recuperado depois, nem pelo suporte.</div>
     ${apaga.length ? `<p style="margin:14px 0 4px">${apaga.length > 1 ? 'Estes estabelecimentos são apagados'
-        : 'Este estabelecimento é apagado'} por inteiro — agenda, clientes, serviços,
+        : 'Este estabelecimento é apagado'} por inteiro — pedidos, cardápio, clientes,
         equipe, fotos, caixa, cobranças e histórico:</p>${lista(apaga)}` : ''}
     ${fica.length ? `<p style="margin:14px 0 4px">${fica.length > 1 ? 'Nestes' : 'Neste'} você só perde o
         acesso. ${fica.length > 1 ? 'Eles continuam' : 'Ele continua'} com quem é de lá:</p>${lista(fica)}` : ''}
@@ -24924,10 +24931,10 @@ function abrirConfigPedidos(){
     </div>`;
   abrirModal('Entrega e pagamento', `
     <p class="secao-sub">O que vale para os pedidos feitos no seu link. Quem confere tudo na hora do
-      pedido é o servidor — taxa, mínimo e pagamento não dependem do celular da cliente.</p>
+      pedido é o servidor — taxa, mínimo e pagamento não dependem do celular do cliente.</p>
     <div class="campo"><label>Como entrega</label>
       <label class="check"><input type="checkbox" id="pcEntrega" ${marcado(c.entrega)}> <span>Faz entrega</span></label>
-      <label class="check"><input type="checkbox" id="pcRetirada" ${marcado(c.retirada)}> <span>A cliente pode retirar no local</span></label>
+      <label class="check"><input type="checkbox" id="pcRetirada" ${marcado(c.retirada)}> <span>O cliente pode retirar no local</span></label>
     </div>
     <div class="campo"><label for="pcTaxa">Taxa de entrega (para qualquer bairro)</label>
       <input id="pcTaxa" type="number" min="0" step="0.5" value="${c.taxaPadrao || ''}" placeholder="0 = grátis">
@@ -24963,7 +24970,7 @@ function abrirConfigPedidos(){
     </div>
     <div class="campo"><label>Avisos no WhatsApp</label>
       <label class="check"><input type="checkbox" id="pcAvisaCliente" ${marcado(c.avisarCliente)}>
-        <span>Avisar a cliente quando aceitar, sair para entrega, ficar pronto ou cancelar</span></label>
+        <span>Avisar o cliente quando aceitar, sair para entrega, ficar pronto ou cancelar</span></label>
       <label class="check"><input type="checkbox" id="pcAvisaCasa" ${marcado(c.avisarCasa)}>
         <span>Avisar no WhatsApp do estabelecimento quando chegar pedido novo</span></label>
       <p class="ajuda">Cada aviso gasta uma mensagem do plano, e só sai com o WhatsApp do PediHub ligado.</p>
@@ -24972,7 +24979,7 @@ function abrirConfigPedidos(){
       <input id="pcMesas" type="number" min="0" max="200" step="1" value="${c.mesas || ''}" placeholder="0 = não atende mesa">
       <p class="ajuda">Quantas mesas recebem pedido pelo QR. O cliente lê o QR da mesa e pede sem endereço,
         sem taxa e pode pagar no fim. ${c.mesas ? `<a href="#" onclick="imprimirQrDasMesas(); return false">Imprimir os QR das mesas</a>` : ''}</p></div>
-    <div class="campo"><label for="pcPracas">Praças do salão (uma por linha)</label>
+    <div class="campo"><label for="pcPracas">Praças das mesas (uma por linha)</label>
       <textarea id="pcPracas" rows="3" placeholder="Praça 1: 1-5&#10;Praça 2: 6-10&#10;Varanda: 11-14">${escapar(c.pracas.map(x => x.nome + ': ' + x.de + '-' + x.ate).join('\n'))}</textarea>
       <p class="ajuda">O garçom toca na praça dele e vê só as mesas dela — o freelancer se acha no primeiro dia.</p></div>
     <div class="campo"><label for="pcEntregadores">Entregadores (um por linha)</label>

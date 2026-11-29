@@ -1873,6 +1873,16 @@ with conferencia(ordem, item, veredito, detalhe) as (
                 or (select (recursos->>'pedidos_faixa')::int from public.planos where codigo = 'individual') is distinct from 1000
               then 'cole o 88_planos_por_porte.sql' else '' end
   union all
+  /* PediHub (89): o Dashboard conta pedidos (os de hoje, os esperando, os
+     itens que mais vendem), e não agendamentos. */
+  select 106, 'Dashboard com os pedidos',
+         case when position('hojePedidos' in coalesce((select prosrc from pg_proc
+                    where proname = 'painel_grafico' and pronamespace = 'public'::regnamespace limit 1), '')) = 0
+              then 'FALTA' else 'certo' end,
+         case when position('hojePedidos' in coalesce((select prosrc from pg_proc
+                    where proname = 'painel_grafico' and pronamespace = 'public'::regnamespace limit 1), '')) = 0
+              then 'cole o 89_dashboard_pedidos.sql' else '' end
+  union all
   /* OS ACENTOS. Colado com a codificação errada, o banco fica com "Ã£" no
      lugar de "ã" — no nome do plano que o dono vê e em todo texto das
      funções, inclusive o que vai para a cliente. O padrão ("Ã" seguido de um

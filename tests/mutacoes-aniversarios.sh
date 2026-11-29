@@ -128,8 +128,8 @@ troca app.html \
 
 echo "12. o cartão entra no padrão de quem nunca mexeu no Dashboard"
 troca app.html \
-  "const PADRAO_DASHBOARD = ['pendentes', 'fatAno', 'fatSemana'];" \
-  "const PADRAO_DASHBOARD = ['pendentes', 'fatAno', 'fatSemana', 'aniversarios'];" \
+  "const PADRAO_DASHBOARD = ['hoje', 'pendentes', 'fatAno', 'fatSemana'];" \
+  "const PADRAO_DASHBOARD = ['hoje', 'pendentes', 'fatAno', 'fatSemana', 'aniversarios'];" \
   && rodar "muda o dashboard de todo restaurante sem ninguém pedir"
 
 echo

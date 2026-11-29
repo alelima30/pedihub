@@ -182,6 +182,7 @@ rodar "novo pedido: cliente cadastrado, cliente novo e adicionais" node "$AQUI/n
 rodar "avisar o cliente no WhatsApp, com o link do pedido" node "$AQUI/pedido-zap-tela.test.mjs"
 rodar "pedido atrasado pelo tempo de entrega" node "$AQUI/pedido-atrasado-tela.test.mjs"
 rodar "aniversariantes na tela de pedidos" node "$AQUI/pedido-aniversario-tela.test.mjs"
+rodar "nenhuma sobra de agendamento" node "$AQUI/sem-agendamento-tela.test.mjs"
 rodar "cartão fidelidade na tela" node "$AQUI/fidelidade-tela.test.mjs"
 rodar "avaliação do pedido" node "$AQUI/avaliacao-tela.test.mjs"
 rodar "Pix online no link" node "$AQUI/pix-online-tela.test.mjs"

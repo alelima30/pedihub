@@ -15480,6 +15480,110 @@ end $$;
 revoke all on function public.faixa_de_pedidos(uuid) from public, anon;
 grant execute on function public.faixa_de_pedidos(uuid) to authenticated;
 
+create or replace function public.painel_grafico(p_salao uuid)
+returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare
+  v_fuso  text;
+  v_hoje  date;
+begin
+  if not public.e_gestor(p_salao) then
+    raise exception 'Sem permissão neste restaurante.'
+      using errcode = 'insufficient_privilege';
+  end if;
+  select fuso into v_fuso from public.saloes where id = p_salao;
+  v_fuso := coalesce(v_fuso, 'America/Sao_Paulo');
+  v_hoje := (now() at time zone v_fuso)::date;
+  return jsonb_build_object(
+    'ano', coalesce((
+      select jsonb_agg(jsonb_build_object(
+               'mes', to_char(m.ini, 'YYYY-MM'),
+               'valor', coalesce((
+                 select round(sum(t.total), 2)
+                   from public.comandas_totais t
+                  where t.salao_id = p_salao and t.status = 'fechada'
+                    and (t.fechada_em at time zone v_fuso)::date >= m.ini::date
+                    and (t.fechada_em at time zone v_fuso)::date
+                        < (m.ini + interval '1 month')::date), 0))
+             order by m.ini)
+        from generate_series(
+               date_trunc('month', v_hoje::timestamp) - interval '11 months',
+               date_trunc('month', v_hoje::timestamp),
+               interval '1 month') as m(ini)), '[]'::jsonb),
+    'semana', coalesce((
+      select jsonb_agg(jsonb_build_object(
+               'dia', d.dia::date,
+               'valor', coalesce((
+                 select round(sum(t.total), 2)
+                   from public.comandas_totais t
+                  where t.salao_id = p_salao and t.status = 'fechada'
+                    and (t.fechada_em at time zone v_fuso)::date = d.dia::date), 0))
+             order by d.dia)
+        from generate_series(v_hoje - 6, v_hoje, interval '1 day') as d(dia)),
+      '[]'::jsonb),
+    'pendentes', (
+      select count(*) from public.pedidos p
+       where p.salao_id = p_salao and p.status = 'recebido'
+         and not (p.pago_online and p.pago_em is null)),
+    'hojeRestam', (
+      select count(*) from public.pedidos p
+       where p.salao_id = p_salao
+         and p.status in ('recebido', 'em_preparo', 'saiu', 'pronto')
+         and not (p.pago_online and p.pago_em is null)
+         and (p.criado_em at time zone v_fuso)::date = v_hoje),
+    'hojePedidos', (
+      select count(*) from public.pedidos p
+       where p.salao_id = p_salao
+         and p.status not in ('cancelado', 'aguardando_pagamento')
+         and not (p.pago_online and p.pago_em is null)
+         and (p.criado_em at time zone v_fuso)::date = v_hoje),
+    'hojeValor', coalesce((
+      select round(sum(p.total), 2) from public.pedidos p
+       where p.salao_id = p_salao and p.status = 'entregue'
+         and (p.criado_em at time zone v_fuso)::date = v_hoje), 0),
+    'topServicos', coalesce((
+      select jsonb_agg(jsonb_build_object(
+               'nome', x.nome, 'qtd', x.qtd, 'valor', x.valor)
+             order by x.valor desc)
+        from (select coalesce(pr.nome, s.nome, i.descricao, 'Item') as nome,
+                     round(sum(i.qtd))::int as qtd,
+                     round(sum(i.total), 2) as valor
+                from public.comanda_itens i
+                join public.comandas c on c.id = i.comanda_id
+                left join public.produtos pr on pr.id = i.produto_id
+                left join public.servicos s on s.id = i.servico_id
+               where c.salao_id = p_salao and c.status = 'fechada'
+                 and (c.fechada_em at time zone v_fuso)::date >= v_hoje - 90
+               group by 1
+               order by 3 desc
+               limit 5) x), '[]'::jsonb),
+    'topClientes', coalesce((
+      select jsonb_agg(jsonb_build_object(
+               'nome', x.nome, 'visitas', x.visitas, 'valor', x.valor)
+             order by x.valor desc)
+        from (select cl.nome,
+                     count(distinct t.id) as visitas,
+                     round(sum(t.total), 2) as valor
+                from public.comandas_totais t
+                join public.clientes cl on cl.id = t.cliente_id
+               where t.salao_id = p_salao and t.status = 'fechada'
+                 and (t.fechada_em at time zone v_fuso)::date >= v_hoje - 90
+               group by cl.id, cl.nome
+               order by 3 desc
+               limit 5) x), '[]'::jsonb),
+    'sumidas', (
+      select count(*) from (
+        select t.cliente_id, max((t.fechada_em at time zone v_fuso)::date) as ultima
+          from public.comandas_totais t
+         where t.salao_id = p_salao and t.status = 'fechada'
+         group by t.cliente_id) u
+       where u.ultima < v_hoje - 60),
+    'dia', v_hoje
+  );
+end $$;
+revoke all on function public.painel_grafico(uuid) from public, anon;
+grant execute on function public.painel_grafico(uuid) to authenticated;
+
 alter table public.agendamentos
   add column if not exists gerenciar_token uuid not null default gen_random_uuid();
 alter table public.lista_espera
