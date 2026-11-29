@@ -331,33 +331,44 @@ sql(`update public.assinaturas set mp_preapproval = null, cartao_desde = null,
 await abrirPlano(p, '?oferta=1');
 let pe = await p.evaluate(() => (document.getElementById('tela-plano') || {}).innerText || '');
 e('o Essencial aparece a R$ 1,00 para este restaurante', /R\$\s*1,00/.test(pe), pe.slice(0, 300));
-// O Profissional está "em breve" (WhatsApp automático ainda não pronto): o
-// preço dele aparece no cartão EM BREVE, e é o normal.
-const precoDupla = Number(sql(`select preco_mes from public.planos where codigo='time'`));
-pe = await p.evaluate(() => (document.getElementById('planoEmBreve') || {}).innerText || '');
+await p.click('#reguaPlanos button:has-text("Avançado")');
+await p.waitForTimeout(600);
+const precoDupla = Number(sql(`select preco_mes from public.planos where codigo='duo'`));
+pe = await p.evaluate(() => (document.getElementById('cartaoPlano') || {}).innerText || '');
 e('e outro plano, no mesmo restaurante, pelo preço normal',
   pe.includes(precoDupla.toFixed(2).replace('.', ',')) && !/R\$\s*1,00/.test(pe), pe.slice(0, 200));
 sql(`update public.assinaturas set precos_especiais = '{}' where salao_id='${SALAO}'`);
 
-/* ── OS PLANOS À VENDA ────────────────────────────────────────────────────
-   "Só o Grátis, o plano que usa sem WhatsApp e o plano que usa com WhatsApp
-   — que ainda não está pronto." Enquanto o WhatsApp automático não fica
-   pronto (WHATSAPP_AUTOMATICO_PRONTO), só o Essencial está à venda: sem
-   régua de escolher, e o Profissional num cartão "em breve", sem botão. Os
-   dois continuam ativos no banco (prontos). */
-console.log('\n── OS PLANOS À VENDA ───────────────────────────────────────');
+/* ── OS PLANOS À VENDA, PELO PORTE (88) ──────────────────────────────────
+   "E se for uma lanchonete de 1.000 pedidos por dia?" Os planos pagos são
+   pela faixa de pedidos por mês, todos com tudo: a régua tem os quatro
+   portes, cada botão leva ao seu plano, e o WhatsApp automático é pacote à
+   parte, "em breve". */
+console.log('\n── OS PLANOS À VENDA, PELO PORTE ───────────────────────────');
+sql(`update public.assinaturas set plano='individual', status='ativa',
+       vence_em = (now() at time zone 'America/Sao_Paulo')::date + 20 where salao_id='${SALAO}'`);
 await abrirPlano(p, '?oferta=1');
+await p.waitForTimeout(800);
 const noBanco = sql(`select string_agg(nome, '|' order by preco_mes)
   from public.planos where codigo not in ('trial','gratuito') and ativo`).split('|');
-e('no banco, os dois prontos: Essencial e Profissional', JSON.stringify(noBanco) === JSON.stringify(['Essencial', 'Profissional']),
+e('no banco: Essencial, Avançado, Grande e Rede', JSON.stringify(noBanco) === JSON.stringify(['Essencial', 'Avançado', 'Grande', 'Rede']),
   JSON.stringify(noBanco));
-const venda = await p.evaluate(() => ({
-  regua: document.querySelectorAll('#reguaPlanos button').length,
-  oferta: ((document.querySelector('#cartaoPlano h3') || {}).textContent || '').trim(),
-  breve: ((document.querySelector('#planoEmBreve h3') || {}).textContent || '').replace(/\s+/g, ' ').trim(),
-  botaoNoBreve: !!document.querySelector('#planoEmBreve button') }));
-e('na tela, só o Essencial à venda, sem régua', venda.regua === 0 && venda.oferta === 'Essencial', JSON.stringify(venda));
-e('e o Profissional "em breve", sem botão', /^Profissional/.test(venda.breve) && !venda.botaoNoBreve, JSON.stringify(venda));
+const rotulos = await p.evaluate(() =>
+  [...document.querySelectorAll('#reguaPlanos button')].map(b => b.childNodes[0].textContent.trim()));
+const vistos = [];
+for(let i = 0; i < rotulos.length; i++){
+  await p.locator('#reguaPlanos button').nth(i).click();
+  await p.waitForTimeout(300);
+  vistos.push(await p.evaluate(() =>
+    ((document.querySelector('#cartaoPlano h3') || {}).textContent || '').trim()));
+}
+e('um botão por porte, cada um levando ao seu plano: ' + vistos.join(', '),
+  JSON.stringify(rotulos) === JSON.stringify(noBanco) && JSON.stringify(vistos) === JSON.stringify(noBanco),
+  JSON.stringify([rotulos, vistos]));
+const zap = await p.evaluate(() => ({ txt: ((document.getElementById('whatsEmBreve') || {}).innerText || ''),
+  botao: !!document.querySelector('#whatsEmBreve button') }));
+e('o WhatsApp automático em pacotes, "em breve", sem botão', /EM BREVE/.test(zap.txt) && /15\.000 mensagens/.test(zap.txt) && !zap.botao,
+  JSON.stringify(zap));
 
 console.log('\n── ERROS ───────────────────────────────────────────────────');
 e('sem erro de JavaScript', erros.length === 0, erros.slice(0,3).join(' | '));

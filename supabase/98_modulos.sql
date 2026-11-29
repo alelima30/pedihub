@@ -15357,6 +15357,118 @@ end $$;
 revoke all on function public.cliente_para_pedido(uuid, text) from public, anon;
 grant execute on function public.cliente_para_pedido(uuid, text) to authenticated;
 
+update public.planos e
+   set recursos = e.recursos || (t.recursos - 'mensagens_mes' - 'lembrete_whatsapp' - 'crediario')
+                  || jsonb_build_object('mensagens_mes', 0, 'lembrete_whatsapp', false)
+  from public.planos t
+ where e.codigo = 'individual' and t.codigo = 'time';
+update public.planos set
+  nome = 'Essencial', preco_mes = 97.00, ordem = 2, ativo = true,
+  recursos = recursos || jsonb_build_object('pedidos_faixa', 1000)
+ where codigo = 'individual';
+update public.planos p set
+  nome = v.nome, preco_mes = v.preco, ordem = v.ordem, ativo = true,
+  recursos = (e.recursos - 'pedidos_faixa')
+             || case when v.faixa is null then '{}'::jsonb
+                     else jsonb_build_object('pedidos_faixa', v.faixa) end
+  from (values ('duo',    'Avançado', 197.00, 3, 3000),
+               ('equipe', 'Grande',   397.00, 4, 10000),
+               ('salao',  'Rede',     797.00, 5, null::int)) as v(codigo, nome, preco, ordem, faixa),
+       public.planos e
+ where p.codigo = v.codigo and e.codigo = 'individual';
+update public.planos set recursos = recursos - 'pedidos_faixa' where codigo = 'salao';
+update public.planos set ativo = false, ordem = 9 where codigo = 'time';
+create or replace function public.pedidos_do_mes(p_salao uuid, p_meses_atras int default 0)
+returns int language sql stable security definer set search_path = public as $$
+  with f as (select coalesce(s.fuso, 'America/Sao_Paulo') as fuso from public.saloes s where s.id = p_salao),
+       m as (select date_trunc('month', now() at time zone f.fuso)
+                      - make_interval(months => greatest(coalesce(p_meses_atras, 0), 0)) as ini,
+                    f.fuso
+               from f)
+  select count(*)::int
+    from public.pedidos p, m
+   where p.salao_id = p_salao
+     and p.criado_em >= (m.ini at time zone m.fuso)
+     and p.criado_em <  ((m.ini + interval '1 month') at time zone m.fuso)
+     and p.status not in ('cancelado', 'aguardando_pagamento')
+$$;
+revoke all on function public.pedidos_do_mes(uuid, int) from public, anon, authenticated;
+grant execute on function public.pedidos_do_mes(uuid, int) to service_role;
+create or replace function public.plano_exigido_pela_faixa(p_salao uuid)
+returns text language plpgsql stable security definer set search_path = public as $$
+declare v_menor int;
+begin
+  v_menor := least(public.pedidos_do_mes(p_salao, 1), public.pedidos_do_mes(p_salao, 2));
+  return (select pl.codigo from public.planos pl
+           where pl.ativo and pl.preco_mes > 0
+             and coalesce((pl.recursos ->> 'pedidos_faixa')::int, 2147483647) >= v_menor
+           order by coalesce((pl.recursos ->> 'pedidos_faixa')::int, 2147483647), pl.preco_mes
+           limit 1);
+end $$;
+revoke all on function public.plano_exigido_pela_faixa(uuid) from public, anon, authenticated;
+grant execute on function public.plano_exigido_pela_faixa(uuid) to service_role;
+create or replace function public.milhar(p_n int)
+returns text language sql immutable set search_path = public as $$
+  select replace(to_char(p_n, 'FM999,999,999'), ',', '.')
+$$;
+create or replace function public.exigir_plano_a_venda(p_salao uuid, p_plano text)
+returns void language plpgsql stable security definer set search_path = public as $$
+declare
+  v_faixa    int;
+  v_nome     text;
+  v_exigido  text;
+  v_faixa_ex int;
+  v_nome_ex  text;
+begin
+  if exists (select 1 from public.planos where codigo = p_plano and not ativo)
+     and not exists (select 1 from public.assinaturas where salao_id = p_salao and plano = p_plano)
+     and not public.is_super() then
+    raise exception 'Este plano não está mais à venda. Escolha um dos planos da tela.'
+      using errcode = 'check_violation';
+  end if;
+  if public.is_super() then return; end if;
+  select (recursos ->> 'pedidos_faixa')::int, nome into v_faixa, v_nome
+    from public.planos where codigo = p_plano;
+  if v_faixa is null then return; end if;
+  v_exigido := public.plano_exigido_pela_faixa(p_salao);
+  select coalesce((recursos ->> 'pedidos_faixa')::int, 2147483647), nome into v_faixa_ex, v_nome_ex
+    from public.planos where codigo = v_exigido;
+  if v_exigido is not null and v_faixa_ex > v_faixa then
+    raise exception 'Nos dois últimos meses o restaurante passou de % pedidos, a faixa do %. A renovação é no plano %.',
+      public.milhar(v_faixa), v_nome, v_nome_ex
+      using errcode = 'check_violation';
+  end if;
+end $$;
+revoke all on function public.exigir_plano_a_venda(uuid, text) from public, anon, authenticated;
+grant execute on function public.exigir_plano_a_venda(uuid, text) to service_role;
+create or replace function public.faixa_de_pedidos(p_salao uuid)
+returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare
+  v_plano   text;
+  v_rec     jsonb;
+  v_exigido text;
+begin
+  if not public.e_gestor(p_salao) then
+    raise exception 'Sem permissão neste restaurante.' using errcode = 'insufficient_privilege';
+  end if;
+  v_plano := public.plano_efetivo(p_salao);
+  select recursos into v_rec from public.planos where codigo = v_plano;
+  v_exigido := public.plano_exigido_pela_faixa(p_salao);
+  return jsonb_build_object(
+    'plano',        v_plano,
+    'faixa',        (v_rec ->> 'pedidos_faixa')::int,
+    'tetoGratis',   (v_rec ->> 'pedidos_mes')::int,
+    'noMes',        public.pedidos_do_mes(p_salao, 0),
+    'mesPassado',   public.pedidos_do_mes(p_salao, 1),
+    'retrasado',    public.pedidos_do_mes(p_salao, 2),
+    'exigido',      v_exigido,
+    'exigidoNome',  (select nome from public.planos where codigo = v_exigido),
+    'exigidoFaixa', (select (recursos ->> 'pedidos_faixa')::int from public.planos where codigo = v_exigido),
+    'exigidoPreco', (select preco_mes from public.planos where codigo = v_exigido));
+end $$;
+revoke all on function public.faixa_de_pedidos(uuid) from public, anon;
+grant execute on function public.faixa_de_pedidos(uuid) to authenticated;
+
 alter table public.agendamentos
   add column if not exists gerenciar_token uuid not null default gen_random_uuid();
 alter table public.lista_espera

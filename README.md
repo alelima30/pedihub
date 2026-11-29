@@ -22,10 +22,13 @@ trava toda casa como restaurante (`64_so_restaurante.sql`).
 | **Restaurante** (`app.html`) | Pedidos em colunas com som, aviso no celular e impressão (automática por aparelho); pedido por telefone e balcão; cardápio com complementos e "esgotado" com um toque; entrega e pagamento, mesas com QR, entregadores e o acerto, fidelidade; cupons; caixa, dashboard e relatórios; clientes, aniversariantes e equipe. |
 | **Plataforma** (`admin.html`) | Os restaurantes, as assinaturas e o check-up do sistema. |
 
-**Planos** (`66_planos_pedihub.sql`): Grátis (até 50 pedidos/mês), Essencial
-R$ 97 (tudo, sem o WhatsApp automático) e Profissional R$ 147 (o Essencial +
-o WhatsApp automático; pronto no banco, "em breve" na tela até a Meta estar
-ligada — `WHATSAPP_AUTOMATICO_PRONTO` no `app.html`). O preço muda no `supabase/PRECOS.sql` **e** no 66, os
+**Planos** pelo porte (`88_planos_por_porte.sql`): Grátis (até 50 pedidos/mês,
+trava), e os pagos com tudo liberado, pela faixa de pedidos por mês — Essencial
+R$ 97 (1.000), Avançado R$ 197 (3.000), Grande R$ 397 (10.000) e Rede R$ 797
+(sem faixa). Passou da faixa, nada trava; dois meses seguidos acima, a
+renovação é no plano maior. O WhatsApp automático vira pacote de mensagens à
+parte, "em breve" até a Meta estar ligada (`WHATSAPP_AUTOMATICO_PRONTO` no
+`app.html`). O preço muda no `supabase/PRECOS.sql` **e** no 66, os
 dois juntos (o `planos_pedihub.test.sql` confere).
 
 ## Os arquivos

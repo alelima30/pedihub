@@ -88,9 +88,11 @@ async function montar(nome, plano){
 secao('0) Os planos');
 const pl = Object.fromEntries((await banco.query(
   `select codigo, preco_mes, recursos, ativo from public.planos`)).rows.map(r => [r.codigo, r]));
-igual('à venda: Grátis, Essencial a R$ 97 e Profissional a R$ 147',
+igual('à venda, pelo porte (88): Grátis, Essencial 97, Avançado 197, Grande 397 e Rede 797',
   Object.values(pl).filter(p => p.ativo && p.codigo !== 'trial').map(p => p.codigo + ' ' + Number(p.preco_mes)).sort(),
-  ['gratuito 0', 'individual 97', 'time 147']);
+  ['duo 197', 'equipe 397', 'gratuito 0', 'individual 97', 'salao 797']);
+igual('as faixas de pedidos por mês: 1.000, 3.000, 10.000 e a Rede sem faixa',
+  ['individual', 'duo', 'equipe', 'salao'].map(k => pl[k].recursos.pedidos_faixa ?? null), [1000, 3000, 10000, null]);
 igual('os planos do AgendaPro estão desligados', ['basico', 'duo', 'equipe', 'salao'].map(k => pl[k] ? pl[k].ativo : false),
   [false, false, false, false]);
 const g = pl.gratuito.recursos;
@@ -239,14 +241,16 @@ verdade('a aba Caixa não aparece (sem comanda no Grátis)',
 
 await pg1.evaluate(() => irPara('plano'));
 await pg1.waitForFunction(() => /EM BREVE/.test((document.getElementById('tela-plano') || {}).innerText || ''), null, { timeout: 8000 }).catch(() => {});
+await pg1.waitForTimeout(800);   // a faixa chega do banco e redesenha
 const planoTxt = await pg1.evaluate(() => (document.getElementById('tela-plano') || {}).innerText || '');
 verdade('tela do Plano: o Essencial recomendado, a R$ 97,00',
   /PLANO RECOMENDADO\s*Essencial/.test(planoTxt) && /97,00/.test(planoTxt), planoTxt.slice(0, 400));
-verdade('e o Profissional "em breve", a R$ 147,00, sem botão de assinar',
-  /EM BREVE\s*Profissional/.test(planoTxt) && /147,00/.test(planoTxt)
-  && await pg1.evaluate(() => !document.querySelector('#planoEmBreve button')), planoTxt.slice(0, 600));
-verdade('sem a régua de escolher (um plano só à venda)',
-  await pg1.evaluate(() => !document.querySelector('#reguaPlanos .regua')));
+verdade('e o WhatsApp automático "em breve", em pacotes, sem botão de assinar',
+  /EM BREVE\s*WhatsApp automático/.test(planoTxt) && /1\.000 mensagens por R\$\s?69,00/.test(planoTxt)
+  && await pg1.evaluate(() => !document.querySelector('#whatsEmBreve button')), planoTxt.slice(0, 900));
+igual('a régua com os quatro portes e a faixa de cada um',
+  await pg1.evaluate(() => [...document.querySelectorAll('#reguaPlanos button')].map(b => b.textContent.replace(/\s+/g, ' ').trim())),
+  ['Essencial até 1.000 pedidos/mês', 'Avançado até 3.000 pedidos/mês', 'Grande até 10.000 pedidos/mês', 'Rede mais de 10.000/mês']);
 verdade('o uso do plano fala de itens do cardápio, e não de serviços',
   /Itens no cardápio/.test(planoTxt) && !/Serviços no cardápio/.test(planoTxt), planoTxt.slice(0, 400));
 verdade('e nenhum plano do AgendaPro', !/Básico|Dupla|49,90/.test(planoTxt), planoTxt.slice(0, 400));

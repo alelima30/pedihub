@@ -6191,3 +6191,9 @@ body.tem-fundo .pd-aviso{
 .pedido-niver-acoes{ display:flex; gap:8px; flex-wrap:wrap; margin-top:10px }
 .tag.t-niver{ background:var(--ac-soft); color:var(--ac-600); font-weight:700; border:1px solid var(--ac-line) }
 .tag.t-niver.t-niver-hoje{ background:var(--ac-600); color:#fff; border-color:var(--ac-600); font-weight:800 }
+
+/* ── OS PLANOS POR PORTE: a faixa embaixo do nome, na régua ──────────────── */
+.regua.regua-planos button{ height:auto; min-height:48px; padding:6px 13px; display:inline-flex;
+  flex-direction:column; align-items:center; justify-content:center; line-height:1.2 }
+.regua.regua-planos button small{ font-size:11.5px; font-weight:500; color:var(--txt2); margin-top:2px }
+.regua.regua-planos button.on small{ color:inherit; opacity:.9 }

@@ -1861,6 +1861,18 @@ with conferencia(ordem, item, veredito, detalhe) as (
                 or (select preco_mes from public.planos where codigo = 'time') is distinct from 147.00
               then 'cole o 66_planos_pedihub.sql de novo' else '' end
   union all
+  /* PediHub (88): os planos pelo porte — Essencial, Avançado, Grande e Rede,
+     com a faixa de pedidos por mês, que não trava. */
+  select 105, 'Planos por porte (faixa de pedidos)',
+         case when to_regprocedure('public.faixa_de_pedidos(uuid)') is null
+                or (select preco_mes from public.planos where codigo = 'duo') is distinct from 197.00
+                or (select (recursos->>'pedidos_faixa')::int from public.planos where codigo = 'individual') is distinct from 1000
+              then 'FALTA' else 'certo' end,
+         case when to_regprocedure('public.faixa_de_pedidos(uuid)') is null
+                or (select preco_mes from public.planos where codigo = 'duo') is distinct from 197.00
+                or (select (recursos->>'pedidos_faixa')::int from public.planos where codigo = 'individual') is distinct from 1000
+              then 'cole o 88_planos_por_porte.sql' else '' end
+  union all
   /* OS ACENTOS. Colado com a codificação errada, o banco fica com "Ã£" no
      lugar de "ã" — no nome do plano que o dono vê e em todo texto das
      funções, inclusive o que vai para a cliente. O padrão ("Ã" seguido de um

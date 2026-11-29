@@ -151,7 +151,9 @@ function semear(){
                                  minimo:25, tempo:'40 a 60 min' }, funcionamento: semana };
   return {
     planos: [
-      // PediHub (66_planos_pedihub.sql): Grátis, Teste, Essencial e Profissional.
+      // PediHub (66 e 88): Grátis, Teste e os planos pelo porte — Essencial, Avançado,
+      // Grande e Rede, todos com tudo, pela faixa de pedidos. O Profissional saiu da
+      // venda (a pizzaria da demonstração ficou nele, como quem já assinava).
       {codigo:'gratuito',   nome:'Grátis',       maxProfissionais:1,  precoMes:0,
        recursos:{loja:true, pedidos_mes:50, max_produtos:40, caixa:false, relatorios:false,
                  cupons:false, aparencia:false, crediario:false, mensagens_mes:0}},
@@ -160,8 +162,17 @@ function semear(){
                  crediario:true, mensagens_mes:100}},
       {codigo:'individual', nome:'Essencial',    maxProfissionais:3,  precoMes:97,
        recursos:{loja:true, caixa:true, relatorios:true, cupons:true, aparencia:true,
+                 crediario:false, mensagens_mes:0, pedidos_faixa:1000}},
+      {codigo:'duo',        nome:'Avançado',     maxProfissionais:3,  precoMes:197,
+       recursos:{loja:true, caixa:true, relatorios:true, cupons:true, aparencia:true,
+                 crediario:false, mensagens_mes:0, pedidos_faixa:3000}},
+      {codigo:'equipe',     nome:'Grande',       maxProfissionais:3,  precoMes:397,
+       recursos:{loja:true, caixa:true, relatorios:true, cupons:true, aparencia:true,
+                 crediario:false, mensagens_mes:0, pedidos_faixa:10000}},
+      {codigo:'salao',      nome:'Rede',         maxProfissionais:3,  precoMes:797,
+       recursos:{loja:true, caixa:true, relatorios:true, cupons:true, aparencia:true,
                  crediario:false, mensagens_mes:0}},
-      {codigo:'time',       nome:'Profissional', maxProfissionais:3,  precoMes:147,
+      {codigo:'time',       nome:'Profissional', maxProfissionais:3,  precoMes:147, ativo:false,
        recursos:{loja:true, caixa:true, relatorios:true, cupons:true, aparencia:true,
                  crediario:true, mensagens_mes:1000}},
     ],

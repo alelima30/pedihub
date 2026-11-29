@@ -136,7 +136,19 @@ h2{ font-size:clamp(26px, 3.4vw, 36px); line-height:1.15; letter-spacing:-.015em
 
 /* Planos */
 .planos{ display:grid; grid-template-columns:repeat(3, 1fr); gap:16px; align-items:stretch }
-@media (max-width:880px){ .planos{ grid-template-columns:1fr } }
+.planos.planos-porte{ grid-template-columns:repeat(5, 1fr); gap:12px }
+@media (max-width:1100px){ .planos.planos-porte{ grid-template-columns:repeat(3, 1fr) } }
+@media (max-width:880px){ .planos, .planos.planos-porte{ grid-template-columns:1fr } }
+.plano .quem .dia{ color:var(--txt3); font-size:13px }
+.plano .preco small.apartir{ display:block; font-size:12.5px; font-weight:600; color:var(--txt3); margin-bottom:-2px }
+.planos-porte .btn{ white-space:nowrap; padding-left:10px; padding-right:10px }
+.porte-tudo, .porte-zap{ margin-top:18px; background:var(--branco); border:1px solid var(--borda); border-radius:var(--r); padding:18px 22px }
+.porte-tudo ul{ margin:8px 0 0; padding-left:20px; columns:2 260px; column-gap:28px }
+.porte-tudo li{ margin:4px 0; color:var(--txt2); break-inside:avoid }
+.porte-zap{ position:relative; border-style:dashed }
+.porte-zap p{ margin:6px 0 0; color:var(--txt2) }
+.porte-zap .selo-breve{ position:static; display:inline-block; margin-right:8px; background:var(--carvao-2); color:#F5F1EC;
+  font-size:12px; font-weight:800; padding:4px 10px; border-radius:999px }
 .plano{ display:flex; flex-direction:column; background:var(--branco); border:1px solid var(--borda);
   border-radius:var(--r); padding:24px; box-shadow:var(--sombra) }
 .plano.destaque{ border:2px solid var(--brasa); position:relative }
@@ -294,48 +306,68 @@ footer a{ color:var(--txt2) }
 
   <section id="planos">
     <div class="casca">
-      <h2>Planos simples, sem comissão</h2>
-      <p class="intro">Comece com 30 dias de tudo liberado, sem cartão. Depois, escolha o plano — ou siga no Grátis.</p>
-      <div class="planos">
+      <h2>Você paga pelo tamanho da sua operação</h2>
+      <p class="intro">Todos os planos pagos têm tudo liberado. O que muda é quantos pedidos por mês você faz —
+        e passou da faixa, nenhum pedido trava. Sem comissão. Comece com 30 dias de tudo liberado, sem cartão.</p>
+      <div class="planos planos-porte">
         <div class="plano">
           <h3>Grátis</h3>
           <div class="preco">R$ 0</div>
-          <p class="quem">Para começar a receber pedidos.</p>
+          <p class="quem">Até 50 pedidos por mês, para começar.</p>
           <ul>
             <li>Cardápio no link e QR Code</li>
-            <li>Até 50 pedidos por mês</li>
             <li>Complementos e variações</li>
-            <li class="fora">Caixa e relatórios</li>
-            <li class="fora">Cupons</li>
+            <li class="fora">Caixa, relatórios e cupons</li>
           </ul>
           <a class="btn btn-s" href="criar.html?origem=pagina">Começar grátis</a>
         </div>
         <div class="plano destaque">
           <h3>Essencial</h3>
           <div class="preco">R$ 97 <small>/mês</small></div>
-          <p class="quem">Tudo para vender todo dia, sem limite.</p>
-          <ul>
-            <li>Pedidos ilimitados, sem comissão</li>
-            <li>Entrega por bairro e retirada</li>
-            <li>Pedido por telefone, balcão e mesa</li>
-            <li>Garçom, entregadores e a equipe com o próprio login</li>
-            <li>Caixa, relatórios e cupons</li>
-            <li>Link com as suas cores e fotos</li>
-          </ul>
-          <a class="btn btn-p" href="criar.html?origem=pagina">Testar 30 dias grátis</a>
+          <p class="quem">Até <b>1.000 pedidos</b> por mês<br><span class="dia">uns 33 por dia</span></p>
+          <ul><li>Tudo liberado</li></ul>
+          <a class="btn btn-p" href="criar.html?origem=pagina">Testar grátis</a>
         </div>
-        <div class="plano em-breve" id="planoProfissional">
-          <span class="selo-breve">Em breve</span>
-          <h3>Profissional</h3>
-          <div class="preco">R$ 147 <small>/mês</small></div>
-          <p class="quem">Para quem quer o cliente avisado sozinho.</p>
-          <ul>
-            <li>Tudo do Essencial</li>
-            <li>Avisos automáticos no WhatsApp: "pedido aceito", "saiu para entrega", "pronto para retirar"</li>
-            <li>1.000 mensagens por mês</li>
-          </ul>
-          <span class="btn btn-s btn-breve" aria-disabled="true">Em breve</span>
+        <div class="plano">
+          <h3>Avançado</h3>
+          <div class="preco">R$ 197 <small>/mês</small></div>
+          <p class="quem">Até <b>3.000 pedidos</b> por mês<br><span class="dia">uns 100 por dia</span></p>
+          <ul><li>Tudo liberado</li></ul>
+          <a class="btn btn-s" href="criar.html?origem=pagina">Testar grátis</a>
         </div>
+        <div class="plano">
+          <h3>Grande</h3>
+          <div class="preco">R$ 397 <small>/mês</small></div>
+          <p class="quem">Até <b>10.000 pedidos</b> por mês<br><span class="dia">uns 330 por dia</span></p>
+          <ul><li>Tudo liberado</li></ul>
+          <a class="btn btn-s" href="criar.html?origem=pagina">Testar grátis</a>
+        </div>
+        <div class="plano">
+          <h3>Rede</h3>
+          <div class="preco"><small class="apartir">a partir de</small> R$ 797 <small>/mês</small></div>
+          <p class="quem">Mais de <b>10.000 pedidos</b> por mês<br><span class="dia">preço sob medida</span></p>
+          <ul><li>Tudo liberado</li></ul>
+          <a class="btn btn-s" href="criar.html?origem=pagina">Testar grátis</a>
+        </div>
+      </div>
+
+      <div class="porte-tudo" id="tudoLiberado">
+        <b>Em todos os planos pagos:</b>
+        <ul>
+          <li>Pedidos pelo link, telefone, balcão e mesa</li>
+          <li>Entrega por bairro, retirada e Pix no link</li>
+          <li>Garçom, entregadores e a equipe com o próprio login</li>
+          <li>Caixa, relatórios, cupons e fidelidade</li>
+          <li>Link com as suas cores e fotos</li>
+          <li>Passou da faixa? Nada trava. Passou dois meses seguidos, a renovação vem na faixa certa, com aviso antes.</li>
+        </ul>
+      </div>
+
+      <div class="porte-zap" id="whatsEmBreve">
+        <span class="selo-breve">Em breve</span>
+        <b>WhatsApp automático, em pacotes para qualquer plano</b>
+        <p>"Pedido aceito", "saiu para entrega", "pronto para retirar" — o cliente avisado sem ninguém tocar em nada.
+          <br><b>1.000 mensagens por R$ 69 · 5.000 por R$ 297 · 15.000 por R$ 797</b> por mês.</p>
       </div>
     </div>
   </section>
@@ -358,6 +390,10 @@ footer a{ color:var(--txt2) }
       <details><summary>Posso usar junto com o iFood?</summary>
         <p>Pode. Muita casa usa o aplicativo para ser achada e o PediHub para os clientes de sempre pedirem
           direto — sem comissão e com o contato ficando com você.</p></details>
+      <details><summary>E se eu passar da faixa de pedidos?</summary>
+        <p>Nada trava: nenhum pedido é recusado nos planos pagos. Se você passar da faixa dois meses seguidos, a
+          renovação seguinte vem no plano da faixa certa, e o painel avisa antes. Um mês de movimento fora do
+          normal (uma promoção, um feriado) não muda nada.</p></details>
       <details><summary>E se eu quiser parar?</summary>
         <p>Sem fidelidade e sem multa. Você para quando quiser, e pode continuar no plano Grátis.</p></details>
     </div>

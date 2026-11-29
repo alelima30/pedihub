@@ -27,6 +27,7 @@ const verdade = (m, c, d) => c ? ok(m) : nao(m, d || 'esperava verdadeiro');
 const igual = (m, a, b) => JSON.stringify(a) === JSON.stringify(b) ? ok(m)
   : nao(m, `esperava ${JSON.stringify(b)}, veio ${JSON.stringify(a)}`);
 const secao = t => console.log('\n' + t);
+const limpo = t => String(t || '').replace(/\s+/g, ' ').trim();
 
 const nav = await chromium.launch({ executablePath: process.env.CHROMIUM || '/opt/pw-browsers/chromium' });
 const erros = [];
@@ -62,12 +63,22 @@ secao('1. A promessa, e o que aparece ao compartilhar');
 
   secao('2. Os planos do PediHub, e nada do AgendaPro');
   const texto = await p.evaluate(() => document.body.innerText);
-  verdade('Essencial R$ 97 e Profissional R$ 147', /R\$ 97\b/.test(texto) && /R\$ 147\b/.test(texto) && /Essencial/.test(texto) && /Profissional/.test(texto));
-  const pro = await p.evaluate(() => { const c = document.getElementById('planoProfissional');
-    return c ? { breve: /Em breve/.test(c.innerText), links: c.querySelectorAll('a').length, preco: /R\$ 147/.test(c.innerText) } : null; });
-  igual('o Profissional "em breve", com o preço e sem botão de cadastro', pro, { breve: true, links: 0, preco: true });
-  verdade('o Essencial traz mesa, garçom e entregadores',
-    /mesa/.test(await p.evaluate(() => document.querySelector('.plano.destaque').innerText)));
+  // Os planos pelo porte (88): a faixa de pedidos por mês, tudo liberado em todos.
+  const cartoes = await p.$$eval('.planos-porte .plano', e => e.map(c => ({
+    nome: c.querySelector('h3').textContent.trim(),
+    preco: c.querySelector('.preco').textContent.replace(/\s+/g, ' ').trim(),
+    quem: c.querySelector('.quem').textContent.replace(/\s+/g, ' ').trim() })));
+  igual('os cinco planos, pelo porte', cartoes.map(c => c.nome), ['Grátis', 'Essencial', 'Avançado', 'Grande', 'Rede']);
+  igual('com os preços', cartoes.map(c => c.preco),
+    ['R$ 0', 'R$ 97 /mês', 'R$ 197 /mês', 'R$ 397 /mês', 'a partir de R$ 797 /mês']);
+  verdade('e as faixas de pedidos por mês', /1\.000 pedidos/.test(cartoes[1].quem) && /3\.000 pedidos/.test(cartoes[2].quem)
+    && /10\.000 pedidos/.test(cartoes[3].quem) && /Mais de 10\.000/.test(cartoes[4].quem), JSON.stringify(cartoes));
+  verdade('"passou da faixa, nada trava", com tudo liberado em todos os pagos',
+    /Nada trava/.test(await p.textContent('#tudoLiberado')) && /mesa/.test(await p.textContent('#tudoLiberado')));
+  const zap = limpo(await p.textContent('#whatsEmBreve'));
+  verdade('o WhatsApp automático em pacotes, "em breve"',
+    /Em breve/.test(zap) && /1\.000 mensagens por R\$ 69/.test(zap), zap);
+  verdade('e nada do Profissional', !/Profissional/.test(texto));
   const ruins = (texto.match(/[^\n]{0,30}\b(agenda|agendamento|salão|barbearia|plano Básico)\b[^\n]{0,30}/gi) || []);
   igual('nenhuma palavra do salão', ruins, []);
 
