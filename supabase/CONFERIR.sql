@@ -1883,6 +1883,17 @@ with conferencia(ordem, item, veredito, detalhe) as (
                     where proname = 'painel_grafico' and pronamespace = 'public'::regnamespace limit 1), '')) = 0
               then 'cole o 89_dashboard_pedidos.sql' else '' end
   union all
+  /* PediHub (90): "4 itens grátis no total" no item, somando os grupos. */
+  select 107, 'Itens grátis no total (adicionais)',
+         case when not exists (select 1 from information_schema.columns
+                                where table_schema = 'public' and table_name = 'produtos' and column_name = 'gratis_total')
+                or to_regprocedure('public.salvar_opcoes_do_produto(uuid,jsonb,integer)') is null
+              then 'FALTA' else 'certo' end,
+         case when not exists (select 1 from information_schema.columns
+                                where table_schema = 'public' and table_name = 'produtos' and column_name = 'gratis_total')
+                or to_regprocedure('public.salvar_opcoes_do_produto(uuid,jsonb,integer)') is null
+              then 'cole o 90_gratis_no_total.sql' else '' end
+  union all
   /* OS ACENTOS. Colado com a codificação errada, o banco fica com "Ã£" no
      lugar de "ã" — no nome do plano que o dono vê e em todo texto das
      funções, inclusive o que vai para a cliente. O padrão ("Ã" seguido de um

@@ -153,6 +153,9 @@ preparar() {
   carregar "$RAIZ/supabase/85_endereco_estilo.sql"
   carregar "$RAIZ/supabase/86_link_do_pedido.sql"
   carregar "$RAIZ/supabase/87_cliente_no_pedido.sql"
+  # 88 e 89 (planos e dashboard do PediHub) ficam de fora, como o 66: os testes
+  # do salão contam com os planos e o painel de antes. Cada um tem o seu teste.
+  carregar "$RAIZ/supabase/90_gratis_no_total.sql"
   carregar "$AQUI/00_ajuda.sql"
 }
 

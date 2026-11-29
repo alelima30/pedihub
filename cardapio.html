@@ -5058,6 +5058,26 @@ function gravarCarrinhoOpcoes(){
 const gruposDoItem = pid => (opcoesCasa && Array.isArray(opcoesCasa[pid])) ? opcoesCasa[pid] : [];
 const temOpcoes = pid => modoPedidos() && gruposDoItem(pid).length > 0;
 
+/* ── OS GRÁTIS NO TOTAL (90) ──────────────────────────────────────────────
+   "4 itens grátis no total, somando a calda e a banana": conta as opções de
+   R$ 0 escolhidas nos grupos que entram na conta. O limite vem repetido em
+   cada grupo (`gratisTotal`); o banco confere de novo no pedido. */
+function gratisDoItem(pid){
+  const n = Number((gruposDoItem(pid)[0] || {}).gratisTotal || 0);
+  return n > 0 ? n : null;
+}
+const opcaoGratisContada = (g, o) => g.contaGratis !== false && !Number(o.preco);
+function gratisEscolhidos(pid, sel){
+  let n = 0;
+  for(const g of gruposDoItem(pid)) for(const o of g.opcoes || [])
+    if(opcaoGratisContada(g, o) && (sel[g.id] || []).includes(o.id)) n++;
+  return n;
+}
+function gruposDosGratis(pid){
+  const nomes = gruposDoItem(pid).filter(g => (g.opcoes || []).some(o => opcaoGratisContada(g, o))).map(g => g.nome);
+  return nomes.length > 1 ? nomes.slice(0, -1).join(', ') + ' e ' + nomes[nomes.length - 1] : nomes.join('');
+}
+
 /* As linhas com complemento que ainda valem: o item continua no cardápio. */
 function linhasComOpcoes(){
   const loja = produtosDaLoja();
@@ -5092,6 +5112,9 @@ function calcularOpcoes(pid, sel){
       : escolhidas.map(o => o.nome).join(', ')));
     escolhidas.forEach(o => ids.push(o.id));
   }
+  const tetoGratis = gratisDoItem(pid);
+  if(tetoGratis && !falta && gratisEscolhidos(pid, sel) > tetoGratis)
+    falta = `São até ${tetoGratis} grátis no total neste item.`;
   return { preco: Math.round(preco * 100) / 100, texto: partes.join(' · '), ids, falta };
 }
 
@@ -5135,7 +5158,11 @@ function folhaOpcoes(pid){
 function corpoDasOpcoes(){
   const e = escolhaOpcoes; if(!e) return '';
   const calc = calcularOpcoes(e.pid, e.sel);
-  return `${gruposDoItem(e.pid).map(g => {
+  const tetoGratis = gratisDoItem(e.pid), usados = tetoGratis ? gratisEscolhidos(e.pid, e.sel) : 0;
+  return `${tetoGratis ? `<div class="op-gratis${usados >= tetoGratis ? ' cheio' : ''}" id="opGratis">
+      Grátis: <b>${usados} de ${tetoGratis}</b> <span>somando ${escapar(gruposDosGratis(e.pid))}${
+      e.avisoGratis ? ' — chegou ao limite: tire um para escolher outro' : ''}</span></div>` : ''}
+    ${gruposDoItem(e.pid).map(g => {
       const sel = e.sel[g.id] || [];
       const regra = Number(g.min) >= 1 ? (Number(g.max) === 1 ? 'Obrigatório · escolha 1'
                     : `Obrigatório · de ${g.min} a ${g.max}`)
@@ -5146,7 +5173,11 @@ function corpoDasOpcoes(){
         <div class="op-cabeca"><b>${escapar(g.nome)}</b>${meio}<span>${regra}</span></div>
         ${(g.opcoes || []).map(o => {
           const on = sel.includes(o.id), fora = o.ativo === false;
-          return `<button type="button" class="op-item${on ? ' on' : ''}" ${fora ? 'disabled' : ''}
+          // Chegou aos grátis do item: as de R$ 0 que faltam ficam paradas (as pagas, não).
+          // (no grupo de escolha única, trocar uma grátis por outra não muda a conta)
+          const trocaGratis = Number(g.max) === 1 && (g.opcoes || []).some(x => opcaoGratisContada(g, x) && sel.includes(x.id));
+          const parado = !on && !trocaGratis && tetoGratis && opcaoGratisContada(g, o) && usados >= tetoGratis;
+          return `<button type="button" class="op-item${on ? ' on' : ''}${parado ? ' parado' : ''}" ${fora || parado ? 'disabled' : ''}
                     aria-pressed="${on}" onclick="marcarOpcao('${g.id}','${o.id}')">
               <span class="op-marca" aria-hidden="true">${on ? '✓' : ''}</span>
               <span class="op-nome">${escapar(o.nome)}${fora ? ' <small>(esgotado)</small>' : ''}</span>
@@ -5177,6 +5208,12 @@ function marcarOpcao(gid, oid){
   if(sel.includes(oid)) sel = sel.filter(x => x !== oid);
   else if(Number(g.max) === 1) sel = [oid];                      // escolha única: troca
   else if(sel.length < Number(g.max)) sel = sel.concat(oid);
+  // 90: não passa dos grátis do item (a troca dentro de um grupo de 1 passa).
+  const teto = gratisDoItem(escolhaOpcoes.pid);
+  if(teto && gratisEscolhidos(escolhaOpcoes.pid, Object.assign({}, escolhaOpcoes.sel, { [gid]: sel })) > teto){
+    escolhaOpcoes.avisoGratis = true; redesenharOpcoes(); return;
+  }
+  escolhaOpcoes.avisoGratis = false;
   escolhaOpcoes.sel[gid] = sel;
   redesenharOpcoes();
 }

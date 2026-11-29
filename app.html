@@ -2267,7 +2267,7 @@ function ligarViradaDoDia(){
 
    Sobe a cada correção publicada. É o mesmo número do `sw.js`, e é de
    propósito: se os dois discordassem, o carimbo mentiria. */
-const VERSAO_APP = 'v9.0ef9e5';
+const VERSAO_APP = 'v9.93d2f9';
 
 function recarregarDeVerdade(){
   /* Recarregar com F5 pode devolver a mesma página do cache. Isto derruba o
@@ -10250,6 +10250,9 @@ const acharProduto = i => (bd.produtos || []).find(p => p.id === i);
    ═══════════════════════════════════════════════════════════════════════════ */
 let gruposEmEdicao = [];
 let gruposMexidos = false;
+/* 90: "4 itens grátis no total", somando os grupos — vazio é sem limite. Conta
+   as opções de R$ 0 dos grupos marcados com "entra na conta dos grátis". */
+let gratisTotalEmEdicao = null;
 const REGRAS_GRUPO = [
   ['soma',  'Soma o preço de cada escolhida'],
   ['maior', 'Cobra a mais cara (meio a meio)'],
@@ -10276,6 +10279,15 @@ function blocoComplementos(){
     <span style="font-size:12px;color:var(--txt2);display:block;margin-bottom:8px">
       Tamanho, sabores, borda, adicionais, ponto da carne... O cliente escolhe
       no link e o preço sai certo, calculado pelo sistema.</span>
+    <div class="grp-gratis" id="pGratisCampo">
+      <label for="pGratisTotal"><b>Itens grátis no total</b> <small>(opcional)</small></label>
+      <div class="grp-gratis-linha"><span>O cliente leva até</span>
+        <input type="number" id="pGratisTotal" min="0" max="50" step="1" inputmode="numeric" placeholder="—"
+               aria-label="Itens grátis no total" oninput="mudarGratisTotal(this.value)">
+        <span>grátis, somando os grupos</span></div>
+      <small>Ex.: açaí com 4 grátis no total, contando os adicionais grátis, a calda e a banana.
+        Conta as opções de R$ 0 dos grupos marcados com "entra na conta dos grátis". Vazio = cada grupo no seu limite.</small>
+    </div>
     <div id="pGrupos"><p class="secao-sub">Carregando…</p></div>
     <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">
       <button type="button" class="btn btn-peq" onclick="novoGrupo()">+ Grupo em branco</button>
@@ -10285,7 +10297,7 @@ function blocoComplementos(){
 }
 
 async function carregarGruposDoProduto(p){
-  gruposEmEdicao = []; gruposMexidos = false;
+  gruposEmEdicao = []; gruposMexidos = false; gratisTotalEmEdicao = null;
   if(p && NA_NUVEM){
     try{
       const r = await Dados.chamar('opcoes_do_produto', { p_produto: p.id });
@@ -10298,6 +10310,16 @@ async function carregarGruposDoProduto(p){
   }else if(p && Array.isArray(p.grupos)){
     gruposEmEdicao = JSON.parse(JSON.stringify(p.grupos));
   }
+  // O limite vem repetido em cada grupo (90); na demonstração, no próprio item.
+  gratisTotalEmEdicao = Number((gruposEmEdicao[0] || {}).gratisTotal || (p && p.gratisTotal) || 0) || null;
+  const campo = document.getElementById('pGratisTotal');
+  if(campo) campo.value = gratisTotalEmEdicao || '';
+  desenharGrupos();
+}
+function mudarGratisTotal(v){
+  const n = parseInt(v, 10);
+  gratisTotalEmEdicao = n > 0 ? Math.min(50, n) : null;
+  gruposMexidos = true;
   desenharGrupos();
 }
 
@@ -10327,6 +10349,9 @@ function desenharGrupos(){
                oninput="mudarGrupo(${i},'max',this.value)">
         <small>0 = opcional · 1 até 1 = escolha obrigatória</small>
       </div>
+      ${gratisTotalEmEdicao ? `<label class="check grp-conta-gratis">
+        <input type="checkbox" ${g.contaGratis === false ? '' : 'checked'} onchange="mudarGrupo(${i},'contaGratis',this.checked)">
+        <span>Entra na conta dos ${gratisTotalEmEdicao} grátis <small>(as opções de R$ 0 deste grupo)</small></span></label>` : ''}
       ${(g.opcoes || []).map((o, j) => `
         <div class="op-ed">
           <input class="op-ed-nome" value="${escapar(o.nome || '')}" maxlength="60" placeholder="Nome da opção (ex.: Bacon)"
@@ -10381,6 +10406,7 @@ function gruposParaGravar(){
     id: g.id || undefined, nome: String(g.nome || '').trim(),
     min: Math.max(0, parseInt(g.min, 10) || 0), max: Math.max(1, parseInt(g.max, 10) || 1),
     regra: g.regra || 'soma',
+    contaGratis: g.contaGratis !== false,
     opcoes: (g.opcoes || []).filter(o => String(o.nome || '').trim())
       .map(o => ({ id: o.id || undefined, nome: String(o.nome).trim(),
                    preco: Number(o.preco || 0).toFixed(2), ativo: o.ativo !== false })),
@@ -10776,6 +10802,7 @@ async function salvarProduto(pid){
      aponta para ele); na demonstração, guardados no próprio item. */
   if(!NA_NUVEM){
     acharProduto(alvoId).grupos = grupos.lista;
+    acharProduto(alvoId).gratisTotal = gratisTotalEmEdicao;
     salvar(); fecharModal(); pintar();
     return;
   }
@@ -10783,7 +10810,8 @@ async function salvarProduto(pid){
   if(gruposMexidos){
     try{
       await gravacao;
-      await Dados.chamar('salvar_opcoes_do_produto', { p_produto: alvoId, p_grupos: grupos.lista });
+      await Dados.chamar('salvar_opcoes_do_produto', { p_produto: alvoId, p_grupos: grupos.lista,
+        p_gratis_total: gratisTotalEmEdicao || 0 });
       acharProduto(alvoId).grupos = grupos.lista;
     }catch(e){
       alert('O item foi salvo, mas os complementos NÃO:\n\n' + limparRecusa(e.message)
@@ -23940,6 +23968,27 @@ async function npAdicionar(pid){
   npPintarEscolha();
 }
 
+/* ── OS GRÁTIS NO TOTAL (90) ──────────────────────────────────────────────
+   "4 itens grátis no total, somando a calda e a banana": conta as opções de
+   R$ 0 escolhidas nos grupos que entram na conta. O limite vem repetido em
+   cada grupo (`gratisTotal`). O banco confere de novo no pedido. */
+function gratisDoItem(grupos){
+  const n = Number(((grupos || [])[0] || {}).gratisTotal || 0);
+  return n > 0 ? n : null;
+}
+const opcaoGratisContada = (g, o) => g.contaGratis !== false && !Number(o.preco);
+function gratisEscolhidos(grupos, sel){
+  let n = 0;
+  for(const g of grupos || []) for(const o of g.opcoes || [])
+    if(opcaoGratisContada(g, o) && (sel[g.id] || []).includes(o.id)) n++;
+  return n;
+}
+// "Adicionais grátis, Calda e Frutas": os grupos que têm opção de R$ 0 na conta.
+function gruposDosGratis(grupos){
+  const nomes = (grupos || []).filter(g => (g.opcoes || []).some(o => opcaoGratisContada(g, o))).map(g => g.nome);
+  return nomes.length > 1 ? nomes.slice(0, -1).join(', ') + ' e ' + nomes[nomes.length - 1] : nomes.join('');
+}
+
 function npCalcular(){
   const e = npEscolha, prod = acharProduto(e.pid) || {};
   let preco = precoAgora(prod); const partes = [], ids = []; let falta = null;
@@ -23955,6 +24004,9 @@ function npCalcular(){
       ? esc.map(o => fr + ' ' + o.nome).join(', ') : esc.map(o => o.nome).join(', ')));
     esc.forEach(o => ids.push(o.id));
   }
+  const tetoGratis = gratisDoItem(e.grupos);
+  if(tetoGratis && !falta && gratisEscolhidos(e.grupos, e.sel) > tetoGratis)
+    falta = `São até ${tetoGratis} grátis no total neste item.`;
   return { preco: Math.round(preco * 100) / 100, texto: partes.join(' · '), ids, falta };
 }
 /* ⚠ OS ADICIONAIS NUMA FOLHA POR CIMA DE TUDO. "Tô selecionando e dá erro,
@@ -23990,6 +24042,9 @@ function npPintarEscolha(){
       <button type="button" class="btn btn-peq" aria-label="Fechar" onclick="npEscolha=null;npPintarEscolha()">✕</button>
     </div>
     <div class="np-folha-corpo">
+    ${(teto => teto ? `<div class="np-gratis${gratisEscolhidos(e.grupos, e.sel) >= teto ? ' cheio' : ''}" id="npGratis">
+        Grátis: <b>${gratisEscolhidos(e.grupos, e.sel)} de ${teto}</b>
+        <span>somando ${escapar(gruposDosGratis(e.grupos))}${e.avisoGratis ? ' — chegou ao limite: tire um para escolher outro' : ''}</span></div>` : '')(gratisDoItem(e.grupos))}
     ${e.grupos.map(g => {
       const um = Number(g.max) === 1, sel = (e.sel[g.id] || []).length;
       return `<div class="np-grupo"><div class="np-grupo-t"><b>${escapar(g.nome)}</b>
@@ -23997,7 +24052,13 @@ function npPintarEscolha(){
         ${sel ? `<em>${sel} ${sel === 1 ? 'escolhido' : 'escolhidos'}</em>` : ''}</div>
       <div class="np-ops">${(g.opcoes || []).filter(o => o.ativo !== false).map(o => {
         const on = (e.sel[g.id] || []).includes(o.id);
+        // Chegou ao limite de grátis: as de R$ 0 que faltam ficam paradas (as pagas, não).
+        const tetoG = gratisDoItem(e.grupos);
+        // (no grupo de escolha única, trocar uma grátis por outra não muda a conta)
+        const trocaGratis = um && (g.opcoes || []).some(x => opcaoGratisContada(g, x) && (e.sel[g.id] || []).includes(x.id));
+        const parado = !on && !trocaGratis && tetoG && opcaoGratisContada(g, o) && gratisEscolhidos(e.grupos, e.sel) >= tetoG;
         return `<button type="button" class="np-op${on ? ' on' : ''}${um ? ' um' : ''}" role="${um ? 'radio' : 'checkbox'}" aria-checked="${on}"
+            ${parado ? 'disabled title="Chegou aos grátis deste item"' : ''}
             onclick="npMarcar('${g.id}','${o.id}')"><span class="np-op-marca" aria-hidden="true"></span>
           <span class="np-op-nome">${escapar(o.nome)}</span>
           <span class="np-op-preco">${Number(o.preco) ? '+ ' + real(Number(o.preco)) : 'grátis'}</span></button>`; }).join('')}</div></div>`;
@@ -24033,6 +24094,12 @@ function npMarcar(gid, oid){
   if(sel.includes(oid)) sel = sel.filter(x => x !== oid);
   else if(Number(g.max) === 1) sel = [oid];
   else if(sel.length < Number(g.max)) sel = sel.concat(oid);
+  // 90: não passa dos grátis do item (a troca dentro do mesmo grupo de 1 passa).
+  const teto = gratisDoItem(npEscolha.grupos);
+  if(teto && gratisEscolhidos(npEscolha.grupos, Object.assign({}, npEscolha.sel, { [gid]: sel })) > teto){
+    npEscolha.avisoGratis = true; npPintarEscolha(); return;
+  }
+  npEscolha.avisoGratis = false;
   npEscolha.sel[gid] = sel; npPintarEscolha();
 }
 function npQtdEscolha(d){
