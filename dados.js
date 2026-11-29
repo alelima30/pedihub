@@ -261,6 +261,8 @@ const VAZIO_E_NULO = new Set([
   'promo_ate',
   /* O número do item no cardápio (82): em branco é "sem número". */
   'numero',
+  /* Os itens grátis no total (90): em branco é "sem limite". */
+  'gratis_total',
   /* As duas do 27_pacotes.sql, cobradas pelo `colunas.test.js` no minuto em
      que o módulo entrou.
 
