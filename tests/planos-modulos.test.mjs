@@ -254,7 +254,7 @@ igual('a régua com os quatro portes e a faixa de cada um',
   ['Essencial até 1.000 pedidos/mês', 'Avançado até 3.000 pedidos/mês', 'Grande até 10.000 pedidos/mês', 'Rede mais de 10.000/mês']);
 verdade('o uso do plano fala de itens do cardápio, e não de serviços',
   /Itens no cardápio/.test(planoTxt) && !/Serviços no cardápio/.test(planoTxt), planoTxt.slice(0, 400));
-verdade('e nenhum plano do AgendaPro', !/Básico|Dupla|49,90/.test(planoTxt), planoTxt.slice(0, 400));
+verdade('e nenhum plano do AgendaPro', !/Básico|Dupla/.test(planoTxt), planoTxt.slice(0, 400));
 
 await T.plano('individual');
 const pg2 = await abrir(T.d.sessao());

@@ -557,9 +557,10 @@ try{
       [W.salao])).rows[0].id, { plano: 'salao' });
   mexeu = 'passou';
 }catch(e){ mexeu = e.message; }
-igual('a dona não consegue subir o próprio plano pelo painel',
+// Ela está no Profissional (o `montar`); tentou ir para a Rede e continua onde estava.
+igual('a dona não consegue mudar o próprio plano pelo painel',
   (await banco.query(`select plano from public.assinaturas where salao_id=$1`,
-    [W.salao])).rows[0].plano, 'salao');
+    [W.salao])).rows[0].plano, 'time');
 
 /* ══════════════════════════════════════════════════════════════════════════
    OS MODELOS APROVADOS

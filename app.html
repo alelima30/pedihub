@@ -2267,7 +2267,7 @@ function ligarViradaDoDia(){
 
    Sobe a cada correção publicada. É o mesmo número do `sw.js`, e é de
    propósito: se os dois discordassem, o carimbo mentiria. */
-const VERSAO_APP = 'v9.fe51f4';
+const VERSAO_APP = 'v9.a98bd0';
 
 function recarregarDeVerdade(){
   /* Recarregar com F5 pode devolver a mesma página do cache. Isto derruba o
@@ -17901,7 +17901,7 @@ function medidor(rotulo, usados, teto){
     <div style="margin-top:14px">
       <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:5px">
         <span style="color:var(--txt2)">${rotulo}</span>
-        <b>${usados} de ${teto}</b>
+        <b>${milhar(usados)} de ${milhar(teto)}</b>
       </div>
       <div class="medidor"><i style="width:${Math.min(usados/teto*100,100)}%
            ${cheio ? ';background:var(--wa-500)' : ''}"></i></div>
