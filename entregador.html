@@ -6,7 +6,7 @@
      cliente. Mesma trava das outras telas privadas. -->
 <script>if(window.top!==window.self){document.documentElement.style.display='none';try{window.top.location.replace(window.location.href);}catch(e){}}</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-<title>Minhas entregas — PediHub</title>
+<title>Minhas entregas | PediHub</title>
 <meta name="description" content="As entregas que estão com você, com o endereço e o mapa." />
 <!-- Link privado, com o token no endereço: fora do buscador, e sem mandar o
      endereço desta página para o Maps/Waze/WhatsApp quando ele toca neles. -->
@@ -144,7 +144,7 @@ function desenhar(){
   const d = dados;
   $('entCasa').textContent = d.casa;
   $('entQuem').textContent = 'Entregas de ' + d.entregador;
-  document.title = 'Entregas de ' + d.entregador + ' — ' + d.casa;
+  document.title = 'Entregas de ' + d.entregador + ' | ' + d.casa;
   const h = d.hoje || {}, saldo = Number(h.saldo || 0);
   $('ent').innerHTML = `
     <h2>A caminho <span class="ent-qtd">${d.caminho.length}</span></h2>

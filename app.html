@@ -10,7 +10,7 @@
      salao pode querer o agendamento dentro do proprio site. -->
 <script>if(window.top!==window.self){document.documentElement.style.display='none';try{window.top.location.replace(window.location.href);}catch(e){}}</script>
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>PediHub — Pedidos do restaurante</title>
+<title>PediHub | Pedidos do restaurante</title>
 <meta name="description" content="Pedidos, cardápio, entregas, caixa e relatórios para restaurante, lanchonete, pizzaria e delivery." />
 <meta name="theme-color" content="#FFFFFF" />
 <!-- PWA: instalável no celular e no computador -->
@@ -2267,7 +2267,7 @@ function ligarViradaDoDia(){
 
    Sobe a cada correção publicada. É o mesmo número do `sw.js`, e é de
    propósito: se os dois discordassem, o carimbo mentiria. */
-const VERSAO_APP = 'v9.e1cafc';
+const VERSAO_APP = 'v9.c53911';
 
 function recarregarDeVerdade(){
   /* Recarregar com F5 pode devolver a mesma página do cache. Isto derruba o
@@ -20744,7 +20744,7 @@ async function entrarNoSuporte(){
     Object.assign(modoSuporte, { salao: pedido, acesso: v.acesso, nome: v.nome || '' });
     Dados.modoSuporte(pedido);
     salaoAtual = pedido;
-    document.title = 'Suporte · ' + modoSuporte.nome + ' — PediHub';
+    document.title = 'Suporte · ' + modoSuporte.nome + ' | PediHub';
   }catch(e){
     // Conta comum com o endereço do admin na mão: o banco recusou, e o painel
     // abre como sempre — o dela. Só a plataforma ouve o porquê.

@@ -3,14 +3,14 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-<title>Cardápio — PediHub</title>
+<title>Cardápio | PediHub</title>
 <meta name="description" content="Agende seu horário no restaurante pelo celular, 24 horas por dia." />
 <meta name="theme-color" content="#FFFFFF" />
 <link rel="manifest" href="manifest.webmanifest" />
 <meta name="mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-<meta name="apple-mobile-web-app-title" content="Agendar" />
+<meta name="apple-mobile-web-app-title" content="Cardápio" />
 <link rel="icon" type="image/png" href="icones/icone-192.png" />
 <link rel="apple-touch-icon" href="icones/apple-touch-icon.png" />
 <style>
@@ -8764,7 +8764,7 @@ let manifestoAntigo = null;
 
 const LIGACOES = /\s+(de|do|da|dos|das|e|&|the)$/i;
 const curto = nome => {
-  const n = String(nome || 'Agendar').trim();
+  const n = String(nome || 'Cardápio').trim();
   if(n.length <= 14) return n;
   const corte = n.slice(0, 15);
   const espaco = corte.lastIndexOf(' ');
@@ -8775,6 +8775,9 @@ const curto = nome => {
 };
 
 function identidadeInstalada(s){
+  // A aba do navegador mostra a casa ("Paiva's Burgers | Cardápio"), e não
+  // o nome do sistema: quem pede está no restaurante, não no PediHub.
+  if(s.nome) document.title = String(s.nome).trim() + ' | Cardápio';
   const icone = s.logo || 'icones/icone-192.png';
   const cor = (s.cfg && s.cfg.cor) || s.cor || '#C2410C';
 
