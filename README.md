@@ -8,7 +8,7 @@ Nasceu de uma cópia do AgendaPro (agenda de salão) e virou só pedidos: a
 agenda, os serviços, os pacotes e a comissão saíram das telas; o banco
 trava toda casa como restaurante (`64_so_restaurante.sql`).
 
-- **Site:** https://alelima30.github.io/pedihub/
+- **Site:** https://pedihubgestao.com.br/
 - **Página de venda:** `conheca.html`
 - **Instalar o banco:** [`INSTALAR-BANCO.md`](INSTALAR-BANCO.md)
 

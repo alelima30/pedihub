@@ -45,7 +45,7 @@ const ctx = {
     clientId: Deno.env.get('MP_CLIENT_ID') ?? '',
     clientSecret: Deno.env.get('MP_CLIENT_SECRET') ?? '',
     redirectUri: `${SUPABASE_URL}/functions/v1/mp-conectar`,
-    painelUrl: Deno.env.get('PAINEL_URL') ?? 'https://alelima30.github.io/pedihub/app.html',
+    painelUrl: Deno.env.get('PAINEL_URL') ?? 'https://pedihubgestao.com.br/app.html',
   },
 };
 

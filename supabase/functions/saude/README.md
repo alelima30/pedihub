@@ -36,7 +36,7 @@ O que está errado e **o que fazer** aparece no `admin.html`, no cartão
 5. Salve. Ele avisa quando o endereço responder 503 e quando voltar a 200.
 
 Faça um segundo monitor, do mesmo jeito, com
-`https://alelima30.github.io/pedihub` — esse vigia se o site está no ar.
+`https://pedihubgestao.com.br` — esse vigia se o site está no ar.
 
 ## Publicação
 

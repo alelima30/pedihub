@@ -153,7 +153,7 @@ Aviso automático do sistema de agendamento.
 |---|---|
 | Texto do botão | `Ver agenda` |
 | Tipo de URL | **Estática** |
-| URL | o endereço do painel, o mesmo que você abre para entrar — ex.: `https://alelima30.github.io/pedihub/app.html` |
+| URL | o endereço do painel, o mesmo que você abre para entrar — ex.: `https://pedihubgestao.com.br/app.html` |
 
 > **Por que não vai a lista inteira.** Variável de modelo **não aceita quebra
 > de linha**. A lista achatada saía como uma linha só, enorme, e ainda

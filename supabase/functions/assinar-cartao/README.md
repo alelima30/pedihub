@@ -96,7 +96,7 @@ Só uma é nova; as outras já estão lá para o Pix.
 
 | Nome | Onde achar |
 |---|---|
-| `PAINEL_URL` | **novo, e obrigatório**: para onde o Mercado Pago devolve o dono depois de autorizar. Ex.: `https://seu-usuario.github.io/pedihub/app.html` |
+| `PAINEL_URL` | **novo, e obrigatório**: para onde o Mercado Pago devolve o dono depois de autorizar. Ex.: `https://pedihubgestao.com.br/app.html` |
 | `MP_ACCESS_TOKEN` | já configurada |
 | `SUPABASE_SERVICE_ROLE_KEY` | já vem preenchida |
 

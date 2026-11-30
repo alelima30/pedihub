@@ -96,7 +96,7 @@ essa etapa.
 | Projeto Supabase | o dele | **um novo, separado** |
 | Endereço do banco no `config.js` | o dele | **o do PediHub** (`iarmxniueeqntshhjxuw`) |
 | Nome em mensagens, modelos e travas internas | `agendapro` | `pedihub` |
-| Domínio | agendaprogestao.com.br | nenhum por enquanto (`alelima30.github.io/pedihub`) |
+| Domínio | agendaprogestao.com.br | pedihubgestao.com.br |
 
 O banco foi instalado do zero num Postgres de teste antes de chegar até você:
 as duas partes rodaram sem erro, inclusive na segunda vez, o `CONFERIR.sql`

@@ -124,7 +124,7 @@ Supabase → **Edge Functions** → **Secrets**:
 | `SUPABASE_URL` | já vem preenchida |
 | `SUPABASE_ANON_KEY` | já vem preenchida |
 | `SUPABASE_SERVICE_ROLE_KEY` | já vem preenchida |
-| `PAINEL_ORIGEM` | opcional: `https://seu-usuario.github.io` |
+| `PAINEL_ORIGEM` | opcional: `https://pedihubgestao.com.br` |
 
 `PAINEL_ORIGEM` fecha o CORS no endereço do seu painel. Sem ela, o padrão é
 `*` — o que não abre nada sozinho (a borda continua exigindo token de sessão
