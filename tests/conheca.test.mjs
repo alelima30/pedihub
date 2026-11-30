@@ -51,9 +51,9 @@ secao('1. A promessa, e o que aparece ao compartilhar');
              ogd: m('meta[property="og:description"]'), ogi: m('meta[property="og:image"]') };
   });
   verdade('título da aba, endereço oficial, e título e descrição para compartilhar',
-    /PediHub/.test(meta.titulo) && /pedihub\/conheca\.html$/.test(meta.canon) && /PediHub/.test(meta.ogt) && meta.ogd.length > 40,
+    /PediHub/.test(meta.titulo) && /^https:\/\/pedihubgestao\.com\.br\/conheca\.html$/.test(meta.canon) && /PediHub/.test(meta.ogt) && meta.ogd.length > 40,
     JSON.stringify(meta));
-  verdade('a imagem de compartilhar é a do site', /pedihub\/icones\/compartilhar\.png$/.test(meta.ogi), meta.ogi);
+  verdade('a imagem de compartilhar é a do site', /^https:\/\/pedihubgestao\.com\.br\/icones\/compartilhar\.png$/.test(meta.ogi), meta.ogi);
   const img = await p.evaluate(async u => { const r = await fetch(u); const b = await r.blob(); return [r.status, b.type, b.size]; },
     BASE + 'icones/compartilhar.png');
   verdade('e ela existe no site (PNG)', img[0] === 200 && img[1] === 'image/png' && img[2] > 5000, JSON.stringify(img));
