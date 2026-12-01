@@ -170,7 +170,7 @@ function semLink(motivo, detalhe){
       + 'por e-mail. Peça um aqui embaixo.'
     : motivo === 'vencido'
     ? '<b>Este link não vale mais.</b>Cada link funciona uma vez só, por uma '
-      + 'hora — e, se você pediu mais de um e-mail, só o último vale. Peça um '
+      + 'hora, e, se você pediu mais de um e-mail, só o último vale. Peça um '
       + 'novo aqui embaixo e use o do e-mail mais recente.'
     : '<b>Não consegui usar este link.</b>Peça um novo aqui embaixo.'
       + (detalhe ? '<br><span class="mono">' + escapar(detalhe) + '</span>' : ''));
@@ -222,7 +222,7 @@ let entrada = null;
 
 if(!entrada && document.getElementById('form').style.display !== 'none'){
   if(!NA_NUVEM){
-    mostrar('info', '<b>Esta é a demonstração.</b>Aqui não existe senha — o '
+    mostrar('info', '<b>Esta é a demonstração.</b>Aqui não existe senha, o '
       + 'botão <b>Entrar no painel</b> abre o sistema direto.');
     document.getElementById('form').style.display = 'none';
   } else {
@@ -254,7 +254,7 @@ async function pedirOutro(){
        || /after \d+ seconds|rate limit|security purposes/i.test(cru)){
       const seg = (cru.match(/after (\d+) seconds/) || [])[1];
       mostrar('info', '<b>Espere ' + (seg ? seg + ' segundos' : 'alguns minutos')
-        + ' para pedir de novo.</b>Há um limite de e-mails seguidos — não é '
+        + ' para pedir de novo.</b>Há um limite de e-mails seguidos, não é '
         + 'erro seu, e o pedido anterior pode já estar a caminho. Confira a '
         + 'caixa de entrada e o lixo eletrônico.');
     } else {
@@ -265,7 +265,7 @@ async function pedirOutro(){
     return;
   }
   mostrar('ok', '<b>Se houver conta com ' + escapar(email) + ', o link novo já '
-    + 'está a caminho.</b>Use o do e-mail mais recente — os anteriores deixam '
+    + 'está a caminho.</b>Use o do e-mail mais recente, os anteriores deixam '
     + 'de valer. Se não chegar em alguns minutos, procure no lixo eletrônico.');
   bt.disabled = false; bt.textContent = 'Mandar de novo';
 }

@@ -283,7 +283,7 @@ async function carregar(){
     corpo.innerHTML = negado
       ? `<div class="recado erro"><b>Esta conta não é da plataforma.</b>
          Você está logado, mas esta conta não tem <code>super_admin</code>.
-         O banco recusou, que é o certo — quem decide isso é o
+         O banco recusou, que é o certo, quem decide isso é o
          <code>is_super()</code>, não esta tela.<br><br>
          Para promover uma conta, rode <code>tests/promover_admin.sql</code> no
          SQL Editor do Supabase. Não existe botão para isso, de propósito:
@@ -347,8 +347,8 @@ function desenhar(){
                           : faltam === 1 ? 'vence amanhã'
                           : 'faltam ' + faltam + ' dias'}</span>
         <span class="uso">${Number(v.agendamentos) > 0
-          ? v.agendamentos + ' agendamento(s) — está usando'
-          : 'nunca marcou nada — cadastrou e sumiu'}</span>
+          ? v.agendamentos + ' agendamento(s), está usando'
+          : 'nunca marcou nada, cadastrou e sumiu'}</span>
         ${w ? `<a href="${w}" target="_blank" rel="noopener">WhatsApp &rsaquo;</a>` : ''}
       </div>`;
     }).join('');
@@ -377,8 +377,8 @@ function desenhar(){
     h += `<h2>Mensagens do WhatsApp</h2>
       <div class="recado" id="ajustePagamento">
         <b>Valor e forma de pagamento nas mensagens: ${ligado ? 'ligada' : 'desligada'}</b>
-        A confirmação e o lembrete da cliente, o aviso à profissional e o lembrete
-        para o restaurante passam a dizer o valor do atendimento e como a cliente vai
+        A confirmação e o lembrete do cliente, o aviso à profissional e o lembrete
+        para o restaurante passam a dizer o valor do atendimento e como o cliente vai
         pagar (Pix, cartão, pacote…). Usam os quatro modelos com valor do MODELOS.md (<code>pedihub_confirmacao_valor1</code> e os três <code>*_pagamento</code>):
         ${ligado ? 'desligando, o sistema volta aos modelos de antes na hora.'
                  : 'ligue só depois que os quatro estiverem <b style="display:inline">aprovados</b> na Meta.'}
@@ -421,7 +421,7 @@ function desenhar(){
     const rem = !!painel.ajustes.mensagemRemarcado;
     h += `<div class="recado" id="ajusteRemarcado" style="margin-top:12px">
         <b>Aviso de horário remarcado: ${rem ? 'ligado' : 'desligado'}</b>
-        Quando o restaurante remarca pelo painel, a cliente recebe o horário de antes e o
+        Quando o restaurante remarca pelo painel, o cliente recebe o horário de antes e o
         novo. Usa o modelo <code>pedihub_remarcado</code> do MODELOS.md:
         ${rem ? 'desligando, o que estava na fila sai na hora.'
               : 'ligue só depois que ele estiver <b style="display:inline">aprovado</b> na Meta.'}
@@ -547,7 +547,7 @@ function linhaSaude(i){
   const [rot, etq] = ROT_SAUDE[i.nivel] || ROT_SAUDE.atencao;
   return `<div class="saude-linha">
     <span class="etq ${etq}">${rot}</span>
-    <div><b style="display:inline">${escapar(i.titulo)}</b> — ${escapar(i.detalhe)}
+    <div><b style="display:inline">${escapar(i.titulo)}</b>: ${escapar(i.detalhe)}
       ${i.acao ? `<div class="faz">O que fazer: ${escapar(i.acao)}</div>` : ''}</div>
   </div>`;
 }
@@ -908,7 +908,7 @@ async function sair(){
     document.getElementById('corpo').innerHTML =
       `<div class="recado"><b>Esta tela precisa do banco de verdade.</b>
        Em modo demonstração os dados ficam no seu próprio navegador, então
-       "todos os restaurantes" seria só você — um painel que não mede nada.<br><br>
+       "todos os restaurantes" seria só você, um painel que não mede nada.<br><br>
        Preencha <code>config.js</code> com a URL do projeto e a chave
        publicável para usar esta tela.</div>`;
     return;

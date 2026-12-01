@@ -113,11 +113,11 @@ async function decodificar(arquivo){
     throw new Error(heic
       ? 'Esta foto está em HEIC, o formato novo da câmera, e o navegador não '
       + 'abre esse tipo.\n\nNo celular: abra a foto na galeria, toque em '
-      + 'editar e salve — a cópia sai em JPEG. Ou mude a câmera para "Mais '
+      + 'editar e salve, a cópia sai em JPEG. Ou mude a câmera para "Mais '
       + 'compatível" nos ajustes.'
       : 'Não consegui abrir este arquivo como imagem.\n\nSe veio da câmera do '
       + 'celular, pode estar em HEIC: abra na galeria, toque em editar e '
-      + 'salve — a cópia sai em JPEG. Fotos em JPG e PNG funcionam sempre.');
+      + 'salve, a cópia sai em JPEG. Fotos em JPG e PNG funcionam sempre.');
   }
 }
 
@@ -218,7 +218,7 @@ async function guardar(arquivo, tipo, salaoId, chave){
     if(arquivo.size > TETO_VIDEO){
       throw new Error('Este vídeo tem ' + Math.round(arquivo.size / 1024 / 1024)
         + ' MB e o limite é ' + Math.round(TETO_VIDEO / 1024 / 1024) + ' MB. '
-        + 'Corte um trecho mais curto — no slide, uns 10 segundos já contam a '
+        + 'Corte um trecho mais curto, no slide, uns 10 segundos já contam a '
         + 'história, e vídeo pesado faz a página da cliente demorar a abrir.');
     }
     if(!(global.Dados && global.Dados.ligado)){
@@ -230,7 +230,7 @@ async function guardar(arquivo, tipo, salaoId, chave){
   }
 
   if(arquivo.type && !TIPOS_ACEITOS.includes(arquivo.type)){
-    throw new Error('Formato não aceito. Use JPG, PNG, WEBP — ou um vídeo MP4.');
+    throw new Error('Formato não aceito. Use JPG, PNG, WEBP, ou um vídeo MP4.');
   }
   const r = await reduzir(arquivo, tipo);
   return await publicar(r.dataUrl, salaoId, chave);

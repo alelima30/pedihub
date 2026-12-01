@@ -391,7 +391,7 @@ input.bom{border-color:rgba(21,128,61,.5)!important}
         <div class="entrada"><span class="ic" data-ico="telefone"></span>
           <input id="fZap" type="tel" inputmode="numeric" placeholder="(00) 00000-0000"
                  autocomplete="tel" oninput="mascaraTel(this);validarCampo('fZap')"></div>
-        <div class="ajuda">Por onde o cliente fala com você — e por onde
+        <div class="ajuda">Por onde o cliente fala com você, e por onde
           recuperamos seu acesso se precisar.</div>
         <div class="erro-campo" id="e-fZap" style="display:none"></div>
       </div>
@@ -638,7 +638,7 @@ const REGRAS = {
   // curto, e o caminho mais curto é o que o atacante tenta primeiro. É o que o
   // NIST recomenda desde 2017 — comprimento importa, composição não.
   fSenha:  v => v.length < 8 ? 'A senha precisa de pelo menos 8 caracteres.' : '',
-  fZap:    v => soDigitos(v).length >= 10 ? '' : 'Faltam dígitos — inclua o DDD.',
+  fZap:    v => soDigitos(v).length >= 10 ? '' : 'Faltam dígitos: inclua o DDD.',
   fTipo:   v => v ? '' : 'Escolha o tipo de negócio.',
   fSalao:  v => v.trim().length >= 2 ? '' : 'Dê um nome ao estabelecimento.',
 };
@@ -689,7 +689,7 @@ function mudouTipo(){
      entrega e retirada. Melhor dizer isso aqui, na hora da escolha. */
   if(t === 'restaurante'){
     document.getElementById('ajudaTipo').innerHTML = 'O seu link vira um <b style="color:var(--ac-600)">cardápio</b>: '
-      + 'a cliente faz o pedido, escolhe entrega ou retirada, e você acompanha na tela de Pedidos.';
+      + 'o cliente faz o pedido, escolhe entrega ou retirada, e você acompanha na tela de Pedidos.';
     return;
   }
   document.getElementById('ajudaTipo').innerHTML = palavra
@@ -898,7 +898,7 @@ async function criarConta(){
         avisar('ruim', 'Confirme seu e-mail para terminar',
           'Sua conta foi criada, mas este projeto exige confirmação por '
         + 'e-mail antes de entrar. Abra o link que acabamos de enviar e '
-        + 'depois volte em <b>Entrar</b> — o restaurante você cria lá dentro, '
+        + 'depois volte em <b>Entrar</b>: o restaurante você cria lá dentro, '
         + 'em um passo só.');
         bt.disabled = false; bt.textContent = rotulo;
         return;
@@ -958,8 +958,8 @@ async function criarConta(){
         /já está em outra conta/i.test(cru)
           ? '<b>' + textoSeguro(cru) + '</b>'
         : eh('user_already_exists', /already registered|already been registered|user_exists/i)
-          ? '<b>Este e-mail já tem conta.</b> Vá em <a href="entrar.html">Entrar</a> '
-            + '— e se não lembrar a senha, use "Esqueci minha senha" por lá.'
+          ? '<b>Este e-mail já tem conta.</b> Vá em <a href="entrar.html">Entrar</a>'
+            + ', e se não lembrar a senha, use "Esqueci minha senha" por lá.'
         : eh('email_exists', /email.*exists/i)
           ? '<b>Este e-mail já tem conta.</b> Vá em <a href="entrar.html">Entrar</a>.'
         : eh('weak_password', /password.*(short|weak|least)/i)
@@ -971,7 +971,7 @@ async function criarConta(){
         : (cod.indexOf('rate_limit') >= 0 || e.status === 429)
           ? '<b>Muitas tentativas seguidas.</b> Espere um minuto e tente de novo.'
         : !navigator.onLine
-          ? '<b>Você está sem internet.</b> Reconecte e clique de novo — nada '
+          ? '<b>Você está sem internet.</b> Reconecte e clique de novo, nada '
             + 'do que você preencheu se perdeu.'
           : '<b>Não consegui criar a conta agora.</b> Tente de novo em instantes. '
             + 'Se continuar, mande esta linha para o suporte:<br>'
@@ -1098,7 +1098,7 @@ function textoDoTeste(nomeSalao, assinatura){
   return `<b>${esc(nomeSalao)}</b> está no ar.`
     + `<span class="teste-gratis" id="quadroTeste"><b>Você está no Teste grátis: 30 dias com tudo liberado</b>, `
     + `até ${ate}. Sem cartão e sem cobrança.<br>`
-    + `Depois dos 30 dias, você escolhe um plano — ou continua no plano <b>Grátis</b>, com o cardápio, `
+    + `Depois dos 30 dias, você escolhe um plano, ou continua no plano <b>Grátis</b>, com o cardápio, `
     + `os clientes e o link simples.</span>`;
 }
 
@@ -1123,7 +1123,7 @@ function registrarServiceWorker(){
   }
   if(location.protocol === 'file:'){
     document.getElementById('rodape').innerHTML =
-      'Aberto direto do arquivo — funciona, mas para instalar como app sirva '
+      'Aberto direto do arquivo, funciona, mas para instalar como app sirva '
       + 'por https:// ou localhost.<br>' + document.getElementById('rodape').innerHTML;
   }
 })();

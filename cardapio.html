@@ -482,7 +482,7 @@ viewBox='0 0 24 24' fill='none' stroke='%239AA1B2' stroke-width='2' stroke-linec
     <!-- ══════ 1 · SERVIÇO ══════ -->
     <section class="passo" id="p-servico">
       <h2>O que você quer fazer?</h2>
-      <p class="sub">Pode escolher mais de um — a gente soma o tempo.</p>
+      <p class="sub">Pode escolher mais de um, a gente soma o tempo.</p>
 
       <!-- O "para quem" morava aqui, num segmento em cima dos serviços. Virou
            a Etapa 2, logo depois desta — continua ANTES do horário, que é o
@@ -681,7 +681,7 @@ viewBox='0 0 24 24' fill='none' stroke='%239AA1B2' stroke-width='2' stroke-linec
              (sem marcar) nunca aparecia em Aniversariantes no painel. -->
         <div class="campo"><label for="cNasc">Aniversário</label>
           <input id="cNasc" type="date" autocomplete="bday">
-          <p class="pista">Só o dia — o restaurante usa para o agrado do seu mês.</p></div>
+          <p class="pista">Só o dia: o restaurante usa para o agrado do seu mês.</p></div>
       </div>
       <div class="campo"><label for="cEmail">E-mail</label>
         <input id="cEmail" type="email" inputmode="email" autocomplete="email"
@@ -708,7 +708,7 @@ viewBox='0 0 24 24' fill='none' stroke='%239AA1B2' stroke-width='2' stroke-linec
                autocomplete="tel" oninput="mascaraTelefone(this)"></div>
       <div class="campo" id="campoCpNasc"><label for="cpNasc">Aniversário</label>
         <input id="cpNasc" type="date" autocomplete="bday">
-        <p class="pista">Só o dia — o restaurante usa para o agrado do seu mês.</p></div>
+        <p class="pista">Só o dia: o restaurante usa para o agrado do seu mês.</p></div>
       <div id="avisoCompletar"></div>
     </section>
 
@@ -2558,7 +2558,7 @@ function desenharCapa(){
     : (temSv && temPr) ? 'Escolha o serviço, agende seu horário ou confira nossos produtos.'
     : (temSv)          ? 'Escolha o serviço e agende seu horário em poucos toques.'
     : (temPr)          ? 'Monte o seu pedido e mande pelo WhatsApp em poucos toques.'
-    : zapDoSalao()     ? 'Fale com a gente pelo WhatsApp — respondemos por lá.'
+    : zapDoSalao()     ? 'Fale com a gente pelo WhatsApp, respondemos por lá.'
     :                    'Que bom ver você por aqui.';
 
   /* ⚠ O SEGUNDO BOTÃO É DISCRETO, e a ordem não é alfabética. Quem abre este
@@ -3085,7 +3085,7 @@ function desenharServicos(){
                const pk = pacoteNaLista(escolha.servicos);
                if(!pk) return real(precoEscolhido());
                const mais = [diasDoPacoteTexto(pk), restamDoPacote(pk)].filter(Boolean).join(' · ');
-               return '<b>R$ 0,00 — está no seu pacote</b>'
+               return '<b>R$ 0,00: está no seu pacote</b>'
                  + (mais ? '<br><span class="pac-nota" id="pacNota">Seu pacote ' + escapar(pk.nome) + ' ' + escapar(mais) + '.</span>' : '');
              })()}
              ${escolha.para === 'ambos'
@@ -3245,7 +3245,7 @@ function desenharQuando(){
       document.getElementById('cardProximo').innerHTML = '';
       document.getElementById('listaHoras').innerHTML = vagasErro === 'FALTA_INSTALAR'
         ? '<div class="nada"><b>A agenda online deste restaurante ainda não foi ligada.</b>'
-          + 'Fale com ' + escapar(salao.nome) + ' — em geral é coisa de minutos.'
+          + 'Fale com ' + escapar(salao.nome) + ', em geral é coisa de minutos.'
           + '<small style="display:block;margin-top:10px;opacity:.7">Para o dono: '
           + 'falta rodar <code>supabase/00_tudo.sql</code> no SQL Editor do '
           + 'Supabase. A função <code>horarios_livres_periodo()</code> não está '
@@ -3335,12 +3335,12 @@ function desenharQuando(){
     document.getElementById('listaHoras').innerHTML = `<div class="nada">
       <b>Seu pacote ${escapar(barrado.nome)} vale
          ${escapar(diasPorExtenso(barrado.dias))}</b>
-      Escolha um desses dias aqui em cima — neles o atendimento sai sem pagar
+      Escolha um desses dias aqui em cima, neles o atendimento sai sem pagar
       nada.${zap ? ' Para vir fora deles, '
         + `<a href="https://wa.me/${zap}" target="_blank" rel="noopener">fale com `
-        + escapar(salao.nome) + '</a> — dá para atender pagando.'
+        + escapar(salao.nome) + '</a>, dá para atender pagando.'
         : ' Para vir fora deles, fale com ' + escapar(salao.nome)
-        + ' — dá para atender pagando.'}</div>`;
+        + ', dá para atender pagando.'}</div>`;
     desenharEspera(false);
     return;
   }
@@ -3381,7 +3381,7 @@ function desenharQuando(){
                                                             : 'Fechado neste dia')
         + '</b>Escolha outra data acima.</div>'
       : '<div class="nada"><b>Sem horário livre neste dia</b>'
-        + 'Escolha outra data acima — ou entre na lista de espera.</div>';
+        + 'Escolha outra data acima, ou entre na lista de espera.</div>';
     return;
   }
 
@@ -3692,7 +3692,7 @@ function desenharDados(){
         ${sessao && sessao.email ? '<span class="cc-linha"><small>E-mail</small><b>' + escapar(sessao.email) + '</b></span>' : ''}
         <span class="cc-pe">Não é você? <button class="link" onclick="abrirConta('entrar')">Entrar com outra conta</button></span></div>`
     : `<div class="recado">Já tem conta? <button class="link"
-        onclick="abrirConta('entrar')">Entrar</button> — seus dados vêm preenchidos.</div>`;
+        onclick="abrirConta('entrar')">Entrar</button>, seus dados vêm preenchidos.</div>`;
   const cs = document.getElementById('campoSenhaCadastro');
   if(cs) cs.style.display = NA_NUVEM && !logada() ? '' : 'none';
   /* O restaurante que exige senha: o campo deixa de ser opcional, e diz por quê. */
@@ -3747,15 +3747,15 @@ function salvarDados(){
     return;
   }
   if(soDigitos(tel).length < 10){
-    dizer('Falta o WhatsApp com DDD — é por onde vem a confirmação.');
+    dizer('Falta o WhatsApp com DDD: é por onde vem a confirmação.');
     return;
   }
   if(!nasc && Documento.dataIncompleta(document.getElementById('dNasc'))){
-    dizer('Confira a data do aniversário — escreva dia, mês e ano, como 04/10/1990.');
+    dizer('Confira a data do aniversário, escreva dia, mês e ano, como 04/10/1990.');
     return;
   }
   if(!nasc){
-    dizer('Falta o seu aniversário. É só o dia — o restaurante usa para o agrado '
+    dizer('Falta o seu aniversário. É só o dia: o restaurante usa para o agrado '
         + 'do seu mês.');
     return;
   }
@@ -3781,7 +3781,7 @@ function salvarDados(){
      "preencheu torto" mandam a pessoa fazer coisas diferentes, e juntar as
      duas num texto só faria quem esqueceu procurar o erro de digitação. */
   if(!email){
-    dizer('Falta o seu e-mail — é por onde vem o recibo.');
+    dizer('Falta o seu e-mail: é por onde vem o recibo.');
     return;
   }
   if(!EMAIL_PLAUSIVEL.test(email)){
@@ -3794,12 +3794,12 @@ function salvarDados(){
      diz só que os onze números são consistentes entre si. Quem sabe de quem é
      o documento é a Receita, e isso não se pergunta de dentro do navegador. */
   if(cpf && !Documento.cpfValido(cpf)){
-    dizer('Esse CPF não confere — deve ter escapado um número. '
+    dizer('Esse CPF não confere: deve ter escapado um número. '
         + 'Confira, ou siga sem ele.');
     return;
   }
   if((escolha.para === 'filho' || escolha.para === 'ambos') && !(escolha.filhoNome||'').trim()){
-    dizer('Falta o nome da pessoa que vai ser atendida — volte à Etapa 2.');
+    dizer('Falta o nome da pessoa que vai ser atendida, volte à Etapa 2.');
     return;
   }
 
@@ -3823,7 +3823,7 @@ function salvarDados(){
     if(senha.length < 8){
       dizer(salao && salao.exigeSenha
         ? 'A senha precisa de pelo menos 8 caracteres.'
-        : 'A senha precisa de pelo menos 8 caracteres — ou deixe em branco '
+        : 'A senha precisa de pelo menos 8 caracteres, ou deixe em branco '
           + 'para marcar sem conta.');
       return;
     }
@@ -3861,7 +3861,7 @@ async function criarContaNoCadastro(nome, tel, nasc, email, cpf, senha){
     document.getElementById('avisoConfirmar').innerHTML =
       '<div class="recado ok">Sua conta foi criada. Falta confirmar o e-mail: '
       + 'mandamos um link para <b>' + escapar(email) + '</b>. Pode marcar agora '
-      + 'mesmo — a marcação vale do mesmo jeito.</div>';
+      + 'mesmo, a marcação vale do mesmo jeito.</div>';
   }
 }
 
@@ -4106,7 +4106,7 @@ function faltaFormaPagamento(){
   if(!perguntaFormaPagamento() || !formaPagamentoObrigatoria() || escolha.formaPagamento) return false;
   document.getElementById('avisoConfirmar').innerHTML =
     '<div class="recado erro" data-falta="pagamento"><b>Escolha como você vai pagar.</b> '
-    + 'É para o restaurante se preparar — o pagamento é feito lá, no dia.</div>';
+    + 'É para o restaurante se preparar, o pagamento é feito lá, no dia.</div>';
   const caixa = document.getElementById('cfPagamento');
   if(caixa && caixa.scrollIntoView) caixa.scrollIntoView({ block: 'center', behavior: 'smooth' });
   return true;
@@ -4509,7 +4509,7 @@ function avisoDoPacote(){
   if(pacoteCobre(escolha.servicos, escolha.data) && escolha.para === 'ambos')
     return `<div class="recado ok" style="margin-top:10px">O seu horário está no
       seu pacote. O de ${escapar(nomeDoAtendido() || 'quem vem com você')} é
-      cobrado à parte — o pacote é só seu.</div>`;
+      cobrado à parte, o pacote é só seu.</div>`;
   if(pacoteCobre(escolha.servicos, escolha.data)){
     // Quantas ficam com este horário (na remarcação a sessão já estava contada).
     const pk = pacoteDestesServicos(escolha.servicos, escolha.data);
@@ -4524,7 +4524,7 @@ function avisoDoPacote(){
   const tem = pacoteDestesServicos(escolha.servicos, escolha.data);
   if(!tem) return '';
   return `<div class="recado" style="margin-top:10px">Seu pacote
-    ${escapar(tem.nome)} vale ${escapar(diasPorExtenso(tem.dias))} — e
+    ${escapar(tem.nome)} vale ${escapar(diasPorExtenso(tem.dias))}, e
     ${dataLonga(escolha.data)} não é um desses dias. Por isso este atendimento
     é cobrado, e a sessão do pacote continua guardada.</div>`;
 }
@@ -4558,7 +4558,7 @@ async function desenharMeusDaNuvem(alvo){
   if(!naConta && !guardados.agendamentos.length && !guardados.fila.length){
     alvo.innerHTML = topo + '<div class="nada"><b>Nenhum horário neste aparelho</b>'
       + 'Quando você marcar por aqui, aparece nesta tela. Marcações feitas '
-      + 'noutro celular ou computador ficam lá — a confirmação no WhatsApp '
+      + 'noutro celular ou computador ficam lá, a confirmação no WhatsApp '
       + 'traz o link delas.</div>';
     return;
   }
@@ -4662,7 +4662,7 @@ async function desenharMeusDaNuvem(alvo){
   if(emCima.length){
     alvo.innerHTML += '<div class="recado" style="margin-top:12px">'
       + 'Para desmarcar com menos de 2 horas de antecedência, fale com '
-      + escapar(salao.nome) + ' — a cadeira já não dá tempo de ser oferecida a outra '
+      + escapar(salao.nome) + ', a cadeira já não dá tempo de ser oferecida a outra '
       + 'pessoa.</div>';
   }
 }
@@ -4707,7 +4707,7 @@ function remarcarNaNuvem(token){
      tela de horários estourava (`duracaoMin` de nada) e ficava morta. */
   if(!ids.every(i => acharServico(i)) || !acharProf(a.profissionalId)){
     alert('Este horário tem um serviço que não se marca mais pelo link.\n\n'
-        + 'Para trocar o dia, fale com o restaurante pelo WhatsApp — ou cancele '
+        + 'Para trocar o dia, fale com o restaurante pelo WhatsApp, ou cancele '
         + 'este horário e marque outro serviço.');
     return;
   }
@@ -4760,7 +4760,7 @@ function desenharPacotes(){
 
   if(!meusPacotes.length){
     alvo.innerHTML = `<div class="recado">Você ainda não tem pacote aqui.
-      Pergunte no restaurante — sai mais em conta que avulso.</div>`;
+      Pergunte no restaurante, sai mais em conta que avulso.</div>`;
     return;
   }
 
@@ -4770,7 +4770,7 @@ function desenharPacotes(){
      está marcando pelo link agora. */
   const semAgenda = !casaFazServicos()
     ? `<div class="recado">O restaurante não está marcando horário por aqui no
-         momento. Suas sessões continuam guardadas — combine pelo WhatsApp
+         momento. Suas sessões continuam guardadas, combine pelo WhatsApp
          ou no balcão.</div>`
     : '';
 
@@ -4878,7 +4878,7 @@ function desenharMeus(){
         <span style="color:var(--txt3);font-size:20px">&rsaquo;</span>
       </button>`).join('')}
     <p class="rodape-nota" style="padding:4px 0 0;text-align:left">
-      Um telefone, um login. Cada restaurante enxerga só a ficha que é dele — nenhum
+      Um telefone, um login. Cada restaurante enxerga só a ficha que é dele, nenhum
       deles vê o que você faz no outro.</p>` : '';
 }
 
@@ -5085,7 +5085,7 @@ function linhasComOpcoes(){
     .map(k => {
       const x = carrinhoOpcoes[k];
       const p = loja.find(q => q.id === x.pid);
-      return p ? { id: k, produtoId: p.id, nome: p.nome + (x.texto ? ' — ' + x.texto : ''),
+      return p ? { id: k, produtoId: p.id, nome: p.nome + (x.texto ? ' · ' + x.texto : ''),
                    preco: Number(x.preco || 0), opcoes: x.opcoes || [], foto: p.foto } : null;
     }).filter(Boolean);
 }
@@ -5161,7 +5161,7 @@ function corpoDasOpcoes(){
   const tetoGratis = gratisDoItem(e.pid), usados = tetoGratis ? gratisEscolhidos(e.pid, e.sel) : 0;
   return `${tetoGratis ? `<div class="op-gratis${usados >= tetoGratis ? ' cheio' : ''}" id="opGratis">
       Grátis: <b>${usados} de ${tetoGratis}</b> <span>somando ${escapar(gruposDosGratis(e.pid))}${
-      e.avisoGratis ? ' — chegou ao limite: tire um para escolher outro' : ''}</span></div>` : ''}
+      e.avisoGratis ? ', chegou ao limite: tire um para escolher outro' : ''}</span></div>` : ''}
     ${gruposDoItem(e.pid).map(g => {
       const sel = e.sel[g.id] || [];
       const regra = Number(g.min) >= 1 ? (Number(g.max) === 1 ? 'Obrigatório · escolha 1'
@@ -5242,7 +5242,7 @@ function avisoAdicionado(nome, detalhe){
   if(!nome) return;
   let a = document.getElementById('avisoAdicionado');
   if(!a){ a = document.createElement('div'); a.id = 'avisoAdicionado'; a.setAttribute('role', 'status'); document.body.appendChild(a); }
-  a.textContent = '✓ ' + nome + (detalhe ? ' — ' + detalhe : '') + ' no pedido';
+  a.textContent = '✓ ' + nome + (detalhe ? ' · ' + detalhe : '') + ' no pedido';
   a.classList.add('on');
   clearTimeout(avisoAdicionado.t);
   avisoAdicionado.t = setTimeout(() => a.classList.remove('on'), 2200);
@@ -6308,7 +6308,7 @@ function textoDoPedido(){
   const itens = produtosDaLoja()
     .filter(p => carrinho[p.id] > 0)
     .map(p => '• ' + p.nome + (p.marca ? ' (' + p.marca + ')' : '')
-            + ' — ' + carrinho[p.id] + 'x '
+            + ' · ' + carrinho[p.id] + 'x '
             + (p.preco == null ? '(preço a combinar)' : real(Number(p.preco))));
   /* O cupom só entra na mensagem depois que o banco REGISTROU o uso
      (`usar_cupom_no_pedido`, no enviarPedido) — antes disso é prévia. */
@@ -6896,13 +6896,13 @@ function desenharPedido(){
           <select id="pdBairro" onchange="anotarPedido('bairro', this.value)">
             <option value="">Escolha o bairro</option>
             ${taxas.map(t => `<option value="${escapar(t.bairro)}"${opcaoEscolhida(t)}>${
-              escapar(t.bairro)} — ${Number(t.taxa) ? real(Number(t.taxa)) : 'grátis'}</option>`).join('')}
+              escapar(t.bairro)}, ${Number(t.taxa) ? real(Number(t.taxa)) : 'grátis'}</option>`).join('')}
           </select>
           <p class="pista">Entregamos nestes bairros.</p></div>`
         : campo('pdBairro', 'Bairro <span class="obrig">*</span>', 'bairro')}
       ${campo('pdReferencia', 'Ponto de referência', 'referencia', 'placeholder="Portão azul, perto da praça"')}`
     : f.entrega === 'retirada' ? `<p class="pista">Você retira em ${escapar(salao.nome)}${
-        Endereco.linha(salao.endereco) ? ' — ' + escapar(Endereco.linha(salao.endereco)) : ''}.</p>` : ''}
+        Endereco.linha(salao.endereco) ? ' · ' + escapar(Endereco.linha(salao.endereco)) : ''}.</p>` : ''}
 
     <div class="cat">Seus dados</div>
     ${campo('pdNome', 'Nome <span class="obrig">*</span>', 'nome', 'autocomplete="name"')}
@@ -6936,7 +6936,7 @@ function desenharPedido(){
     ${campoDoCupomHtml()}
     <div class="pd-bloco" id="pedidoConta">${contaDoPedidoHtml()}</div>
     ${c.fidelidade && c.fidelidade.ligado ? `<p class="pista">⭐ Fidelidade: a cada ${Number(c.fidelidade.pedidos)} pedidos
-      entregues, o próximo sai com ${Number(c.fidelidade.desconto)}% de desconto — sozinho, pelo seu WhatsApp.</p>` : ''}
+      entregues, o próximo sai com ${Number(c.fidelidade.desconto)}% de desconto, sozinho, pelo seu WhatsApp.</p>` : ''}
     ${pedidoErro ? `<div class="recado erro" role="alert">${escapar(pedidoErro)}</div>` : ''}`;
   const pn = document.getElementById('pdNasc');
   if(pn && window.Documento) Documento.dataDigitavel(pn);
@@ -6979,7 +6979,7 @@ function faltaNoPedido(){
      continua dando, se alguém pular esta tela. */
   const minimo = Number((pedidosCasa || {}).minimo) || 0, sub = totalDoCarrinho();
   if(minimo && sub < minimo && f.entrega !== 'mesa')
-    return `O pedido mínimo é de ${real(minimo)}. Faltam ${real(minimo - sub)} — `
+    return `O pedido mínimo é de ${real(minimo)}. Faltam ${real(minimo - sub)}, `
          + 'adicione mais itens.';
   return '';
 }
@@ -7088,7 +7088,7 @@ async function conferirPix(pelaCliente){
   try{
     const r = await Dados.bordaPublica('pix-pedido', { token: pedidoAcomp.token, acao: 'status' });
     if(r.pago || r.vencido){ pixInfo = null; clearInterval(pixRelogio); pixRelogio = null; await lerPedidoAcompanhado(); }
-    else if(pelaCliente) alert('Ainda não chegou. O Pix costuma cair em poucos segundos — a tela muda sozinha quando cair.');
+    else if(pelaCliente) alert('Ainda não chegou. O Pix costuma cair em poucos segundos. A tela muda sozinha quando cair.');
   }catch(e){ if(pelaCliente) alert(e.message); }
   pixConferindo = false;
 }
@@ -7181,7 +7181,7 @@ function desenharAcompanhar(){
           : 'Cupom ' + escapar(d.cupom || '')}</span><b>− ${real(Number(d.desconto))}</b></div>` : ''}
       ${Number(d.taxa) ? `<div class="pd-linha"><span>Taxa de entrega</span><b>${real(Number(d.taxa))}</b></div>` : ''}
       <div class="pd-linha pd-total"><span>Total</span><b>${real(Number(d.total))}</b></div>
-      <p class="pista">${d.entrega === 'entrega' ? 'Entrega' + (d.bairro ? ' — ' + escapar(d.bairro) : '')
+      <p class="pista">${d.entrega === 'entrega' ? 'Entrega' + (d.bairro ? ' · ' + escapar(d.bairro) : '')
         : d.entrega === 'mesa' ? 'Mesa ' + escapar(d.mesa || '') : 'Retirada no local'}
         · ${d.pixOnline ? (d.pagoEm ? '<b class="pago-online">✓ Pago pelo Pix</b>' : 'Pix online')
                         : escapar(PAGAMENTOS_PEDIDO[d.pagamento] || d.pagamento || '')}${
@@ -7814,7 +7814,7 @@ async function confirmarNaNuvem(profId, prof){
           + escapar(motivo) + ' O seu ' + (esperando
               ? 'foi enviado ao restaurante e aguarda confirmação, às '
               : 'está confirmado às ') + hm(escolha.inicio)
-          + ' — fale com o restaurante pelo WhatsApp para encaixar o segundo.</div>';
+          + ', fale com o restaurante pelo WhatsApp para encaixar o segundo.</div>';
         bp.disabled = false; bp.textContent = rotulo;
         return;
       }
@@ -7874,7 +7874,7 @@ async function confirmarNaNuvem(profId, prof){
       aviso.innerHTML =
         '<div class="recado atencao"><b>Seu horário novo está marcado.</b><br>'
         + 'Mas não consegui desmarcar o antigo: ' + escapar(e.message || '')
-        + ' Você está com <b>dois horários</b> — desmarque o antigo em '
+        + ' Você está com <b>dois horários</b>: desmarque o antigo em '
         + '"Meus horários" ou fale com o restaurante.</div>';
       meusDaNuvem = null;
       mostrarPronto(prof, unit, filho);
@@ -8873,7 +8873,7 @@ function convidarAInstalar(){
     <div class="recado" style="margin-top:16px;text-align:left">
       <b>Deixe ${escapar(salao.nome)} na sua tela de início</b><br>
       <span style="color:var(--txt2)">Abre como aplicativo, e da próxima vez
-      você marca em dois toques — sem procurar o link.</span>
+      você marca em dois toques, sem procurar o link.</span>
       <div style="display:flex;gap:9px;margin-top:12px;flex-wrap:wrap">
         <button class="btn btn-p" onclick="instalarSalao()">Adicionar</button>
         <button class="link" onclick="dispensarConvite()">Agora não</button>
@@ -8905,13 +8905,13 @@ async function instalarSalao(){
     <div class="recado" style="margin-top:16px;text-align:left">
       <b>No iPhone é assim</b>
       <ol style="color:var(--txt2);line-height:1.75;padding-left:20px;margin:8px 0 0">
-        <li>Toque em <b>Compartilhar</b> — o quadradinho com a seta para cima,
+        <li>Toque em <b>Compartilhar</b>: o quadradinho com a seta para cima,
             embaixo da tela.</li>
         <li>Role e toque em <b>Adicionar à Tela de Início</b>.</li>
         <li>Toque em <b>Adicionar</b>.</li>
       </ol>
       <p style="color:var(--txt2);font-size:13.5px;margin-top:10px">Precisa ser
-      pelo <b>Safari</b> — pelo Chrome do iPhone essa opção não aparece.</p>
+      pelo <b>Safari</b>: pelo Chrome do iPhone essa opção não aparece.</p>
       <div style="margin-top:10px">
         <button class="link" onclick="dispensarConvite()">Fechar</button></div>
     </div>` : `
@@ -9164,7 +9164,7 @@ function frasesDaConta(e, modo){
     return '<b>E-mail ou senha não conferem.</b> Confira e tente de novo, ou toque '
       + 'em "Esqueci minha senha".';
   if(eh('email_not_confirmed', /email not confirmed/i))
-    return '<b>Falta confirmar o e-mail.</b> Procure a mensagem que mandamos — às '
+    return '<b>Falta confirmar o e-mail.</b> Procure a mensagem que mandamos, às '
       + 'vezes ela cai no lixo eletrônico.<br><button class="link" '
       + 'onclick="reenviarConfirmacaoCliente()">Reenviar o e-mail</button>';
   if(eh('user_already_exists', /already registered|already been registered|user_exists/i)
@@ -9194,7 +9194,7 @@ const valorDe = id => ((document.getElementById(id) || {}).value || '');
 
 async function entrarCliente(){
   const email = valorDe('cEmail').trim(), senha = valorDe('cSenha');
-  if(!EMAIL_PLAUSIVEL.test(email)) return avisarConta('Confira o e-mail — parece incompleto.');
+  if(!EMAIL_PLAUSIVEL.test(email)) return avisarConta('Confira o e-mail: parece incompleto.');
   if(!senha) return avisarConta('Falta a senha.');
   const bp = document.getElementById('btPrincipal');
   bp.disabled = true; bp.textContent = 'Entrando…';
@@ -9222,11 +9222,11 @@ async function criarContaCliente(){
      sai a lista de Aniversariantes do restaurante. */
   const nasc = valorDe('cNasc');
   if(!nasc && Documento.dataIncompleta(document.getElementById('cNasc')))
-    return avisarConta('Confira a data do aniversário — escreva dia, mês e ano, como 04/10/1990.');
-  if(!nasc) return avisarConta('Falta o seu aniversário. É só o dia — o restaurante usa para o agrado do seu mês.');
+    return avisarConta('Confira a data do aniversário, escreva dia, mês e ano, como 04/10/1990.');
+  if(!nasc) return avisarConta('Falta o seu aniversário. É só o dia: o restaurante usa para o agrado do seu mês.');
   if(nasc > hoje()) return avisarConta('Essa data de aniversário ainda não chegou. Confira o ano.');
   if(nasc < '1900-01-01') return avisarConta('Confira o ano do seu aniversário.');
-  if(!EMAIL_PLAUSIVEL.test(email)) return avisarConta('Confira o e-mail — parece incompleto.');
+  if(!EMAIL_PLAUSIVEL.test(email)) return avisarConta('Confira o e-mail: parece incompleto.');
   if(senha.length < 8) return avisarConta('A senha precisa de pelo menos 8 caracteres.');
   const bp = document.getElementById('btPrincipal');
   bp.disabled = true; bp.textContent = 'Criando sua conta…';
@@ -9267,7 +9267,7 @@ async function criarContaCliente(){
     // Depois de desenhar: ele completa o campo vazio com o e-mail desta conta.
     document.getElementById('cEmail').value = '';
     return avisarConta('<b>Sua conta foi criada</b>, mas este WhatsApp já está em '
-      + 'outra conta — talvez você já tenha entrado pelo link de outro restaurante. '
+      + 'outra conta, talvez você já tenha entrado pelo link de outro restaurante. '
       + 'Pacote e horários ficam naquela: entre abaixo com o e-mail dela. Se não '
       + 'reconhece, avise o restaurante.<br><button class="link" '
       + 'onclick="voltarDaConta()">Seguir com esta conta</button>');
@@ -9460,8 +9460,8 @@ async function salvarCompletar(){
   const pedeNasc = !(contaDados && contaDados.nascimento);
   if(pedeNasc){
     if(!nasc && Documento.dataIncompleta(document.getElementById('cpNasc')))
-      return dizer('Confira a data do aniversário — escreva dia, mês e ano, como 04/10/1990.');
-    if(!nasc) return dizer('Falta o seu aniversário. É só o dia — o restaurante usa para o agrado do seu mês.');
+      return dizer('Confira a data do aniversário, escreva dia, mês e ano, como 04/10/1990.');
+    if(!nasc) return dizer('Falta o seu aniversário. É só o dia: o restaurante usa para o agrado do seu mês.');
     if(nasc > hoje() || nasc < '1900-01-01') return dizer('Confira o ano do seu aniversário.');
   }
   const bp = document.getElementById('btPrincipal');
@@ -9539,7 +9539,7 @@ async function excluirContaCliente(){
     return;
   }
   const p = prompt('Excluir a conta apaga o seu login (e-mail e senha), e não dá para desfazer. '
-    + 'Os horários que você já marcou continuam na agenda do restaurante — para desmarcar, '
+    + 'Os horários que você já marcou continuam na agenda do restaurante, para desmarcar, '
     + 'faça isso antes.\n\nPara confirmar, digite EXCLUIR:');
   if(p === null) return;
   if(p.trim().toUpperCase() !== 'EXCLUIR'){
@@ -9680,7 +9680,7 @@ function registrarServiceWorker(){
     document.getElementById('listaSaloes').innerHTML =
       `<div class="recado"><b>Falta o link do restaurante.</b><br>
         Cada restaurante tem o endereço dele, algo como
-        <code>?salao=nome-do-salao</code>. Peça o link a quem te indicou —
+        <code>?salao=nome-do-salao</code>. Peça o link a quem te indicou,
         costuma vir no WhatsApp, na bio do Instagram ou num QR no balcão.</div>`;
   } else { irPara('saloes', true); }
 

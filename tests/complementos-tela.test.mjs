@@ -103,7 +103,7 @@ await c.click('.op-confirmar');
 await c.waitForTimeout(400);
 igual('a pizza entrou como uma linha, com as opções no nome',
   await c.evaluate(() => linhasComOpcoes().map(l => [l.nome, l.preco])),
-  [['Pizza grande — Sabores: ½ Calabresa, ½ Camarão · Borda: Catupiry', 88]]);
+  [['Pizza grande · Sabores: ½ Calabresa, ½ Camarão · Borda: Catupiry', 88]]);
 
 secao('3. O refrigerante entra direto');
 await c.evaluate(id => mudarNoCarrinho(id, 1), refri);

@@ -115,8 +115,8 @@ function quadroDoPagamento(p){
     return `<div class="ent-pag dinheiro">Cobrar <b>${real(total)}</b> em dinheiro${troco > total
       ? `<br>O cliente paga com ${real(troco)}: leve <b>${real(troco - total)}</b> de troco` : ''}</div>`;
   }
-  if(p.pagamento === 'pix') return `<div class="ent-pag">Pix — <b>${real(total)}</b>. Não cobra em dinheiro.</div>`;
-  return `<div class="ent-pag">${esc(PAGAMENTO[p.pagamento] || p.pagamento)} — <b>${real(total)}</b>. Leve a maquininha.</div>`;
+  if(p.pagamento === 'pix') return `<div class="ent-pag">Pix: <b>${real(total)}</b>. Não cobra em dinheiro.</div>`;
+  return `<div class="ent-pag">${esc(PAGAMENTO[p.pagamento] || p.pagamento)}: <b>${real(total)}</b>. Leve a maquininha.</div>`;
 }
 function cartao(p){
   const tel = telefone55(p.telefone);

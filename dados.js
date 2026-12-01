@@ -476,7 +476,7 @@ async function conferir(resp){
   let msg = '';
   if(corpo){
     msg = corpo.msg || corpo.message || corpo.error_description || corpo.error || '';
-    if(corpo.hint)               msg += (msg ? ' — ' : '') + corpo.hint;
+    if(corpo.hint)               msg += (msg ? ' · ' : '') + corpo.hint;
     if(corpo.details && !msg)    msg  = '(' + corpo.details + ')';
   }else if(cru && cru.length <= 300){
     // Página de erro de proxy, texto solto: feio, mas informa mais que o número.
@@ -1196,7 +1196,7 @@ const Demo = {
      de mentira aqui faria a tela prometer uma segurança que não existe. */
   async minhaConta(){ return null; },
   async trocarMinhaSenha(){
-    throw new Error('Trocar senha só existe no modo nuvem — na demonstração '
+    throw new Error('Trocar senha só existe no modo nuvem, na demonstração '
       + 'não há conta nem servidor.');
   },
   async reenviarConfirmacao(){ throw new Error('Confirmação de e-mail só existe no modo nuvem.'); },
@@ -1368,13 +1368,13 @@ async function buscarTabela(t, filtro, falhas){
        e o `baixar()` inteiro falha: retrato pela metade é pior que nenhum. */
     if(semResposta(e)){
       const erro = new Error('Sem conexão com o servidor agora. Confira a internet e '
-                           + 'tente de novo — seus dados continuam guardados.');
+                           + 'tente de novo, seus dados continuam guardados.');
       erro.semRede = true;
       throw erro;
     }
     const cru = String(e.message || '');
     if(/does not exist|malformed|invalid input|400/i.test(cru)){
-      console.error('[dados] pergunta malfeita para "' + t + '" — isto é '
+      console.error('[dados] pergunta malfeita para "' + t + '", isto é '
         + 'defeito do código, não permissão: ' + cru);
       // E agora sobe até a tela. Este ramo é defeito NOSSO, e ele passou anos
       // parecendo permissão justamente por morrer no console — que ninguém
@@ -1588,7 +1588,7 @@ async function subir(antes, agora){
       const sem = (lista || []).filter(x => !x || !x.id).length;
       if(sem){
         problemas.push(t + ': ' + sem + ' linha(s) sem id no retrato '
-          + rotulo + ' — a gravação perderia linha em silêncio');
+          + rotulo + ', a gravação perderia linha em silêncio');
       }
     }
     if(problemas.length) continue;
@@ -1755,7 +1755,7 @@ lerSessao();
 global.Dados = Dados;
 
 if(!LIGADO){
-  console.info('[PediHub] Modo demonstração — os dados ficam neste navegador. '
+  console.info('[PediHub] Modo demonstração, os dados ficam neste navegador. '
              + 'Para ligar no Supabase, preencha url e chave em config.js.');
 } else {
   console.info('[PediHub] Ligado em ' + cfg.url);

@@ -39,8 +39,8 @@ function linha(e){
   const rua = [a.logradouro, a.numero].filter(Boolean).join(', ');
   const comRua = [rua, a.complemento].filter(Boolean).join(' · ');
   const cidadeUf = [a.cidade, a.uf].filter(Boolean).join('/');
-  const local = [a.bairro, cidadeUf].filter(Boolean).join(' — ');
-  return [comRua, local].filter(Boolean).join(' — ');
+  const local = [a.bairro, cidadeUf].filter(Boolean).join(' · ');
+  return [comRua, local].filter(Boolean).join(' · ');
 }
 
 /* ── O ENDEREÇO NA CAPA, EM DUAS LINHAS ───────────────────────────────────

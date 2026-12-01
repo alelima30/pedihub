@@ -173,8 +173,8 @@ verdade('diz até quando vale, e que o fiado aberto continua (só não vende nov
 await p.click('#fundo button:has-text("Cancelar o módulo")');
 await p.waitForFunction(() => /Cancelado/.test((document.getElementById('adicional-crediario') || {}).innerText || ''),
   null, { timeout: 15000 }).catch(() => {});
-verdade('o cartão passa a dizer "Cancelado — continua valendo até…", com "Voltar a contratar"',
-  (await texto(p, '#adicional-crediario')).includes('Cancelado — continua valendo até ' + vence)
+verdade('o cartão passa a dizer "Cancelado: continua valendo até…", com "Voltar a contratar"',
+  (await texto(p, '#adicional-crediario')).includes('Cancelado: continua valendo até ' + vence)
   && /Voltar a contratar/.test(await texto(p, '#adicional-crediario')), await texto(p, '#adicional-crediario'));
 await ctxAna.close();
 

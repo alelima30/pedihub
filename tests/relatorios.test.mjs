@@ -276,7 +276,7 @@ verdade('com os 100,00 dela', /R\$\s*100,00/.test(texto));
    comissão dela mesma. A linha dela diz "é a dona", e o total a pagar é só
    o da Bia — pedido do dono do sistema. */
 verdade('a linha da Ana diz que ela é a dona, sem valor a pagar',
-  /Ana \d+ R\$\s*[\d.,]+ — é a dona/.test(texto), texto.slice(0,600));
+  /Ana \d+ R\$\s*[\d.,]+ \(é a dona\)/.test(texto), texto.slice(0,600));
 verdade('o total a pagar de comissão fecha em 100,00 (só a Bia)',
   /Total a pagar\s*R\$\s*100,00/.test(texto) && !/R\$\s*140,00/.test(texto), texto.slice(0,600));
 verdade('as formas de pagamento aparecem',

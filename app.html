@@ -787,7 +787,7 @@ span.ajuda{display:block;margin-top:5px}
       <input id="buscaCliente" placeholder="Buscar por nome ou telefone"
              oninput="pintarClientes()"
              style="padding:8px 11px;border:1px solid var(--borda);border-radius:9px;background:var(--painel);min-width:220px">
-      <button class="btn" onclick="abrirLinkDeCadastro()" title="Link para a cliente se cadastrar sem marcar horário">Link de cadastro</button>
+      <button class="btn" onclick="abrirLinkDeCadastro()" title="Link para o cliente se cadastrar sem marcar horário">Link de cadastro</button>
       <button class="btn btn-p" onclick="abrirCliente()">+ Cliente</button>
     </div>
     <div id="listaClientes"></div>
@@ -1017,7 +1017,7 @@ span.ajuda{display:block;margin-top:5px}
       </div>
       <div class="pub-corpo">
         <div class="aviso info">
-          <b>O link deste restaurante</b> — é o que você manda no WhatsApp, cola na bio
+          <b>O link deste restaurante</b>: é o que você manda no WhatsApp, cola na bio
           do Instagram ou imprime como QR na mesa e no balcão.
           <div style="display:flex;gap:6px;margin-top:9px;flex-wrap:wrap">
             <input id="linkPublico" readonly onclick="this.select()"
@@ -1656,7 +1656,7 @@ function pagamentoDoRecado(a){
    porque quem abriu a conversa foi ele.
    ═══════════════════════════════════════════════════════════════════════════ */
 const MODELOS_MANUAIS = [
-  ['contato', 'Falar com a cliente',
+  ['contato', 'Falar com o cliente',
    'Oi ${cliente}! Aqui é do ${empresa}, sobre seu horário de ${horario}.',
    'O começo de conversa genérico: é o que abre quando você clica no '
    + 'WhatsApp de um horário.'],
@@ -1667,8 +1667,8 @@ const MODELOS_MANUAIS = [
   ['indisponivel', 'Avisar que não tem mais',
    'Oi ${cliente}, tudo bem? Infelizmente o horário de ${horario} não está '
    + 'mais disponível. Consegue outro dia ou outra hora?',
-   'A recusa. Terminar com uma pergunta é o que mantém a conversa viva — '
-   + 'sem ela, a cliente some e procura outro restaurante.'],
+   'A recusa. Terminar com uma pergunta é o que mantém a conversa viva, '
+   + 'sem ela, o cliente some e procura outro restaurante.'],
   ['aniversario', 'Dar os parabéns',
    'Oi ${cliente}, hoje é um dia especial! Nós do ${empresa} queremos te '
    + 'desejar um feliz aniversário.',
@@ -1752,7 +1752,7 @@ function escolherRecado(num, dados){
       </button>`;
     }).join('')
     + '<p class="ajuda" style="margin-top:12px">Você escreve estes textos em '
-    + '<b>Meu negócio</b>. O WhatsApp abre com o recado pronto — dá para mudar '
+    + '<b>Meu negócio</b>. O WhatsApp abre com o recado pronto, dá para mudar '
     + 'antes de enviar.</p>',
     [['Fechar', 'fecharModal()', '']]);
 }
@@ -2267,7 +2267,7 @@ function ligarViradaDoDia(){
 
    Sobe a cada correção publicada. É o mesmo número do `sw.js`, e é de
    propósito: se os dois discordassem, o carimbo mentiria. */
-const VERSAO_APP = 'v9.c53911';
+const VERSAO_APP = 'v9.eae42b';
 
 function recarregarDeVerdade(){
   /* Recarregar com F5 pode devolver a mesma página do cache. Isto derruba o
@@ -2568,7 +2568,7 @@ function chamarDaFila(id){
   const casa = sl.nome || 'restaurante';
   const oQue = nomesDosServicos(e.servicos);
   const texto = `Oi ${chamarDe}! Aqui é do ${casa}. Abriu um horário para `
-    + `${oQue} — ainda te interessa?`;
+    + `${oQue}, ainda te interessa?`;
 
   e.status = 'avisado';
   e.avisadoEm = new Date().toISOString();
@@ -2685,8 +2685,8 @@ function pintarAConfirmar(){
       <h3 class="secao" style="margin-top:0">${lista.length} ${
         lista.length === 1 ? 'horário espera' : 'horários esperam'
       } sua confirmação</h3>
-      <p class="secao-sub">A cliente já escolheu e está aguardando. O horário
-        fica guardado para ela enquanto você não responde — e a mensagem de
+      <p class="secao-sub">O cliente já escolheu e está aguardando. O horário
+        fica guardado para ele enquanto você não responde, e a mensagem de
         confirmação só sai quando você disser que sim.</p>
       <table class="tabela"><tbody>${lista.map(a => `
         <tr>
@@ -2764,7 +2764,7 @@ function pintarFecho(){
         pendentes.length === 1 ? 'atendimento ficou' : 'atendimentos ficaram'
       } sem desfecho</h3>
       <p class="secao-sub">Quem veio, quem não veio. É daqui que sai o
-        histórico de falta — e é ele que diz, depois, de quem vale pedir
+        histórico de falta, e é ele que diz, depois, de quem vale pedir
         sinal.</p>
       <table class="tabela"><tbody>${pendentes.map(a => `
         <tr>
@@ -3506,8 +3506,7 @@ function pintarServicos(){
     <p class="ajuda" style="margin:-4px 0 12px">
       A <b>estrela</b> escolhe o que aparece na capa do link.
       ${naCapa.length
-        ? `${naCapa.length} ${naCapa.length === 1 ? 'marcado' : 'marcados'}
-           — o resto fica em "Ver todos os serviços".`
+        ? `${naCapa.length} ${naCapa.length === 1 ? 'marcado' : 'marcados'}, o resto fica em "Ver todos os serviços".`
         : `Sem nenhuma marcada, a capa mostra os primeiros sozinha.`}
     </p>
     <table class="tabela"><thead><tr>
@@ -3522,8 +3521,8 @@ function pintarServicos(){
                    onclick="virarDestaque('${s.id}')"
                    aria-pressed="${naCapa.includes(s.id)}"
                    title="${naCapa.includes(s.id)
-                     ? 'Aparece na capa — toque para tirar'
-                     : 'Não aparece na capa — toque para pôr'}">★</button>`
+                     ? 'Aparece na capa, toque para tirar'
+                     : 'Não aparece na capa, toque para pôr'}">★</button>`
         : (naCapa.includes(s.id) ? '★' : '')}</td>
       <td>${escapar(s.categoria || '—')}</td>
       <td>${s.duracaoMin} min</td>
@@ -3618,9 +3617,9 @@ function pintarPacotes(){
   const lista = pacotesDoSalao().filter(p => !p.arquivadoEm);
   if(!lista.length){
     alvo.innerHTML = `<div class="vazio"><b>Nenhum pacote ainda</b>
-      Um pacote é um combinado: a cliente paga adiantado por várias sessões e
+      Um pacote é um combinado: o cliente paga adiantado por várias sessões e
       depois marca pelo link sem pagar de novo. Serve para encher os dias
-      parados — dá para limitar o pacote a segunda e terça, por exemplo.</div>`;
+      parados, dá para limitar o pacote a segunda e terça, por exemplo.</div>`;
     return;
   }
 
@@ -3659,7 +3658,7 @@ function pintarPacotes(){
                o que precisa de aviso e' a excecao. -->
           ${p.soNosDias && (p.dias || []).length < 7 ? `
             <p style="font-size:12.5px;color:var(--alerta);margin-top:3px">
-              Fora desses dias o link recusa — você marca por aqui, cobrando.
+              Fora desses dias o link recusa, você marca por aqui, cobrando.
             </p>` : ''}
         </div>
         <div class="ao-lado">
@@ -3673,7 +3672,7 @@ function pintarPacotes(){
       <p style="font-size:13px;color:var(--txt2);margin-top:10px">
         <b>Cobre:</b> ${svs.length
           ? svs.map(id => escapar((acharServico(id) || {}).nome || '?')).join(', ')
-          : '<span style="color:var(--alerta)">nenhum serviço — '
+          : '<span style="color:var(--alerta)">nenhum serviço, '
             + 'este pacote não vale para nada ainda</span>'}</p>
       <div style="margin-top:12px">
         <b style="font-size:13.5px">Clientes no pacote (${vivas.length})</b>
@@ -3755,7 +3754,7 @@ function abrirPacote(pid){
         <input type="checkbox" id="pkSoNosDias"${p && p.soNosDias ? ' checked' : ''}>
         <span>Fora desses dias, não deixar marcar pelo link</span></label>
       <p style="font-size:12.5px;color:var(--txt3);margin-top:5px">
-        Desmarcado, quem tem o pacote marca em qualquer dia — fora dos dias
+        Desmarcado, quem tem o pacote marca em qualquer dia, fora dos dias
         ela paga o preço normal, e o link avisa que está cobrando.<br>
         Marcado, o link recusa e diz quais são os dias.
         <b>Você continua marcando por aqui em qualquer dia</b>, cobrando: o
@@ -4213,7 +4212,7 @@ function salvarCupom(cid){
 
   const ini = document.getElementById('cpInicio'), fim = document.getElementById('cpFim');
   if(Documento.dataIncompleta(ini) || Documento.dataIncompleta(fim)){
-    alert('Confira as datas — dia, mês e ano, como 31/10/2026.\n\n'
+    alert('Confira as datas: dia, mês e ano, como 31/10/2026.\n\n'
         + 'Ou apague o campo para o cupom não ter data.');
     return;
   }
@@ -4355,7 +4354,7 @@ function abrirVenderPacote(pid, renovarDe){
   const profs = doSalao(bd.profissionais).filter(x => x.ativo);
   const semCliente = !montagem.clienteFixo && !livres.length;
   abrirModal((renovarDe ? 'Renovar ' : 'Vincular cliente a ') + p.nome, semCliente
-    ? `<p>Todas as clientes já estão neste pacote — ou você ainda não tem clientes cadastradas.</p>`
+    ? `<p>Todos os clientes já estão neste pacote, ou você ainda não tem clientes cadastrados.</p>`
     : `
     ${montagem.clienteFixo
       ? `<p style="margin:0 0 12px"><b>Cliente:</b> ${escapar(nomeCliente(montagem.clienteFixo))}</p>`
@@ -4376,12 +4375,12 @@ function abrirVenderPacote(pid, renovarDe){
         </select></div>
     </div>
     <p class="ajuda" style="margin:-4px 0 12px">Pago, entra no faturamento hoje. A receber,
-      aparece no topo de Pacotes até você tocar em <b>Recebi</b> — e, com a agenda fixa, as
-      sessões ficam reservadas e só são confirmadas (e a cliente avisada) quando ela pagar.</p>
+      aparece no topo de Pacotes até você tocar em <b>Recebi</b>, e, com a agenda fixa, as
+      sessões ficam reservadas e só são confirmadas (e o cliente avisado) quando ele pagar.</p>
     <label class="check pk-fixa-chave"><input type="checkbox" id="pkFixa"${fixa ? ' checked' : ''}
            onchange="alternarAgendaFixa()">
       <span><b>Já deixar agendado (agenda fixa)</b><br>
-        <span style="font-size:13px;color:var(--txt2)">Uma vez por semana, no mesmo horário —
+        <span style="font-size:13px;color:var(--txt2)">Uma vez por semana, no mesmo horário,
         e você escolhe o que ela faz em cada semana.</span></span></label>
     <div id="pkFixaCampos" style="display:${fixa ? '' : 'none'};margin-top:12px">
       <div class="campo"><label for="pkProf">Quem atende</label>
@@ -4398,15 +4397,15 @@ function abrirVenderPacote(pid, renovarDe){
           Array.from({ length: maxSemanas }, (_, i) => i + 1).map(n =>
             `<option value="${n}"${n === montagem.qtd ? ' selected' : ''}>${n} ${n === 1 ? 'semana' : 'semanas'}</option>`).join('')}
         </select></div>
-      <p class="ajuda" style="margin:0 0 8px">Toque nos serviços de cada semana — ex.: semana 1
+      <p class="ajuda" style="margin:0 0 8px">Toque nos serviços de cada semana, ex.: semana 1
         só Mão, semana 2 Mão e Pé. Cada semana usa uma sessão do pacote.</p>
       <div id="pkSemanas" class="pk-semanas"></div>
     </div>
     <p class="pk-erro" id="pkErro" style="display:none"></p>
     <div class="aviso" style="margin-top:12px">
-      Com a agenda fixa, os horários já ficam marcados: a cliente <b>não precisa de conta</b>.
-      Para ela marcar sozinha pelo link usando o pacote — e ver os horários em
-      <b>Meus horários</b> —, ela cria a conta no link do restaurante, em <b>Entrar → Criar conta</b>,
+      Com a agenda fixa, os horários já ficam marcados: o cliente <b>não precisa de conta</b>.
+      Para ele marcar sozinho pelo link usando o pacote (e ver os horários em
+      <b>Meus horários</b>), ele cria a conta no link do restaurante, em <b>Entrar → Criar conta</b>,
       com o mesmo WhatsApp desta ficha.
     </div>`,
     semCliente ? [['Fechar', 'fecharModal()']]
@@ -4485,7 +4484,7 @@ async function montarPacote(){
   }
   const v = id => ((document.getElementById(id) || {}).value || '').trim();
   const cliente = montagem.clienteFixo || v('pkCliente');
-  if(!cliente){ alert('Escolha a cliente.'); return; }
+  if(!cliente){ alert('Escolha o cliente.'); return; }
   const valor = Math.round(Number(v('pkValor').replace(',', '.')) * 100) / 100 || 0;
   const forma = v('pkForma') || null;
   if(forma && !(valor > 0)){ alert('Diga quanto ela pagou.'); return; }
@@ -4558,7 +4557,7 @@ function mostrarPacoteMontado(vid){
         ? `<p class="ajuda"><b>Reservadas na agenda, esperando o pagamento.</b> Quando ela pagar,
             toque em <b>Recebi</b> em Pacotes: aí as sessões são confirmadas e ela recebe a
             mensagem com todas as datas.</p>`
-        : `<p class="ajuda">Já estão na agenda. A cliente recebe uma confirmação com todas as
+        : `<p class="ajuda">Já estão na agenda. O cliente recebe uma confirmação com todas as
             datas e o lembrete na véspera de cada uma.</p>`}` : ''}`,
     [['Fechar', 'fecharModal()'],
      ...(num ? [['Mandar no WhatsApp', `mandarPacoteNoZap('${vid}')`, 'btn-zap']] : [])]);
@@ -4577,7 +4576,7 @@ function mandarPacoteNoZap(vid){
      caixa do WhatsApp (mesmo motivo do `falarNoWhatsapp`). */
   const linhas = ['Oi ' + String(nomeCliente(venda.clienteId)).split(' ')[0] + '! Seu pacote '
     + (pac.nome || '') + (sl.nome ? ' no ' + sl.nome : '') + ':'];
-  for(const a of ss) linhas.push('• ' + diaDoPacote(a.data) + ' às ' + hm(a.inicio) + ' — ' + rotuloServicos(a));
+  for(const a of ss) linhas.push('• ' + diaDoPacote(a.data) + ' às ' + hm(a.inicio) + ' · ' + rotuloServicos(a));
   if(Number(venda.valor) > 0){
     linhas.push('', 'Valor: ' + real(Number(venda.valor)) + (venda.pagoEm ? ' (pago, obrigada!)' : ''));
     if(!venda.pagoEm && pix) linhas.push('Para pagar no Pix: ' + pix);
@@ -4634,8 +4633,8 @@ function abrirDetalheDoPacote(vid){
     <div class="pk-det-info" id="pkDetInfo">
       <div><span>Pagamento</span>${pagamento}</div>
       <div><span>Vence</span>${escapar(porExtenso(v.venceEm))}</div>
-      <div><span>Conta no link</span>${c.perfilId ? 'tem conta — vê o pacote e marca pelo link'
-        : 'sem conta ainda — peça para ela criar a conta no link com este WhatsApp'}</div>
+      <div><span>Conta no link</span>${c.perfilId ? 'tem conta, vê o pacote e marca pelo link'
+        : 'sem conta ainda, peça para ele criar a conta no link com este WhatsApp'}</div>
     </div>
     <h3 class="secao" style="margin:16px 0 6px">Os horários (${todas.length})</h3>
     ${todas.length ? `<table class="tabela" id="pkDetHorarios"><thead><tr>
@@ -4728,7 +4727,7 @@ function tirarDoPacote(vendaId, nome, deExcluir){
 async function tirarDoPacoteAgora(vendaId, nome, deExcluir){
   if(!souGestor()) return;
   const vem = sessoesDaVenda(vendaId).filter(sessaoAindaVem).length;
-  if(!confirm('Tirar ' + (nome || 'esta cliente') + ' do pacote?\n\n'
+  if(!confirm('Tirar ' + (nome || 'este cliente') + ' do pacote?\n\n'
     + (vem ? (vem === 1 ? 'O horário do pacote que ainda ia acontecer sai'
                         : 'Os ' + vem + ' horários do pacote que ainda iam acontecer saem')
              + ' da agenda.\n' : '')
@@ -4780,9 +4779,9 @@ function pintarProdutos(){
   if(!lista.length){
     alvo.innerHTML = estilo + `<div class="vazio"><b>Nenhum produto cadastrado</b>
       ${souGestor()
-        ? 'Cadastre o que o restaurante vende — shampoo, pomada, esmalte. '
+        ? 'Cadastre os itens do cardápio: lanches, pratos, porções, bebidas, sobremesas. '
           + (usaComanda() ? 'Eles aparecem na comanda na hora de fechar a conta.'
-                          : 'Eles podem aparecer no seu link, para a cliente ver.')
+                          : 'Eles aparecem no seu link para o cliente pedir.')
         : 'Peça a quem responde pelo restaurante para cadastrar.'}</div>`;
     return;
   }
@@ -5028,7 +5027,7 @@ async function tirarProduto(pid){
     }
     if(!confirm('Tirar ' + p.nome + ' da lista?\n\n'
       + 'Ele já aparece em ' + n + (n === 1 ? ' venda' : ' vendas')
-      + ', e isso precisa continuar fazendo sentido — então ele sai da lista '
+      + ', e isso precisa continuar fazendo sentido, então ele sai da lista '
       + 'em vez de ser apagado.\n\nO que muda: some '
       + (usaComanda() ? 'da comanda e ' : '') + 'da loja do '
       + 'link. O que já foi vendido continua no histórico e nos relatórios.'
@@ -5137,15 +5136,15 @@ async function tirarDaEquipe(pid){
   if(h.total > 0){
     if(p.ativo === false){
       alert(p.nome + ' já está fora da equipe.\n\n'
-        + 'Ela continua na lista porque o que fez — ' + contarTrabalho(h)
-        + ' — precisa continuar tendo dono. Apagar de vez deixaria o caixa '
+        + 'Ela continua na lista porque o que fez, ' + contarTrabalho(h)
+        + ', precisa continuar tendo dono. Apagar de vez deixaria o caixa '
         + 'daqueles dias com atendimento sem responsável.');
       return;
     }
     if(!confirm('Tirar ' + p.nome + ' da equipe?\n\n'
       + 'Ela já tem ' + contarTrabalho(h) + ' no sistema, e isso precisa '
-      + 'continuar tendo dono — então ela sai da equipe em vez de ser apagada.'
-      + '\n\nO que muda: some da agenda, some do link da cliente e deixa de '
+      + 'continuar tendo dono, então ela sai da equipe em vez de ser apagada.'
+      + '\n\nO que muda: some da agenda, some do link do cliente e deixa de '
       + 'ocupar vaga no seu plano. O que ela já fez continua no histórico e '
       + 'nos relatórios.\n\nPara trazer de volta, é só editar e marcar '
       + '"atende".')) return;
@@ -5189,7 +5188,7 @@ const PAPEIS_CONVITE = [
   ['recepcao',     'Caixa e balcão',
    'Aceita pedidos, lança venda e cuida do caixa. Não mexe em preço, cardápio nem equipe.'],
   ['profissional', 'Atendente / garçom',
-   'Vê os pedidos e as mesas, e lança itens na mesa — com o nome dele em cada item. Não mexe no caixa.'],
+   'Vê os pedidos e as mesas, e lança itens na mesa, com o nome dele em cada item. Não mexe no caixa.'],
   ['admin',        'Administra',
    'Faz tudo o que você faz, menos tirar o seu acesso de dono.'],
 ];
@@ -5210,7 +5209,7 @@ async function pintarAcessos(){
       <p class="secao-sub">Aqui você convida a recepção e quem atende para
         terem login próprio, cada uma com o que pode fazer.</p>
       <div class="aviso info">Esta parte só funciona com o sistema ligado no
-        servidor — na demonstração não existe conta para convidar.</div>`;
+        servidor, na demonstração não existe conta para convidar.</div>`;
     return;
   }
 
@@ -5287,7 +5286,7 @@ function abrirConvite(){
       <select id="vProf"></select>
       <span style="font-size:12px;color:var(--txt2)">É a ficha dela: o nome
         sai em cada item que ela lançar. Se o nome não estiver aqui, cadastre
-        em Equipe primeiro — ou a pessoa já tem login.</span>
+        em Equipe primeiro, ou a pessoa já tem login.</span>
     </div>
     <div id="vSaida"></div>
   `, [
@@ -5314,7 +5313,7 @@ function trocarPapelConvite(){
   const livres = profsAtivos().filter(p => !p.perfilId);
   sel.innerHTML = livres.length
     ? livres.map(p => `<option value="${p.id}">${escapar(p.nome)}</option>`).join('')
-    : '<option value="">— todo mundo já tem login —</option>';
+    : '<option value="">(todo mundo já tem login)</option>';
 }
 
 function gerarConvite(){
@@ -5341,7 +5340,7 @@ async function gerarConviteAgora(){
                + 'convite.html?c=' + r.token;
     saida.innerHTML = `
       <div class="aviso ok" style="margin-top:4px">
-        <b>Link pronto.</b> Ele vale por 7 dias e serve UMA vez só — depois
+        <b>Link pronto.</b> Ele vale por 7 dias e serve UMA vez só, depois
         que a pessoa aceitar, ele deixa de funcionar.
         <div style="display:flex;gap:6px;margin-top:9px;flex-wrap:wrap">
           <input id="vLink" readonly value="${escapar(link)}"
@@ -5377,7 +5376,7 @@ async function tirarAcesso(perfilId, papel, botao){
                                              && a.papel === papel);
   if(!confirm('Tirar o acesso de ' + ((quem && quem.nome) || 'esta pessoa') + '?\n\n'
     + 'Ela para de entrar no sistema agora. A ficha dela e os atendimentos '
-    + 'que ela fez continuam no restaurante — isto mexe só no login.')) return;
+    + 'que ela fez continuam no restaurante, isto mexe só no login.')) return;
 
   botao.disabled = true;
   try{
@@ -5609,7 +5608,7 @@ function pintarGaveta(){
           <b>O caixa do dia não está aberto.</b>
           <div style="color:var(--txt2);font-size:13px;margin-top:3px">
             Enquanto ele estiver fechado, os pagamentos em dinheiro não entram
-            em nenhuma gaveta — e não há o que conferir no fim do dia.</div>
+            em nenhuma gaveta, e não há o que conferir no fim do dia.</div>
         </div>
         <button class="btn btn-primario" onclick="abrirGaveta()">Abrir caixa</button>
       </div>`;
@@ -5704,7 +5703,7 @@ function fecharGaveta(){
   abrirModal('Fechar o caixa', `
     <p style="color:var(--txt2);font-size:13px;margin-bottom:12px">
       Conte o dinheiro da gaveta e digite quanto tem. A diferença aparece
-      depois — conte antes de olhar o esperado.</p>
+      depois, conte antes de olhar o esperado.</p>
     <div class="campo"><label for="gContado">Quanto tem na gaveta</label>
       <input type="number" id="gContado" step="0.01" min="0"></div>
     <div class="campo"><label for="gObs">Observação (opcional)</label>
@@ -5982,8 +5981,8 @@ function pintarAniversarios(){
                : (mes === mesHoje ? 'este mês' : 'em ' + MESES[mes - 1].toLowerCase());
   resumo.innerHTML = `<p class="secao-sub" style="margin:0 0 12px">
     <b>${lista.length} ${lista.length === 1 ? 'aniversariante' : 'aniversariantes'}</b> ${titulo}.
-    ${semData ? `${semData} ${semData === 1 ? 'ficha está' : 'fichas estão'} sem data de nascimento —
-      dá para preencher na ficha, em Clientes.` : ''}</p>`;
+    ${semData ? `${semData} ${semData === 1 ? 'ficha está' : 'fichas estão'} sem data de nascimento,
+        dá para preencher na ficha, em Clientes.` : ''}</p>`;
 
   alvo.innerHTML = lista.length
     ? lista.map(linhaNiverTela).join('')
@@ -7113,7 +7112,7 @@ function desenharRelatorio(r){
           <td style="text-align:right;color:var(--txt2)">${n(c.itens)}</td>
           <td style="text-align:right">${real(n(c.vendido))}</td>
           <td style="text-align:right">${eDaDona(p)
-            ? '<span style="color:var(--txt2)" title="O que a dona atende já é dela">— é a dona</span>'
+            ? '<span style="color:var(--txt2)" title="O que a dona atende já é dela">(é a dona)</span>'
             : `<b>${real(n(c.comissao))}</b>`}</td>
         </tr>`;
       }).join('')}
@@ -7188,7 +7187,7 @@ function desenharRelatorio(r){
     <div class="rel-grupo" id="relGAgenda" role="heading" aria-level="2"><span>5</span> A agenda
       <small>O que foi marcado, feito, faltado e cancelado.</small></div>
     <h2 class="rel-secao">A agenda
-      <small>Estes contam pela data do ATENDIMENTO, não a do pagamento — falta
+      <small>Estes contam pela data do ATENDIMENTO, não a do pagamento, falta
              é do dia em que a cadeira ficou parada. Por isso não batem com o
              número de comandas: são perguntas diferentes.</small></h2>
     <div class="kpis">
@@ -7359,7 +7358,7 @@ function pintarPublico(){
   const ocupados = agendaDoDia(data).filter(a => a.profissionalId === profId
                                               && ATIVOS.includes(a.status)).length;
   nota.innerHTML = `${livres.length} horários livres com ${escapar(p.nome)}. `
-    + `Há ${ocupados} atendimento(s) marcado(s) nesse dia — e a cliente não vê `
+    + `Há ${ocupados} atendimento(s) marcado(s) nesse dia, e o cliente não vê `
     + `nenhum deles, só os buracos entre eles.`;
 }
 
@@ -7368,7 +7367,7 @@ function marcarPeloPublico(profId, servId, data, min){
   const dur = s.duracaoMin + (s.intervaloMin||0);
 
   abrirModal('Confirmar agendamento', `
-    <div class="aviso info">No app de verdade, aqui a cliente já está identificada
+    <div class="aviso info">No app de verdade, aqui o cliente já está identificado
       pelo telefone que ela validou com o código do WhatsApp.</div>
     <div class="campo"><label>Serviço</label>
       <input value="${escapar(s.nome)} · ${hm(min)}–${hm(min+s.duracaoMin)}" disabled></div>
@@ -7491,12 +7490,12 @@ function abrirNovo(profId, min){
     <div id="avisoAg"></div>
     <div class="campo"><label>Cliente</label>
       <select id="fCliente">
-        <option value="">— novo cliente —</option>
+        <option value="">+ Novo cliente</option>
         ${clis.map(c => `<option value="${c.id}">${escapar(c.nome)}${escapar(c.telefone?' · '+c.telefone:'')}</option>`).join('')}
       </select></div>
     <div id="blocoNovo">
       <div class="dupla">
-        <div class="campo"><label>Nome</label><input id="fNome" placeholder="Nome da cliente"></div>
+        <div class="campo"><label>Nome</label><input id="fNome" placeholder="Nome do cliente"></div>
         <div class="campo"><label>WhatsApp</label><input id="fTel" placeholder="(11) 99999-9999"></div>
       </div>
     </div>
@@ -7651,7 +7650,7 @@ function pintarLivresDoForm(profId, data, dur, ini, ignorar){
         </div>` : '');
     return;
   }
-  alvo.innerHTML = `<p class="ajuda hl-nota">Livres${com} — toque para escolher:</p>
+  alvo.innerHTML = `<p class="ajuda hl-nota">Livres${com}. Toque para escolher:</p>
     <div class="hl-grade">${livres.map(t => `
       <button type="button" class="hl-op${t === ini ? ' on' : ''}" aria-pressed="${t === ini}"
               data-t="${t}" onclick="escolherHoraNoForm(${t})">${hm(t)}</button>`).join('')}</div>`;
@@ -7673,7 +7672,7 @@ function recalcularFim(){
   if(!escolhidos.length){
     pintarLivresDoForm(profId, data, 0, ini);
     aviso.innerHTML = faltas
-      + '<div class="aviso info">Escolha ao menos um serviço — é a duração dele que reserva o horário.</div>';
+      + '<div class="aviso info">Escolha ao menos um serviço, é a duração dele que reserva o horário.</div>';
     return;
   }
 
@@ -7709,7 +7708,7 @@ function recalcularFim(){
          Dá para encaixar, e o sistema vai pedir sua confirmação. O encaixe
          fica registrado com o seu nome.</div>`
       : `<div class="aviso"><b>${escapar(r.motivo)}</b><br>
-         Escolha outro horário — este o sistema não aceita.</div>`;
+         Escolha outro horário, este o sistema não aceita.</div>`;
   }
   aviso.innerHTML = html;
 }
@@ -7762,7 +7761,7 @@ function salvarAgendamento(){
   let atendido = '';
   if(!cliId){
     const nome = (document.getElementById('fNome').value || '').trim();
-    if(nome.length < 2){ alert('Informe o nome da cliente.'); return; }
+    if(nome.length < 2){ alert('Informe o nome do cliente.'); return; }
     const tel = telefoneParaBanco(document.getElementById('fTel').value);
 
     // Telefone que já tem dono no restaurante: reaproveita a ficha em vez de criar
@@ -7777,7 +7776,7 @@ function salvarAgendamento(){
         if(!confirm(
             'O telefone ' + (ja.telefone || '') + ' já é da ficha de '
           + ja.nome + '.\n\n'
-          + 'Aqui um telefone pertence a uma ficha só — é o que impede a '
+          + 'Aqui um telefone pertence a uma ficha só, é o que impede a '
           + 'mesma pessoa de virar duas e o histórico dela rachar no meio.\n\n'
           + 'OK: marcar na ficha de ' + ja.nome + ', anotando que quem vem é '
           + nome + '.\n'
@@ -7845,7 +7844,7 @@ function abrirDetalhe(agId){
     <div class="campo">
       <span class="tag ${CLASSE_STATUS[a.status]}">${ROTULO_STATUS[a.status]}</span>
       ${a.status === 'cancelado' && /^remarcado/.test(a.canceladoMotivo || '')
-        ? '<span class="tag t-conc" style="margin-left:5px">remarcado pela cliente</span>' : ''}
+        ? '<span class="tag t-conc" style="margin-left:5px">remarcado pelo cliente</span>' : ''}
       ${a.origem === 'online' ? '<span class="tag t-conc" style="margin-left:5px">veio pelo link</span>' : ''}
       ${aguardaPagamentoDoPacote(a) ? '<span class="tag t-pend" style="margin-left:5px">aguardando pagamento do pacote</span>' : ''}
       <!-- Exceção que não aparece volta a ser buraco: o encaixe precisa ser
@@ -7872,12 +7871,12 @@ function abrirDetalhe(agId){
       <tr><td style="color:var(--txt2)">Serviços</td><td>${rotuloServicos(a)}<br>
         <b>${real(totalDe(a))}</b></td></tr>
       ${a.pacoteClienteId ? `<tr><td style="color:var(--txt2)">Pacote</td>
-        <td><b>Coberto pelo pacote da cliente</b><br>
+        <td><b>Coberto pelo pacote do cliente</b><br>
         <span style="font-size:12px;color:var(--txt2)">${pacoteAReceber(vendaDoAgendamento(a))
           ? 'o pacote ainda não foi pago: ' + real(Number(vendaDoAgendamento(a).valor))
             + ' a receber, em Pacotes' + (a.status === 'pendente'
               ? '. O horário está reservado e é confirmado quando o pagamento for registrado' : '')
-          : 'esta sessão já foi paga — não cobre de novo'}</span></td></tr>` : ''}
+          : 'esta sessão já foi paga, não cobre de novo'}</span></td></tr>` : ''}
       ${Number(a.desconto) > 0 ? `<tr><td style="color:var(--txt2)">Cupom</td>
         <td><b>${escapar(codigoDoCupom(a.cupomId) || 'Desconto')}</b> · − ${real(Number(a.desconto))}<br>
         <span style="font-size:12px;color:var(--txt2)">o valor acima já está com
@@ -7886,13 +7885,13 @@ function abrirDetalhe(agId){
       ${sinalDoHorario(a) ? `<tr><td style="color:var(--txt2)">Sinal</td>
         <td><b>${escapar(textoDoSinal(a))}</b><br>
         <span style="font-size:12px;color:var(--txt2)">${sinalDoHorario(a).pago
-          ? 'pago por Pix, direto para a sua chave — no atendimento, falta '
+          ? 'pago por Pix, direto para a sua chave, no atendimento, falta '
             + real(Math.max(0, totalDe(a) - sinalDoHorario(a).valor))
           : 'por Pix, para a sua chave. Viu o comprovante? Confirme o horário: o sinal fica como recebido.'}</span></td></tr>` : ''}
       ${nomeDaFormaPagamento(a.formaPagamento) ? `<tr><td style="color:var(--txt2)">Pagamento</td>
         <td><b>${escapar(nomeDaFormaPagamento(a.formaPagamento))}</b><br>
         <span style="font-size:12px;color:var(--txt2)">${a.origem === 'online'
-          ? 'como a cliente disse que vai pagar' : 'como a cliente vai pagar'}</span></td></tr>` : ''}
+          ? 'como o cliente disse que vai pagar' : 'como o cliente vai pagar'}</span></td></tr>` : ''}
     </tbody></table>
     ${comoFazerDoHorario(a)}
     ${procedimentosDoHorario(a)}
@@ -8002,7 +8001,7 @@ function abrirRemarcar(agId){
              autocomplete="off" placeholder="ou digite a hora, ex.: 14:30" oninput="digitarHora(this)"
              onchange="this.value = horaNormal(this.value); recalcularRemarcar()"></div>
     <p class="ajuda" style="margin:0">O horário muda de lugar com os mesmos serviços e o mesmo
-      valor${a.pacoteClienteId ? ', e continua no pacote' : ''}. O lembrete da cliente vai para a
+      valor${a.pacoteClienteId ? ', e continua no pacote' : ''}. O lembrete do cliente vai para a
       data nova.</p>`,
     [['Cancelar', 'fecharModal()'], ['Remarcar', 'confirmarRemarcar()', 'btn-p']]);
   recalcularRemarcar();
@@ -8028,7 +8027,7 @@ function recalcularRemarcar(){
       ? `<div class="aviso atencao"><b>${escapar(r.motivo)}</b><br>
          Dá para encaixar, e o sistema vai pedir sua confirmação.</div>`
       : `<div class="aviso"><b>${escapar(r.motivo)}</b><br>
-         Escolha outro horário — este o sistema não aceita.</div>`;
+         Escolha outro horário, este o sistema não aceita.</div>`;
   }
   aviso.innerHTML = html;
 }
@@ -8106,7 +8105,7 @@ function abrirQuemAtendeu(agId){
     <p style="line-height:1.55;margin-bottom:12px">${escapar((c && c.nome) || 'Cliente')} ·
       ${a.data === hoje() ? 'hoje' : porExtenso(a.data)} às ${hm(a.inicio)}.<br>
       A comissão vai para quem atendeu, quando o horário for concluído.
-      A cliente não recebe mensagem.</p>
+      O cliente não recebe mensagem.</p>
     <div class="campo"><label for="fQuemAtendeu">Quem atendeu</label>
       <select id="fQuemAtendeu">${profsAtivos().map(p =>
         `<option value="${p.id}"${p.id === a.profissionalId ? ' selected' : ''}>${escapar(p.nome)}</option>`).join('')}</select></div>
@@ -8155,7 +8154,7 @@ function podeCancelar(a){
 function cancelarHorario(agId){
   const a = bd.agendamentos.find(x => x.id === agId);
   if(!podeCancelar(a)) return;
-  const quem = nomeCliente(a.clienteId) || 'esta cliente';
+  const quem = nomeCliente(a.clienteId) || 'este cliente';
   if(!confirm('Tem certeza que quer cancelar o horário de ' + quem + '?\n\n'
     + porExtenso(a.data) + ', às ' + hm(a.inicio) + '\n\n'
     + 'O horário fica livre na agenda e os lembretes não são enviados'
@@ -8194,7 +8193,7 @@ function excluirAgendamento(agId){
   const quem = nomeCliente(a.clienteId);
   if(!confirm(
       'Arquivar tira este atendimento da agenda e da tela de ' + quem
-    + ' — ela pode vir ao restaurante achando que está marcada.\n\n'
+    + ', e a pessoa pode vir ao restaurante achando que está marcada.\n\n'
     + 'Para desmarcar alguém, use o botão "Cancelar horário": aí ela vê o '
     + 'cancelamento no aplicativo.\n\n'
     + 'Arquivar mesmo assim? (use para lançamento errado, teste ou duplicata)\n\n'
@@ -8246,7 +8245,7 @@ function desarquivarAgendamento(agId){
   if(conflito(a.profissionalId, a.data, a.inicio, a.fim, a.id)){
     alert('Não dá para desfazer: esse horário já foi ocupado por outro '
         + 'atendimento enquanto este estava arquivado.\n\n'
-        + 'Arquivar libera a vaga na hora — é para isso que serve.');
+        + 'Arquivar libera a vaga na hora, é para isso que serve.');
     return;
   }
   a.arquivadoEm = null;
@@ -8574,7 +8573,7 @@ function fecharComanda(comId){
   if(falta > 0){
     alert('Ainda faltam ' + real(falta) + ' para fechar esta comanda.\n\n'
         + 'Registre o pagamento que falta. Se for por conta da casa, use a '
-        + 'forma "Cortesia" — assim o relatório mostra que foi cortesia, e '
+        + 'forma "Cortesia", assim o relatório mostra que foi cortesia, e '
         + 'não que o dinheiro sumiu.');
     return;
   }
@@ -8605,7 +8604,7 @@ function reabrirComanda(comId){
   if(diaFecho !== hoje() && !souGestor()){
     alert('Esta comanda foi fechada em ' + porExtenso(diaFecho) + '.\n\n'
         + 'Reabrir muda o faturamento e a comissão de um período que já foi '
-        + 'fechado — só o proprietário ou um administrador pode fazer isso.');
+        + 'fechado, só o proprietário ou um administrador pode fazer isso.');
     return;
   }
   if(!confirm('Reabrir a comanda ' + c.numero + '?\n\n'
@@ -8806,7 +8805,7 @@ function mudarDesconto(comId, v){
   if(novo > sub){
     alert('O desconto de ' + real(novo) + ' é maior que o valor dos itens ('
         + real(sub) + ').\n\nO máximo que dá para descontar aqui é '
-        + real(sub) + ' — que é a cortesia inteira.');
+        + real(sub) + ', que é a cortesia inteira.');
     abrirComanda(comId);
     return;
   }
@@ -8840,7 +8839,7 @@ function receber(comId){
   const falta = faltaNaComanda(c);
   if(valor > falta + 0.005){
     alert('Faltam ' + real(Math.max(falta, 0)) + ' nesta comanda, e você '
-        + 'digitou ' + real(valor) + '.\n\nCorrija o valor — ou, se a cliente '
+        + 'digitou ' + real(valor) + '.\n\nCorrija o valor, ou, se o cliente '
         + 'está pagando por outra pessoa, abra a comanda dela.');
     return;
   }
@@ -8908,7 +8907,7 @@ function abrirCliente(cid){
          campo de cima: a cliente com conta le a propria ficha, e estes ela
          nao le. (Sem crase: template literal.) -->
     <div class="campo"><label>Lembretes da equipe
-        <span class="opcional">· ${rest ? 'o cliente não vê' : 'a cliente não vê'}</span></label>
+        <span class="opcional">· ${rest ? 'o cliente não vê' : 'o cliente não vê'}</span></label>
       <div class="regua lembrete-marcas" id="kMarcas">${marcasParaEscolher(c ? c.id : null)}</div>
       <textarea id="kLembrete" rows="2" maxlength="1000" style="margin-top:8px"
         placeholder="${rest ? 'Outro lembrete. Ex.: prefere pagar no Pix; portão azul, tocar a campainha'
@@ -8916,7 +8915,7 @@ function abrirCliente(cid){
         escapar(((c && lembreteDe(c.id)) || {}).texto || '')}</textarea>
       <p class="ajuda" style="margin-top:5px">${rest
         ? 'A equipe vê aqui e no Novo pedido, ao escolher o cliente. Diferente das preferências acima, o cliente nunca vê, nem pelo link.'
-        : 'Aparece para a equipe no horário dela. Diferente das observações acima, a cliente nunca vê, nem pelo link.'}</p></div>
+        : 'Aparece para a equipe no horário dele. Diferente das observações acima, o cliente nunca vê, nem pelo link.'}</p></div>
     ${c && crediarioLiberado() && minhasTelas().some(t => t[0] === 'crediario')
       ? '<div id="kCrediario"></div>' : ''}
     <!-- A CLIENTE QUE PRECISA DE CONFIRMACAO. Mesmo com o salao confirmando
@@ -8943,7 +8942,7 @@ function salvarCliente(cid){
   if(nome.length < 2){ alert('Informe o nome.'); return; }
   const tel = telefoneParaBanco(document.getElementById('kTel').value);
   if(Documento.dataIncompleta(document.getElementById('kNasc'))){
-    alert('Confira a data de nascimento — dia, mês e ano, como 04/10/1990.\n\n'
+    alert('Confira a data de nascimento: dia, mês e ano, como 04/10/1990.\n\n'
         + 'Ou apague o campo para salvar sem ela.');
     return;
   }
@@ -8954,7 +8953,7 @@ function salvarCliente(cid){
      de emitir a nota, quando ninguém lembra de onde veio. */
   const kcpf = (document.getElementById('kCpf').value || '').trim();
   if(kcpf && !Documento.cpfValido(kcpf)){
-    alert('Esse CPF não confere — deve ter escapado um número.\n\n'
+    alert('Esse CPF não confere: deve ter escapado um número.\n\n'
         + 'Confira, ou deixe o campo em branco.');
     return;
   }
@@ -8967,7 +8966,7 @@ function salvarCliente(cid){
   const ja = fichaPeloTelefone(tel, cid);
   if(ja){
     alert('Este telefone já é da ficha de ' + ja.nome + '.\n\n'
-        + 'Um telefone pertence a uma ficha só — é o que impede a mesma '
+        + 'Um telefone pertence a uma ficha só, é o que impede a mesma '
         + 'pessoa de virar duas.\n\n'
         + 'Se for a mesma pessoa, edite a ficha de ' + ja.nome + '. Se forem '
         + 'duas pessoas mesmo (mãe e filha no mesmo número, por exemplo), '
@@ -9108,7 +9107,7 @@ function pintarProcedimentos(){
   const todos = procedimentosDoSalao().slice().sort(porNomeDoProc);
   if(!todos.length){
     alvo.innerHTML = `<div class="vazio"><b>Nenhum procedimento ainda</b>${souGestor()
-      ? 'Crie o passo a passo de cada técnica — Morena iluminada, Loiro perolado, Progressiva — com os produtos e cada etapa na ordem. A equipe vê aqui e no horário da cliente; a cliente não vê.'
+      ? 'Crie o passo a passo de cada técnica (Morena iluminada, Loiro perolado, Progressiva) com os produtos e cada etapa na ordem. A equipe vê aqui e no horário do cliente; o cliente não vê.'
       : 'Quando a gestão do restaurante criar os procedimentos, eles aparecem aqui.'}</div>`;
     return;
   }
@@ -9173,7 +9172,7 @@ function abrirProcedimento(pid){
         placeholder="Um passo por linha. Ex.:&#10;Lavar com shampoo antirresíduo&#10;Aplicar o descolorante nas mechas&#10;Deixar agir e conferir a cada 10 minutos&#10;Enxaguar e tonalizar">${
         escapar(p ? (p.passos || '') : '')}</textarea>
       <span style="font-size:12px;color:var(--txt2)">Um passo por linha: a equipe
-        vê numerado. Só a equipe vê; a cliente não.</span></div>`,
+        vê numerado. Só a equipe vê; o cliente não.</span></div>`,
     [...(p ? [['Excluir', `excluirProcedimento('${p.id}')`, 'btn-perigo']] : []),
      ['Cancelar', 'fecharModal()'],
      ['Salvar', `salvarProcedimento(${p ? "'" + p.id + "'" : 'null'})`, 'btn-p']]);
@@ -9367,7 +9366,7 @@ const regrasDoServico = s => !s
      <div class="rot" style="margin-bottom:6px">Preços por dia e horário</div>
      <p style="font-size:12.5px;color:var(--txt3);margin:0 0 10px">
        Sem regra nenhuma, vale ${real(s.preco || 0)} sempre. Cada regra recorta
-       um pedaço — dias, horário, período — e <b>a regra com mais recortes
+       um pedaço (dias, horário, período) e <b>a regra com mais recortes
        ganha</b>.</p>
      <div id="pregras">${listaDeRegras(s.id)}</div>
      <button type="button" class="btn btn-peq" style="margin-top:10px"
@@ -9494,7 +9493,7 @@ function abrirRegraDePreco(servicoId, r){
       <input type="checkbox" id="rgAtivo" ${!r || r.ativo !== false ? 'checked' : ''}>
       <span>Regra ligada</span></label>
     <p style="font-size:12.5px;color:var(--txt3);margin:8px 0 0">
-      Desligar guarda a regra sem aplicá-la — serve para a promoção que volta
+      Desligar guarda a regra sem aplicá-la, serve para a promoção que volta
       todo ano, sem precisar cadastrar de novo.</p>
     <div id="rgRecado"></div>`,
     [['Cancelar','fecharModal()',''],
@@ -9591,7 +9590,7 @@ function salvarRegraDePreco(servicoId, regraId){
 function apagarRegraDePreco(id){
   const r = (bd.precos_regras || []).find(x => x.id === id);
   if(!r) return;
-  if(!confirm('Excluir esta regra de preço?\n\n' + real(r.preco) + ' — '
+  if(!confirm('Excluir esta regra de preço?\n\n' + real(r.preco) + ' · '
               + frasedaRegra(r) + '\n\nOs horários já marcados não mudam: o '
               + 'preço deles foi congelado na marcação.')) return;
   const sv = r.servicoId;
@@ -9664,7 +9663,7 @@ function paresDoServico(s){
     <h3 style="margin:20px 0 4px;font-size:15px">Quando é diferente com alguém</h3>
     <p style="font-size:12px;color:var(--txt2);margin-bottom:10px">
       Em branco = usa o que está acima. Quem não aparecer preenchido continua
-      fazendo o serviço normalmente — isto é exceção, não permissão.</p>
+      fazendo o serviço normalmente, isto é exceção, não permissão.</p>
     <div class="tabela-rola">
       <table class="tabela" style="box-shadow:none"><thead><tr>
         <th>Profissional</th>
@@ -9903,9 +9902,9 @@ function campoDaFicha(s){
   const sugeridos = modelosParaServico(s ? s.nome : '');
   return `
     <details class="ficha-cx" id="fichaCx" ${s && s.ficha ? 'open' : ''}>
-      <summary><span class="ficha-cx-tit">Explicação para a cliente</span>
+      <summary><span class="ficha-cx-tit">Explicação para o cliente</span>
         <span class="opcional">· aparece no link</span></summary>
-      <p class="ficha-cx-sub">O que é, o que está incluso e as dúvidas comuns. A cliente vê
+      <p class="ficha-cx-sub">O que é, o que está incluso e as dúvidas comuns. O cliente vê
         tocando no serviço, e no botão <b>Dúvidas</b> do link. Tudo opcional.</p>
 
       <div class="campo"><label for="fModelo">Começar de um modelo pronto</label>
@@ -9958,7 +9957,7 @@ function campoDaFicha(s){
           ${outros.map(x => `<option value="${escapar(x.id)}"${f.compararCom === x.id ? ' selected' : ''}>${
             escapar(x.nome)}</option>`).join('')}
         </select>
-        <span class="ficha-cx-dica">Ex.: gel com fibra. A cliente vê uma tabela lado a lado
+        <span class="ficha-cx-dica">Ex.: gel com fibra. O cliente vê uma tabela lado a lado
           com o tempo, quanto dura e o que cada um inclui.</span></div>` : ''}
     </details>`;
 }
@@ -9983,7 +9982,7 @@ function linhaDuvidaCasa(d){
                 onclick="this.closest('.duv-ed-linha').remove()">Remover</button>
       </div>
       <textarea class="dcR" rows="4" maxlength="${DUVIDA_R_MAX}" aria-label="Resposta"
-        placeholder="Escreva a resposta com tudo o que a cliente precisa saber">${
+        placeholder="Escreva a resposta com tudo o que o cliente precisa saber">${
         escapar(fichaTxt(d.r, DUVIDA_R_MAX))}</textarea>
     </div>`;
 }
@@ -10986,7 +10985,7 @@ async function salvarProf(pid){
     if(janelas.length) jornada[d] = janelas;
   }
   if(problemas.length){
-    alert('Confira o horário de trabalho — nada foi salvo ainda:\n\n' + problemas.join('\n')
+    alert('Confira o horário de trabalho, nada foi salvo ainda:\n\n' + problemas.join('\n')
         + '\n\nPara folga no dia, deixe os campos dele vazios.');
     return;
   }
@@ -11037,7 +11036,7 @@ function abrirBloqueio(pid){
   const p = acharProf(pid);
   abrirModal('Bloquear horário de ' + p.nome, `
     <div class="aviso info">Almoço, médico, folga. O horário some da agenda e do
-      link público — e a cliente não fica sabendo o motivo.</div>
+      link público, e o cliente não fica sabendo o motivo.</div>
     <div class="campo"><label>Dia</label>
       <input type="date" id="bData" value="${diaAtual}"></div>
     <div class="dupla">
@@ -11282,7 +11281,7 @@ function campoDoFuso(sl){
   const opcoes = lista.map(([f, nome]) => {
     const h = horaNoFuso(f);
     return `<option value="${escapar(f)}"${f === sl.fuso ? ' selected' : ''}>`
-         + escapar(nome) + (h ? ' — agora ' + h : '') + '</option>';
+         + escapar(nome) + (h ? ', agora ' + h : '') + '</option>';
   }).join('');
   return `
       <div class="linha-fina" style="margin:18px 0"></div>
@@ -11315,7 +11314,7 @@ function pedirTrocaDeFuso(novo){
       (agora ${de}) para <b>${escapar(nomeDoFuso(novo))}</b> (agora ${para})?</p>
     <div class="aviso ok" style="margin-top:12px">
       <b>Os horários marcados não mudam.</b> Quem marcou às 14:00 continua às
-      14:00 — e os bloqueios e as folgas também ficam onde estão.</div>
+      14:00, e os bloqueios e as folgas também ficam onde estão.</div>
     <p style="font-size:13.5px;color:var(--txt2);margin-top:12px">O que muda é
       o relógio do sistema: o "agora" da agenda, o "hoje" do caixa e a hora dos
       lembretes passam a seguir <b>${para}</b>.</p>
@@ -11350,7 +11349,7 @@ function confirmarTrocaDeFuso(novo){
     if(b) partes.push(b === 1 ? '1 bloqueio' : b + ' bloqueios');
     abrirModal('Horário do restaurante trocado', `
       <p style="font-size:14px">Pronto: o restaurante agora segue
-        <b>${escapar(nomeDoFuso(novo))}</b> — agora são <b>${horaNoFuso(novo)}</b>.</p>
+        <b>${escapar(nomeDoFuso(novo))}</b>: agora são <b>${horaNoFuso(novo)}</b>.</p>
       ${partes.length ? `<div class="aviso ok" style="margin-top:12px"><b>${partes.join(' e ')}</b>
         ${n + b === 1 ? 'continua' : 'continuam'} exatamente na mesma hora.</div>` : ''}
       <p style="font-size:13.5px;color:var(--txt2);margin-top:12px">A agenda fica
@@ -12818,12 +12817,12 @@ function pintarAvisoWhats(saindo){
   alvo.innerHTML = saindo
     ? `<div class="aviso ok" style="margin-bottom:0">
         <b>O WhatsApp está ligado.</b> As mensagens desta agenda já estão
-        saindo pelo número do PediHub — o estado de cada uma aparece aqui
+        saindo pelo número do PediHub, o estado de cada uma aparece aqui
         embaixo.</div>`
     : `<div class="aviso info" style="margin-bottom:0">
         <b>Nenhuma mensagem desta agenda saiu ainda.</b><br>
         Elas são preparadas com o horário certo e aparecem aqui embaixo com o
-        estado real: <b>pendente</b> é a que ainda não saiu — pendente quer
+        estado real: <b>pendente</b> é a que ainda não saiu, pendente quer
         dizer pendente, não enviada.</div>`;
 }
 
@@ -12908,7 +12907,7 @@ async function pintarAvisoPacoteMsg(){
     ? `<div class="aviso info" style="margin-top:12px;margin-bottom:0">
         <b>As mensagens do pacote ainda não estão saindo.</b> Elas usam textos novos
         que o WhatsApp precisa aprovar; assim que o PediHub liberar, começam
-        sozinhas — inclusive para os pacotes que já estão na agenda. Pode
+        sozinhas, inclusive para os pacotes que já estão na agenda. Pode
         deixar ligadas.</div>`
     : '';
 }
@@ -13061,7 +13060,7 @@ const CARTOES = [
                           + 'e cartão fechado quando a foto aparece muito. '
                           + 'É o que serve para quase toda foto.'],
   ['vidro',   'Vidro',      'A foto sempre se insinua atrás do texto. Fica '
-                          + 'bonito com foto clara e de pouco contraste — e '
+                          + 'bonito com foto clara e de pouco contraste, e '
                           + 'atrapalha a leitura do preço com foto viva.'],
   ['fechado', 'Fechado',    'Cartão quase opaco sempre. A foto fica só em '
                           + 'volta, e o preço nunca disputa com ela. É a '
@@ -13090,7 +13089,7 @@ const MOLDURAS = [
                          + 'o que funciona com qualquer foto.'],
   ['elegante', 'Curvada',  'A foto fica quadrada e termina numa curva suave, '
                          + 'com botão redondo no canto. Mostra também a '
-                         + 'descrição — vale preencher esse campo antes de '
+                         + 'descrição, vale preencher esse campo antes de '
                          + 'escolher esta.'],
 ];
 
@@ -13144,7 +13143,7 @@ const BRILHOS = [
   [false, 'Desligado'],
 ];
 const PRECOS = [
-  [true,  'Mostrar',  'A cliente já vê quanto custa antes de escolher. Bom para '
+  [true,  'Mostrar',  'O cliente já vê quanto custa antes de escolher. Bom para '
                     + 'quem tem preço competitivo e não quer perguntas no WhatsApp.'],
   [false, 'Esconder', 'A capa mostra só as fotos e os nomes. O preço aparece na '
                     + 'hora de escolher o serviço. Bom para serviço que varia.'],
@@ -13317,7 +13316,7 @@ const ESTILOS_ATALHO = [
    'Só o ícone e o nome, direto sobre o fundo da página: sem caixa, sem '
    + 'borda, sem fundo próprio.'],
   ['sombra', 'Com sombra',
-   'O mesmo desenho, sem borda nenhuma, com uma sombra suave em volta — '
+   'O mesmo desenho, sem borda nenhuma, com uma sombra suave em volta, '
    + 'como se cada atalho flutuasse sobre a página.'],
 ];
 /* As cores de cada atalho. Chave AUSENTE é "como sempre foi" — a mesma
@@ -13489,7 +13488,7 @@ const CORES_SOLTAS = [
      consigo mudar a cor das letras: nossos serviços, ...". Medido no
      navegador antes de trocar o texto. */
   ['titulo',     'Títulos',         'O nome do restaurante e o nome de cada serviço e produto.'],
-  ['card',       'Cartões',         'O fundo dos cartões de serviço e de produto, que ficam sobre a página — e o de Pagamentos, Horários e Informações, enquanto não tiverem cor de dentro própria.'],
+  ['card',       'Cartões',         'O fundo dos cartões de serviço e de produto, que ficam sobre a página, e o de Pagamentos, Horários e Informações, enquanto não tiverem cor de dentro própria.'],
   /* A cor de dentro de cada cartão, só dele. Sem escolha, a dos Cartões. */
   ['fundoServico', 'Cor de dentro dos serviços', 'O fundo de cada cartão de serviço, na moldura Clássica e na Curvada.'],
   ['fundoProduto', 'Cor de dentro dos produtos', 'O fundo de cada cartão de produto da vitrine.'],
@@ -13565,7 +13564,7 @@ const CORES_SEM_RESTAURANTE = ['tituloServicos', 'nomeServico', 'descServico', '
   'duracao', 'verTodosServicos', 'tituloEquipe', 'nomeEquipe', 'fundoServico'];
 const ROTULO_RESTAURANTE = {
   titulo:           ['Títulos', 'O nome do estabelecimento e o nome de cada item do cardápio.'],
-  card:             ['Cartões', 'O fundo dos cartões do cardápio, que ficam sobre a página — e o de Pagamentos, Horários e Informações, enquanto não tiverem cor de dentro própria.'],
+  card:             ['Cartões', 'O fundo dos cartões do cardápio, que ficam sobre a página, e o de Pagamentos, Horários e Informações, enquanto não tiverem cor de dentro própria.'],
   subtitulo:        ['Frase de baixo do nome', 'O "Faça seu pedido" embaixo do nome.'],
   tituloProdutos:   ['Título do cardápio', 'O "Do cardápio", em cima da lista da capa.'],
   nomeProduto:      ['Nome do item', 'O nome de cada item do cardápio.'],
@@ -13634,7 +13633,7 @@ function pintarAparencia(){
     + (sugerido === null ? ''
       : sugerido === aparencia.tema
         ? ' Escolhido sozinho, porque combina com o fundo que você pôs.'
-        : ' Com este fundo, o que se lê melhor é o outro — confira na prévia.');
+        : ' Com este fundo, o que se lê melhor é o outro, confira na prévia.');
 
   /* ── O MODO, OS TEMAS, AS NOVE CORES E O FORMATO DO LOGO ───────────────
      Tudo desenhado a partir do `aparencia`, como o resto desta tela. */
@@ -13650,7 +13649,7 @@ function pintarAparencia(){
      + 'uma foto bonita do restaurante.'],
     ['premium', 'Com foto grande',
      'O topo mostra uma foto grande do restaurante, com a logo por cima. Fica mais '
-     + 'bonito — use a Foto do restaurante, no passo 1.'],
+     + 'bonito, use a Foto do restaurante, no passo 1.'],
   ];
   const modoNaTela = aparencia.modo === 'premium' ? 'premium' : 'atual';
   // Tocar no Simples já aceso não troca o personalizado gravado: seria uma
@@ -13733,18 +13732,18 @@ function pintarAparencia(){
     // por cima dele, e ele continua sendo o mesmo elemento.
     if(q.value.toLowerCase() !== valor) q.value = valor;
     el.querySelector('.cor-linha-ajuda').textContent = tem ? ajuda
-      : chave === 'icone' ? 'automático — o cinza do texto, sem acompanhar a cor que você der a ele'
-      : chave === 'moldura' ? 'automático — a cor dos cartões, que recorta a logo da foto'
-      : chave === 'produtos' ? 'acompanha a cor dos botões — a mesma do Faça seu pedido'
-      : chave === 'letraAgendar' ? 'automático — branca ou preta, a que se lê melhor no botão'
-      : chave === 'rodape' ? 'acompanha a cor dos botões — a mesma do Faça seu pedido'
+      : chave === 'icone' ? 'automático: o cinza do texto, sem acompanhar a cor que você der a ele'
+      : chave === 'moldura' ? 'automático: a cor dos cartões, que recorta a logo da foto'
+      : chave === 'produtos' ? 'acompanha a cor dos botões, a mesma do Faça seu pedido'
+      : chave === 'letraAgendar' ? 'automático: branca ou preta, a que se lê melhor no botão'
+      : chave === 'rodape' ? 'acompanha a cor dos botões, a mesma do Faça seu pedido'
       : chave === 'fundoServico' || chave === 'fundoProduto' ? 'acompanha "Cartões"'
-      : chave === 'letraRodape' ? 'automático — branca ou preta, a que se lê melhor no botão'
-      : chave === 'letraProdutos' ? 'automático — a que o estilo do botão Ver produtos já dá'
-      : chave === 'legenda' ? 'automático — branco, sobre a sombra da foto'
+      : chave === 'letraRodape' ? 'automático: branca ou preta, a que se lê melhor no botão'
+      : chave === 'letraProdutos' ? 'automático: a que o estilo do botão Ver produtos já dá'
+      : chave === 'legenda' ? 'automático: branco, sobre a sombra da foto'
       : chave === 'verTodosProdutos' ? 'acompanha a cor dos produtos (ou o destaque, sem ela)'
       : FRASE_HERDA_DE[chave] ? 'acompanha "' + CORES_SOLTAS.find(x => x[0] === FRASE_HERDA_DE[chave])[1] + '"'
-      : doTema ? 'automático — toque no quadrado para escolher'
+      : doTema ? 'automático: toque no quadrado para escolher'
                : 'acompanha a cor da marca';
     el.querySelector('button').style.display = tem ? '' : 'none';
   };
@@ -13840,7 +13839,7 @@ function pintarAparencia(){
      O mesmo metal da fita e do botão do Bem-vindo, na mesma escala. A faixa
      de luz só existe com metal: num botão liso ela seria um risco branco. */
   const RODAPE_METAL = [
-    ['chapado', 'Liso',   'A cor lisa, sem relevo — como o botão sempre foi.'],
+    ['chapado', 'Liso',   'A cor lisa, sem relevo, como o botão sempre foi.'],
     ['suave',   'Suave',  'Um metal de leve, que se nota sem chamar atenção.'],
     ['media',   'Médio',  'O mesmo metal do Faça seu pedido do Bem-vindo.'],
     ['forte',   'Forte',  'Metal bem marcado, com claro e escuro bem separados.'],
@@ -13938,7 +13937,7 @@ function pintarAparencia(){
      'Um por um. Bom para foto de produto e para arte de rede social, que '
      + 'quase sempre é quadrada.'],
     ['retrato', 'Retrato',
-     'Em pé (4:5). Ocupa muita tela no celular — use só se as suas fotos '
+     'Em pé (4:5). Ocupa muita tela no celular, use só se as suas fotos '
      + 'forem todas em pé.'],
   ];
   document.getElementById('reguaSlideForma').innerHTML = FORMAS_SLIDE.map(([v, rot]) =>
@@ -13990,7 +13989,7 @@ function pintarAparencia(){
   ], 'capaForma', 'explicaCapaForma');
   pintarAtalhos();
   regua('reguaBotaoProdutos', [
-    ['discreto', 'Discreto', 'Contorno fino, sem fundo — como era. O Faça seu pedido '
+    ['discreto', 'Discreto', 'Contorno fino, sem fundo, como era. O Faça seu pedido '
       + 'continua sendo o que chama mais atenção.'],
     ['metal', 'Igual ao Faça seu pedido', 'Botão cheio, com o mesmo metal e o mesmo '
       + 'brilho do Faça seu pedido, na cor dos produtos (logo abaixo).'],
@@ -14327,7 +14326,7 @@ function ligarHex(){
       hex = document.createElement('input');
       hex.type = 'text'; hex.className = 'cor-hex'; hex.maxLength = 7;
       hex.spellcheck = false; hex.autocomplete = 'off';
-      hex.setAttribute('aria-label', 'Código HEX — ' + (cor.getAttribute('aria-label') || 'cor'));
+      hex.setAttribute('aria-label', 'Código HEX, ' + (cor.getAttribute('aria-label') || 'cor'));
       const linha = cor.closest('.cor-linha');
       const botao = linha && linha.querySelector(':scope > button');
       // Sempre à direita da linha, antes do botão dela quando houver: nas
@@ -14452,7 +14451,7 @@ function aplicarTemaPronto(nome){
    saída para quem se perdeu mexendo. */
 function limparCoresSoltas(){
   if(!confirm('Voltar todas as cores a acompanhar a cor da marca?\n\n'
-    + 'O sistema volta a calcular cada uma — inclusive o contraste da letra '
+    + 'O sistema volta a calcular cada uma, inclusive o contraste da letra '
     + 'sobre os botões.')) return;
   aparencia.cores = {};
   pintarAparencia();
@@ -14696,7 +14695,7 @@ function conferirLegibilidade(){
   alvo.innerHTML = !queixas.length ? '' :
     '<b style="color:var(--alerta)">Difícil de ler:</b> '
     + escapar(queixas.join(', '))
-    + '. Dá para salvar assim mesmo — mas confira no celular antes. '
+    + '. Dá para salvar assim mesmo, mas confira no celular antes. '
     + '<button type="button" class="btn btn-p btn-peq" onclick="arrumarLeitura()">Arrumar para mim</button>';
   pintarAvisoDeLeitura(queixas);
 }
@@ -15193,7 +15192,7 @@ function previaDoSlide(sl){
         .map(s => ({ url: s.foto, tipo: 'foto' }));
   if(!itens.length){
     return `<div class="fone-slide vazio">${daGaleria
-      ? 'Nenhuma foto ou vídeo ainda — adicione em Identidade visual.'
+      ? 'Nenhuma foto ou vídeo ainda. Adicione em Identidade visual.'
       : doCardapio ? 'Nenhum item do cardápio com foto ainda.'
       : 'Nenhum serviço com foto ainda.'}</div>`;
   }
@@ -15565,7 +15564,7 @@ function pintarPreviaFone(){
     : (comServicos && temPr) ? 'Escolha o serviço, agende seu horário ou confira nossos produtos.'
     : comServicos ? 'Escolha o serviço e agende seu horário em poucos toques.'
     : temPr       ? 'Monte o seu pedido e mande pelo WhatsApp em poucos toques.'
-    : zapDaCasa(sl) ? 'Fale com a gente pelo WhatsApp — respondemos por lá.'
+    : zapDaCasa(sl) ? 'Fale com a gente pelo WhatsApp, respondemos por lá.'
     : 'Que bom ver você por aqui.';
   /* Os botões: o primeiro é sempre o de metal; o "Ver produtos", quando vem
      em segundo, é discreto — ou igual ao Faça seu pedido, se o dono escolheu.
@@ -15689,7 +15688,7 @@ function pintarPreviaFone(){
        ${previaDoRodape(sl, comServicos, temPr)}
      </div>
      <p class="secao-sub" style="text-align:center;margin-top:8px">
-       Prévia — é assim que o cliente vê.<br>
+       Prévia: é assim que o cliente vê.<br>
        <b>Toque em qualquer parte do celular</b> para ir direto à configuração dela.</p>`;
   /* Os ícones (atalhos, carrinho, presente do produto sem foto) só viravam
      desenho na primeira pintura da aba: qualquer mudança redesenhava a
@@ -15909,7 +15908,7 @@ function estadoDoEspaco(){
 const JANELAS = [
   [7,  'uma semana',  'Bom para quem muda a escala toda semana.'],
   [15, 'duas semanas','Meio-termo: dá previsibilidade sem prender a agenda.'],
-  [30, 'um mês',      'O mais comum. A cliente marca o próximo antes de sair.'],
+  [30, 'um mês',      'O mais comum. O cliente marca o próximo antes de sair.'],
   [60, 'dois meses',  'Para quem tem agenda concorrida e cliente fiel.'],
 ];
 let diasEscolhidos = null;
@@ -15936,7 +15935,7 @@ function pintarJanelaAgenda(){
                  conhecido ? '' : ': ' + diasEscolhidos}</button>`;
   const achado = JANELAS.find(j => j[0] === diasEscolhidos);
   document.getElementById('explicaDias').textContent = achado
-    ? achado[1].charAt(0).toUpperCase() + achado[1].slice(1) + ' — ' + achado[2]
+    ? achado[1].charAt(0).toUpperCase() + achado[1].slice(1) + ' · ' + achado[2]
     : 'A agenda fica aberta por ' + diasEscolhidos + ' dias.';
 }
 
@@ -15965,7 +15964,7 @@ function escolherJanela(n){ diasEscolhidos = n; pintarJanelaAgenda(); }
 const PASSOS_LINK = [
   [15, 'de 15 em 15', 'Toda folga aparece. Bom para serviço curto e para '
                     + 'quem quer encher a agenda até o último buraco.'],
-  [30, 'de 30 em 30', 'O mais comum. A lista fica curta e a cliente escolhe '
+  [30, 'de 30 em 30', 'O mais comum. A lista fica curta e o cliente escolhe '
                     + 'rápido, sem rolar dezenas de horários quase iguais.'],
   [60, 'de hora em hora', 'Para serviço longo. Cuidado: some muita folga '
                         + 'boa, e o dia pode parecer mais cheio do que está.'],
@@ -15990,7 +15989,7 @@ function pintarPassoLink(){
       n === 60 ? '1 hora' : n + ' min'}</button>`).join('');
   const achado = PASSOS_LINK.find(p => p[0] === passoEscolhido);
   document.getElementById('explicaPasso').textContent = achado
-    ? achado[1].charAt(0).toUpperCase() + achado[1].slice(1) + ' — ' + achado[2]
+    ? achado[1].charAt(0).toUpperCase() + achado[1].slice(1) + ' · ' + achado[2]
     : '';
 }
 
@@ -16002,7 +16001,7 @@ function escolherPassoLink(n){ passoEscolhido = n; pintarPassoLink(); }
    acorda com o caminho diferente sem ter pedido. A `vitrine()` peneira do
    mesmo jeito: só `true` pula. */
 const COM_QUEM = [
-  [false, 'Mostrar "Com quem?"', 'A cliente vê a tela com a única pessoa já '
+  [false, 'Mostrar "Com quem?"', 'O cliente vê a tela com a única pessoa já '
     + 'marcada e toca em Continuar. Ela sabe com quem vai ser atendida antes '
     + 'de escolher o horário.'],
   [true, 'Ir direto para os horários', 'O link pula a tela e abre os horários '
@@ -16110,10 +16109,10 @@ function recadosDaTela(){
    qualquer horário. Por isso ela mora aqui, ao lado da janela da agenda, e
    não na aba Aparência — onde, além de errada, reprovaria o guarda. */
 const ANTECEDENCIAS = [
-  [0,   'Sem limite', 'A cliente marca até para daqui a pouco. Bom para quem '
+  [0,   'Sem limite', 'O cliente marca até para daqui a pouco. Bom para quem '
                     + 'tem movimento de rua e cadeira vaga com frequência.'],
   [15,  '15 minutos', 'Folga curta, só para você ver a mensagem chegar.'],
-  [30,  '30 minutos', 'O padrão. Dá tempo de a cliente sair de casa e de você '
+  [30,  '30 minutos', 'O padrão. Dá tempo de o cliente sair de casa e de você '
                     + 'ficar sabendo antes que ela chegue.'],
   [60,  '1 hora',     'Para quem precisa separar material ou confirmar antes.'],
   [120, '2 horas',    'Agenda mais controlada: nada entra em cima da hora.'],
@@ -16146,7 +16145,7 @@ function pintarAntecedencia(){
                onclick="escolherAntecedencia(30)">Outro: ${antecEscolhida} min</button>`);
   const achada = ANTECEDENCIAS.find(a => a[0] === antecEscolhida);
   document.getElementById('explicaAntecedencia').textContent = achada
-    ? achada[1] + ' — ' + achada[2]
+    ? achada[1] + ' · ' + achada[2]
     : 'Horários que começam em menos de ' + antecEscolhida
       + ' minutos não aparecem.';
 }
@@ -16269,7 +16268,7 @@ function pintarComanda(){
     alvo.innerHTML = `<div class="aviso info" style="margin:0">
       <b>Comanda e caixa estão disponíveis a partir do plano Essencial.</b><br>
       No seu plano, o pedido entregue entra sozinho no faturamento do
-      dia — você não perde o registro.</div>`;
+      dia, você não perde o registro.</div>`;
     return;
   }
   alvo.innerHTML = [[true, 'Com comanda e caixa'], [false, 'Só a agenda']]
@@ -16329,7 +16328,7 @@ async function pintarConta(){
     console.error('[PediHub] conta:', e);
     alvo.innerHTML = `<div class="aviso" style="margin:0">
       <b>Não consegui ler os dados da sua conta agora.</b><br>
-      ${escapar(e.message || '')} — recarregue a página e tente de novo.</div>`;
+      ${escapar(e.message || '')}, recarregue a página e tente de novo.</div>`;
     return;
   }
 
@@ -16355,7 +16354,7 @@ async function pintarConta(){
       </div>
     </div>
     ${email ? '' : `<div class="aviso" style="margin-top:14px">
-      <b>Esta conta entrou sem e-mail</b> — pelo código do WhatsApp, ou criada
+      <b>Esta conta entrou sem e-mail</b>: pelo código do WhatsApp, ou criada
       direto no Supabase. Sem endereço não dá para conferir a senha atual, nem
       para recuperar a senha por e-mail.</div>`}
     ${emSuporte() ? '' : `<div class="linha-fina" style="margin:20px 0 16px"></div>
@@ -16401,13 +16400,13 @@ async function abrirExcluirConta(){
   }
   const apaga = paraExcluir.filter(x => x.apaga), fica = paraExcluir.filter(x => !x.apaga);
   const lista = xs => '<ul class="lista-excluir">' + xs.map(x => `<li><b>${escapar(x.nome)}</b>${
-      x.apaga && x.cartao ? ' — a renovação automática no cartão é desligada antes' : ''}</li>`).join('')
+      x.apaga && x.cartao ? ', a renovação automática no cartão é desligada antes' : ''}</li>`).join('')
     + '</ul>';
   abrirModal('Excluir minha conta', `
     <div class="aviso"><b>Isto não tem volta.</b> Não guardamos cópia: o que for
       apagado não pode ser recuperado depois, nem pelo suporte.</div>
     ${apaga.length ? `<p style="margin:14px 0 4px">${apaga.length > 1 ? 'Estes estabelecimentos são apagados'
-        : 'Este estabelecimento é apagado'} por inteiro — pedidos, cardápio, clientes,
+        : 'Este estabelecimento é apagado'} por inteiro: pedidos, cardápio, clientes,
         equipe, fotos, caixa, cobranças e histórico:</p>${lista(apaga)}` : ''}
     ${fica.length ? `<p style="margin:14px 0 4px">${fica.length > 1 ? 'Nestes' : 'Neste'} você só perde o
         acesso. ${fica.length > 1 ? 'Eles continuam' : 'Ele continua'} com quem é de lá:</p>${lista(fica)}` : ''}
@@ -16501,8 +16500,7 @@ function abrirTrocaDeSenha(){
   if(!minhaConta || !minhaConta.email){
     abrirModal('Sem e-mail nesta conta',
       `<div class="aviso">Para trocar a senha eu preciso conferir a atual, e
-       essa conferência é feita com o e-mail de acesso. Esta conta não tem um
-       — ela entrou pelo código do WhatsApp, ou foi criada direto no
+       essa conferência é feita com o e-mail de acesso. Esta conta não tem um, ela entrou pelo código do WhatsApp, ou foi criada direto no
        Supabase.</div>`,
       [['Fechar', 'fecharModal()', 'btn-p']]);
     return;
@@ -16695,7 +16693,7 @@ function porqueALojaNaoAparece(sl, opc){
   // No restaurante o pedido é gravado no sistema, e não vai pelo WhatsApp.
   if(s.tipo !== 'restaurante' && !zapDaCasa(s, o.zap))
     return 'Os produtos <b>não aparecem</b> na sua página porque o restaurante está '
-         + 'sem WhatsApp — é por ele que o pedido do carrinho chega. Preencha '
+         + 'sem WhatsApp, é por ele que o pedido do carrinho chega. Preencha '
          + 'em <b>Meu negócio → Dados → WhatsApp</b> e salve.';
   const aVenda = (bd.produtos || []).filter(p => p.salaoId === s.id
     && p.ativo !== false && p.vendaOnline);
@@ -16738,7 +16736,7 @@ function explicarModulos(){
   void s;   // PediHub: o agendamento não existe mais, só o cardápio.
   alvo.innerHTML = l
     ? 'O seu link abre com o cardápio, e o cliente faz o pedido por ele.'
-    : '<b>Cardápio desligado:</b> o link vira um cartão de visita — nome, '
+    : '<b>Cardápio desligado:</b> o link vira um cartão de visita: nome, '
       + 'foto, endereço e o botão do WhatsApp. Serve para publicar o link '
       + 'enquanto você ainda monta o cardápio.';
 
@@ -16814,9 +16812,9 @@ function pintarSenha(){
         onclick="escolherSenha(${v})">${escapar(rot)}</button>`).join('');
   const ex = document.getElementById('explicaSenha');
   if(ex) ex.textContent = senhaEscolhida
-    ? 'Para marcar pelo link, a cliente cria uma senha (ou entra na conta que já tem). '
+    ? 'Para marcar pelo link, o cliente cria uma senha (ou entra na conta que já tem). '
       + 'Quem já marcou sem senha não perde nada: a ficha e os horários continuam.'
-    : 'A cliente marca sem senha, e no fim recebe o convite para criar uma. '
+    : 'O cliente marca sem senha, e no fim recebe o convite para criar uma. '
       + 'Quem não criar continua marcando normalmente.';
 }
 function escolherSenha(v){ senhaEscolhida = !!v; pintarSenha(); }
@@ -16832,17 +16830,17 @@ const TXT_COMANDA = {
      + 'comanda, com desconto, produto e forma de pagamento. É o jeito de '
      + 'quem tem recepção.',
   nao: 'A aba <b>Caixa</b> some e não existe comanda para abrir. Você marca, '
-     + 'atende e marca como concluído — e o sistema lança o valor dos '
+     + 'atende e marca como concluído, e o sistema lança o valor dos '
      + 'serviços sozinho, para o relatório e a comissão continuarem certos. '
      + '<b>Nada do que você já fechou se perde.</b>',
 };
 
 const TXT_CONFIRMA = {
-  sim: 'O horário entra na agenda na hora, e a cliente recebe a confirmação no '
+  sim: 'O horário entra na agenda na hora, e o cliente recebe a confirmação no '
      + 'WhatsApp em seguida. É o mais rápido para ela, e é como o sistema '
      + 'sempre funcionou.',
   nao: 'O horário entra como <b>pendente</b> e aparece no topo da sua agenda '
-     + 'esperando resposta. A cadeira fica guardada para ela enquanto isso — '
+     + 'esperando resposta. A cadeira fica guardada para ele enquanto isso, '
      + 'ninguém mais consegue pegar aquele horário. <b>A confirmação no '
      + 'WhatsApp só sai quando você confirmar.</b>',
 };
@@ -16886,7 +16884,7 @@ function explicarTeto(){
   if(!alvo) return;
   const pct = Number(document.getElementById('cTetoPct').value);
   alvo.textContent = pct >= 100
-    ? 'O link pode encher o dia inteiro. Quem liga depende de haver sobra — '
+    ? 'O link pode encher o dia inteiro. Quem liga depende de haver sobra, '
       + 'e não haverá.'
     : 'De cada 10 horários de um profissional, o link marca no máximo '
       + Math.floor(pct / 10) + ' e '
@@ -17168,7 +17166,7 @@ function explicarSinal(){
     return;
   }
   alvo.innerHTML = !temChave
-    ? '<b>Preencha a chave Pix acima</b>: é para ela que a cliente manda o sinal. Sem a chave, o link não cobra.'
+    ? '<b>Preencha a chave Pix acima</b>: é para ela que o cliente manda o sinal. Sem a chave, o link não cobra.'
     : !(n > 0) ? 'Digite quanto cobrar.'
     : sinalTipo === 'pct'
       ? `Num atendimento de ${real(100)}, o sinal é ${real(Math.min(100, n))}. Atendimento que sai de graça (pacote) não paga sinal.`
@@ -17371,10 +17369,10 @@ function galeriaDoSalao(sl){
       <b>Slide da capa · minhas fotos e vídeos</b>
       <p>Aparecem no slide da capa quando você escolhe
         <b>Minhas fotos e vídeos</b> em Slide da capa, logo acima${daGaleria ? '' :
-        ' — hoje o slide não está usando estas fotos'}.</p>
+        ', hoje o slide não está usando estas fotos'}.</p>
       <p class="fmt">Fotos em JPG, PNG ou WEBP. Vídeo em MP4, até
-        ${Math.round(Imagens.TETO_VIDEO / 1024 / 1024)} MB — uns 10 segundos
-        contam a história, e vídeo pesado faz a página da cliente demorar.</p>
+        ${Math.round(Imagens.TETO_VIDEO / 1024 / 1024)} MB, uns 10 segundos
+        contam a história, e vídeo pesado faz a página do cliente demorar.</p>
     </div>
     <div class="galeria" id="galeriaSalao">
       ${g.map((m, i) => `
@@ -17783,7 +17781,7 @@ const NOME_DO_MODULO = {
 function avisoDeModulo(chave){
   const [nome, oQue] = NOME_DO_MODULO[chave] || [chave, ''];
   return `<div class="card trava-plano">
-    <h3 style="font-size:18px;margin-bottom:6px">${escapar(nome)} — a partir do plano Essencial</h3>
+    <h3 style="font-size:18px;margin-bottom:6px">${escapar(nome)}: a partir do plano Essencial</h3>
     <p style="color:var(--txt2)">No plano Grátis você recebe até 50 pedidos por mês
       pelo link, com até 40 itens no cardápio. ${escapar(oQue.charAt(0).toUpperCase() + oQue.slice(1))} fazem
       parte do plano Essencial e do Profissional.</p>
@@ -17846,7 +17844,7 @@ function pintarFaixaTeste(){
   const n = diasDeTeste();
   const ate = porExtenso(String(a.trialAte).slice(0, 10));
   el.innerHTML = `<span><b>Teste grátis:</b> ${n === 0 ? 'termina hoje' : n === 1 ? 'falta 1 dia'
-      : 'faltam ' + n + ' dias'} — tudo liberado até ${ate}.</span>`
+      : 'faltam ' + n + ' dias'}, tudo liberado até ${ate}.</span>`
     + (OFERTA_DE_PLANO ? `<button type="button" class="btn btn-peq" onclick="irPara('plano')">Ver os planos</button>` : '');
   el.style.display = '';
 }
@@ -17880,12 +17878,12 @@ function avisoDeVencimento(a, p, faltam){
   const quando = porExtenso(String(a.venceEm).slice(0, 10));
   if(faltam > DIAS_PARA_RENOVAR) return `<div class="aviso ok" id="avisoRenovacao"
       style="margin-top:13px;margin-bottom:0">
-    <b>Você está em dia.</b> ${escapar(p ? p.nome : '')} pago até ${quando} — faltam ${faltam} dias.</div>`;
+    <b>Você está em dia.</b> ${escapar(p ? p.nome : '')} pago até ${quando}, faltam ${faltam} dias.</div>`;
   const prazo = faltam === 0 ? 'hoje' : faltam === 1 ? 'amanhã' : `em ${faltam} dias`;
   return `<div class="aviso atencao" id="avisoRenovacao" style="margin-top:13px;margin-bottom:0">
     <b>Sua assinatura vence ${prazo} (${quando}).</b><br>
     Renove para continuar no ${escapar(p ? p.nome : '')}. Sem renovar, o restaurante passa para o plano
-    Grátis — a agenda não fecha, mas volta aos limites dele.
+    Grátis: o link continua no ar, mas volta aos limites dele (até 50 pedidos por mês).
     ${OFERTA_DE_PLANO && NA_NUVEM && p
       ? `<div style="margin-top:9px"><button class="btn btn-p btn-peq"
            onclick="assinar('${p.codigo}','pix')">Renovar com Pix</button></div>`
@@ -17909,13 +17907,13 @@ function oQueOPlanoInclui(){
   const itens = [
     ['Cardápio no link e QR Code', true],
     [pedidosMes > 0 ? `Pedidos pelo link (até ${pedidosMes} por mês)`
-      : faixaDoPlano(p) ? `Até ${milhar(faixaDoPlano(p))} pedidos por mês — passou, nada trava`
+      : faixaDoPlano(p) ? `Até ${milhar(faixaDoPlano(p))} pedidos por mês (se passar, nada trava)`
       : 'Pedidos pelo link, sem limite', true],
     ['Entrega por bairro, retirada e acompanhamento do pedido', true],
     /* "Em breve" até a conta da Meta estar ligada (o check-up da plataforma
        diz quando): o plano já reserva as mensagens, mas nenhuma sai ainda. */
-    [msgs > 0 ? `Avisos automáticos ao cliente pelo WhatsApp (${msgs.toLocaleString('pt-BR')} mensagens no mês)${WHATSAPP_AUTOMATICO_PRONTO ? '' : ' — em breve'}`
-              : 'Avisos automáticos ao cliente pelo WhatsApp' + (WHATSAPP_AUTOMATICO_PRONTO ? ' (pacote à parte)' : ' — em breve, em pacotes'),
+    [msgs > 0 ? `Avisos automáticos ao cliente pelo WhatsApp (${msgs.toLocaleString('pt-BR')} mensagens no mês)${WHATSAPP_AUTOMATICO_PRONTO ? '' : ', em breve'}`
+              : 'Avisos automáticos ao cliente pelo WhatsApp' + (WHATSAPP_AUTOMATICO_PRONTO ? ' (pacote à parte)' : ', em breve, em pacotes'),
      msgs > 0],
     ['Relatórios de vendas', moduloLiberado('relatorios')],
     ['Cupons de desconto', moduloLiberado('cupons')],
@@ -17927,7 +17925,7 @@ function oQueOPlanoInclui(){
   return `<div class="plano-inclui" id="planoInclui">
     <div style="font-size:13px;font-weight:700;margin:16px 0 6px">O que o seu plano inclui</div>
     <ul>${itens.map(([t, tem]) => `<li class="${tem ? 'tem' : 'falta'}"><span aria-hidden="true">${tem ? '✓' : '🔒'}</span>
-      ${t}${tem ? '' : ' <small>— não incluso</small>'}</li>`).join('')}</ul></div>`;
+      ${t}${tem ? '' : ' <small>(não incluso)</small>'}</li>`).join('')}</ul></div>`;
 }
 
 function medidor(rotulo, usados, teto){
@@ -18082,8 +18080,8 @@ function avisoDeMensagens(m){
     <b>Atenção: você já usou ${Math.round(pct * 100)}% das mensagens do mês.</b><br>
     Faltam ${teto - usado} de ${teto}. Para não ficar sem lembretes:${botoesMaisMensagens()}</div>`;
   if(pct >= 0.8) return `<div class="aviso info" style="margin-top:13px;margin-bottom:0">
-    Você está próximo do limite de mensagens do seu plano —
-    ${usado} de ${teto} neste mês.${reserva != null ? ` Ao chegar a ${reserva},
+    Você está próximo do limite de mensagens do seu plano:
+        ${usado} de ${teto} neste mês.${reserva != null ? ` Ao chegar a ${reserva},
     as mensagens para o restaurante param e o resto fica para o cliente.` : ''}</div>`;
   return '';
 }
@@ -18133,7 +18131,7 @@ function cartaoAlternativo(alt, p, a, emDia, faltam){
        <button class="btn" onclick="assinarCartao('${alt.codigo}')">Ativar renovação no cartão</button>`
     : atual
     ? `<span style="font-size:13.5px;color:var(--txt2);align-self:center">
-         ✓ Pago até ${pagoAte} — faltam ${faltam} dias.</span>`
+         ✓ Pago até ${pagoAte}, faltam ${faltam} dias.</span>`
     : `<button class="btn" onclick="assinar('${alt.codigo}','pix')">Assinar com Pix</button>
        <button class="btn" onclick="assinarCartao('${alt.codigo}')">Assinar no cartão</button>`;
   return `<div class="card" style="margin-top:12px" id="cartaoBasico">
@@ -18143,8 +18141,8 @@ function cartaoAlternativo(alt, p, a, emDia, faltam){
       <div style="font-size:22px;font-weight:800;margin:4px 0">
         ${real(precoDoPlano(alt.codigo))}<span style="font-size:13px;font-weight:600;
         color:var(--txt2)"> /mês</span></div>
-      <p style="color:var(--txt2)">O sistema inteiro — caixa, relatórios, produtos,
-        pacotes, cupons e o link com a sua cara —, sem os lembretes automáticos
+      <p style="color:var(--txt2)">O sistema inteiro (caixa, relatórios, produtos,
+        pacotes, cupons e o link com a sua cara), sem os lembretes automáticos
         pelo WhatsApp. O botão de mandar mensagem pelo seu WhatsApp continua.</p>
       <div class="card-acoes botoes-assinar" style="gap:8px;flex-wrap:wrap">${botoes}</div>
     </div>`;
@@ -18176,10 +18174,10 @@ function pintarPlano(){
         <div>
           <h3 style="font-size:18px">${escapar(p ? p.nome : 'Sem plano')}</h3>
           <p>${a && a.status === 'trial' && !caiu
-              ? `Teste grátis — faltam ${dias} dia(s)`
+              ? `Teste grátis: faltam ${dias} dia(s)`
               : caiu && a.status === 'trial' ? 'O teste grátis terminou'
               : caiu ? `A assinatura ${escapar(contratado.nome)} não está em vigor`
-              : emDia ? `Assinatura ativa — paga até ${porExtenso(String(a.venceEm).slice(0, 10))}`
+              : emDia ? `Assinatura ativa: paga até ${porExtenso(String(a.venceEm).slice(0, 10))}`
               : a && a.status === 'ativa' ? 'Assinatura ativa'
               : 'Plano sem custo, sem prazo'}</p>
         </div>
@@ -18323,7 +18321,7 @@ function pintarPlano(){
                Ativar renovação no cartão</button>`
           : NA_NUVEM && atual
           ? `<span style="font-size:13.5px;color:var(--txt2);align-self:center">
-               ✓ Pago até ${pagoAte} — faltam ${faltam} dias.</span>
+               ✓ Pago até ${pagoAte}, faltam ${faltam} dias.</span>
              <button class="btn" onclick="assinarCartao('${recomendado.codigo}')">
                Ativar renovação no cartão</button>`
           : NA_NUVEM
@@ -18338,7 +18336,7 @@ function pintarPlano(){
         ${NA_NUVEM && atual
           ? 'No Pix você paga um mês por vez: o botão de renovar aparece '
             + DIAS_PARA_RENOVAR + ' dias antes de vencer, e o mês novo conta a '
-            + 'partir do vencimento — renovar antes não perde dia nenhum. No '
+            + 'partir do vencimento, renovar antes não perde dia nenhum. No '
             + 'cartão a renovação é automática, e dá para desligar quando quiser.'
           : NA_NUVEM
           ? 'No Pix você paga um mês por vez. No cartão a renovação é '
@@ -18346,7 +18344,7 @@ function pintarPlano(){
             + 'pagamento é o banco: esta tela não troca o plano sozinha.'
           : 'Nesta demonstração o botão troca o plano na hora. No sistema de '
             + 'verdade ele abre o pagamento, e quem ativa a assinatura é a '
-            + 'confirmação do banco — o dono não edita o próprio plano, '
+            + 'confirmação do banco, o dono não edita o próprio plano, '
             + 'senão assinaria o maior de graça.'}</p>
     </div>
     ${cartaoEmBreve}
@@ -18376,7 +18374,7 @@ async function mostrarCobrancaPendente(){
        paguei" parecia ter mudado de plano — e deixa desistir. */
     const forma = c.aberta.metodo === 'boleto' ? 'Boleto' : 'Pix';
     alvo.innerHTML = `<div class="aviso atencao" style="margin-top:14px" id="avisoCobranca">
-      <b>${forma} em aberto, ainda não pago</b> — ${escapar(nomeDaCobranca(c.aberta))},
+      <b>${forma} em aberto, ainda não pago</b>: ${escapar(nomeDaCobranca(c.aberta))},
       ${real(Number(c.aberta.valor))}.<br>
       Seu plano continua o mesmo até o pagamento cair.
       <div style="margin-top:9px;display:flex;gap:8px;flex-wrap:wrap">
@@ -18467,8 +18465,8 @@ function avisoDoCrediario(){
     .sort((a, b) => Number(a.preco) - Number(b.preco));
   const x = planosCred[0];
   return `<div class="card trava-plano">
-    <h3 style="font-size:18px;margin-bottom:6px">Crediário — módulo adicional</h3>
-    <p style="color:var(--txt2)">Venda parcelada no fiado: a cliente leva hoje e paga
+    <h3 style="font-size:18px;margin-bottom:6px">Crediário: módulo adicional</h3>
+    <p style="color:var(--txt2)">Venda parcelada no fiado: o cliente leva hoje e paga
       em parcelas. O sistema guarda as parcelas, mostra o que vence e o que
       atrasou, e prepara a cobrança no WhatsApp.</p>
     ${x ? `<p><b>${planosCred.length > 1 ? 'A partir de ' : ''}${real(Number(x.preco))} por mês</b>, a partir do plano ${escapar(x.planoMinimo || 'Essencial')}.${
@@ -18519,7 +18517,7 @@ function trocarAbaCrediario(qual){
    (`crediario_mensagens`). Só a gestão muda; o balcão vê. */
 const MENSAGENS_DO_CREDIARIO = [
   ['crMsgCompra', 'notifCredCompra', 'Resumo da compra',
-   'Logo depois da venda, a cliente recebe o valor no crediário e as parcelas, com as datas.'],
+   'Logo depois da venda, o cliente recebe o valor no crediário e as parcelas, com as datas.'],
   ['crMsgLembrete', 'notifCredLembrete', 'Lembrete da parcela',
    'Dois dias antes de cada vencimento, às 10h: o valor, a data e como pagar.'],
   ['crMsgVenceHoje', 'notifCredVenceHoje', 'Parcela vence hoje',
@@ -18550,7 +18548,7 @@ function desenharMensagensDoCrediario(){
       ? `<div class="aviso info" style="margin-bottom:14px" id="crMsgAguardando">
           <b>As mensagens do Crediário ainda não estão saindo.</b> Elas usam textos
           novos que o WhatsApp precisa aprovar; assim que o PediHub liberar,
-          começam sozinhas — inclusive para as parcelas que ainda vão vencer.
+          começam sozinhas, inclusive para as parcelas que ainda vão vencer.
           Pode deixar ligadas.</div>` : '';
   const uso = i && !i.erro && Number(i.teto) > 0
     ? `<p style="font-size:13px;color:var(--txt2);margin-top:14px" id="crMsgUso">
@@ -18558,14 +18556,14 @@ function desenharMensagensDoCrediario(){
         Crediário. Elas não gastam as mensagens do seu plano.</p>` : '';
   alvo.innerHTML = `
     <div class="card">
-      <h3 style="font-size:16px;margin-bottom:4px">Mensagens para a cliente</h3>
+      <h3 style="font-size:16px;margin-bottom:4px">Mensagens para o cliente</h3>
       <p style="color:var(--txt2);font-size:14px;margin-bottom:14px">O WhatsApp avisa a
         cliente sozinho. Desligue a que você não quiser mandar.</p>
       ${aviso}
       ${MENSAGENS_DO_CREDIARIO.map(([id, chave, titulo, texto], k) => `
         <div class="campo"${k ? ' style="margin-top:12px"' : ''}>
           <label class="check"><input type="checkbox" id="${id}"${cfg[chave] !== false ? ' checked' : ''}${muda ? '' : ' disabled'}>
-            <span><b>${titulo}</b> — ${texto}</span></label>
+            <span><b>${titulo}</b>: ${texto}</span></label>
         </div>`).join('')}
       ${uso}
       ${muda
@@ -18864,7 +18862,7 @@ function abrirNovaVendaCrediario(doPedido){
 
 // Com mil clientes, a lista inteira não serve: a busca filtra as opções.
 function opcoesDeClienteDaVenda(lista, escolhida){
-  return `<option value="">${lista.length ? 'Escolha a cliente' : 'Nenhuma cliente com essa busca'}</option>`
+  return `<option value="">${lista.length ? 'Escolha o cliente' : 'Nenhum cliente com essa busca'}</option>`
     + lista.slice(0, 200).map(c => `<option value="${escapar(c.id)}"${c.id === escolhida ? ' selected' : ''}>${
         escapar(c.nome)}${c.telefone ? ' · ' + escapar(c.telefone) : ''}</option>`).join('');
 }
@@ -18948,7 +18946,7 @@ function pintarVendaNova(){
 async function confirmarNovaVendaCrediario(){
   const cid = (document.getElementById('vnCliente') || {}).value;
   const cl = acharCliente(cid);
-  if(!cl){ alert('Escolha a cliente.'); return; }
+  if(!cl){ alert('Escolha o cliente.'); return; }
   if(!vendaNova.itens.length){ alert('Some pelo menos um item à venda.'); return; }
   const k = contaDaVendaNova();
   if(!(k.falta > 0)){ alert('A entrada cobre a venda inteira: não sobra nada para o crediário.'); return; }
@@ -18957,9 +18955,9 @@ async function confirmarNovaVendaCrediario(){
   const cpf = Documento.soDigitos(document.getElementById('vcCpf').value || '');
   const n = Number(document.getElementById('vnN').value);
   const data = document.getElementById('vnData').value;
-  if(!/\S+\s+\S+/.test(nomeNovo)){ alert('Escreva o nome completo da cliente (nome e sobrenome).'); return; }
-  if(String(tel || '').replace(/\D/g, '').length < 10){ alert('Confira o WhatsApp da cliente, com o DDD.'); return; }
-  if(!Documento.cpfValido(cpf)){ alert('Confira o CPF da cliente: o número não confere.'); return; }
+  if(!/\S+\s+\S+/.test(nomeNovo)){ alert('Escreva o nome completo do cliente (nome e sobrenome).'); return; }
+  if(String(tel || '').replace(/\D/g, '').length < 10){ alert('Confira o WhatsApp do cliente, com o DDD.'); return; }
+  if(!Documento.cpfValido(cpf)){ alert('Confira o CPF do cliente: o número não confere.'); return; }
   if(!/^\d{4}-\d{2}-\d{2}$/.test(data) || data < hoje()){ alert('Escolha a data do primeiro vencimento.'); return; }
   if(cl.nome !== nomeNovo || cl.telefone !== tel || (cl.cpf || '') !== cpf){
     cl.nome = nomeNovo; cl.telefone = tel; cl.cpf = cpf;
@@ -19004,7 +19002,7 @@ function abrirVendaCrediario(comId){
     abrirModal('Crediário', avisoDoCrediario(), [['Fechar', `fecharModal();abrirComanda('${c.id}')`, '']]);
     return;
   }
-  if(!c.clienteId){ alert('Escolha a cliente da comanda: o crediário fica no nome dela.'); return; }
+  if(!c.clienteId){ alert('Escolha o cliente da comanda: o crediário fica no nome dele.'); return; }
   const falta = Math.round(faltaNaComanda(c) * 100) / 100;
   if(!(falta > 0)){ alert('Esta comanda já está paga.'); return; }
   const cl = acharCliente(c.clienteId) || {};
@@ -19056,9 +19054,9 @@ async function confirmarVendaCrediario(comId){
   const cpf = Documento.soDigitos(document.getElementById('vcCpf').value || '');
   const n = Number(document.getElementById('vcN').value);
   const data = document.getElementById('vcData').value;
-  if(!/\S+\s+\S+/.test(nomeNovo)){ alert('Escreva o nome completo da cliente (nome e sobrenome).'); return; }
-  if(String(tel || '').replace(/\D/g, '').length < 10){ alert('Confira o WhatsApp da cliente, com o DDD.'); return; }
-  if(!Documento.cpfValido(cpf)){ alert('Confira o CPF da cliente: o número não confere.'); return; }
+  if(!/\S+\s+\S+/.test(nomeNovo)){ alert('Escreva o nome completo do cliente (nome e sobrenome).'); return; }
+  if(String(tel || '').replace(/\D/g, '').length < 10){ alert('Confira o WhatsApp do cliente, com o DDD.'); return; }
+  if(!Documento.cpfValido(cpf)){ alert('Confira o CPF do cliente: o número não confere.'); return; }
   if(!/^\d{4}-\d{2}-\d{2}$/.test(data) || data < hoje()){ alert('Escolha a data do primeiro vencimento.'); return; }
   // A ficha completa (e o que estiver pendente na comanda) vai antes: é com
   // ela que o banco confere.
@@ -19106,7 +19104,7 @@ function mandarCombinadoNoZap(comId){
   const pix = String(((sl.cfg || {}).pagamentos || {}).pix || '').trim();
   const linhas = ['Olá, ' + String(nomeCliente(c.clienteId)).split(' ')[0] + '! O combinado do seu crediário'
     + (sl.nome ? ' no ' + sl.nome : '') + ': ' + real(Number(r.valor)) + ' em ' + (r.parcelas || []).length + 'x.'];
-  for(const p of r.parcelas || []) linhas.push('• ' + p.numero + 'ª: ' + real(Number(p.valor)) + ' — ' + dm(p.venceEm));
+  for(const p of r.parcelas || []) linhas.push('• ' + p.numero + 'ª: ' + real(Number(p.valor)) + ' · ' + dm(p.venceEm));
   if(pix) linhas.push('', 'Pix: ' + pix);
   linhas.push('Obrigada!');
   fecharModal();
@@ -19181,7 +19179,7 @@ function relatorioDaLoja(l){
   if(!n(l.recebidos) && !n(l.vendidos) && !n(l.cancelados) && !n(l.esperando)) return '';
   const prods = l.produtos || [];
   return `<h2 class="rel-secao">Loja pelo link
-      <small>Os pedidos que as clientes mandaram pelo link. Chegou conta pela data do pedido; vendido,
+      <small>Os pedidos que os clientes mandaram pelo link. Chegou conta pela data do pedido; vendido,
              pela data da venda. O valor vendido já está no faturamento lá em cima.</small></h2>
     <div class="kpis" id="relLoja">
       <div class="kpi"><div class="v">${n(l.recebidos)}</div><div class="r">pedidos que chegaram</div></div>
@@ -19210,7 +19208,7 @@ function relatorioDosPacotes(pk){
   const por = pk.porPacote || [];
   return `<h2 class="rel-secao">Pacotes
       <small>Vendido conta pela data da venda; recebido, pela do pagamento (e já está no faturamento).
-             O a receber é o que está em aberto hoje. As sessões contam pelo dia do atendimento — a
+             O a receber é o que está em aberto hoje. As sessões contam pelo dia do atendimento, a
              falta também gasta a sessão.</small></h2>
     <div class="kpis" id="relPacotes">
       <div class="kpi"><div class="v">${n(pk.vendidos)}</div><div class="r">pacotes vendidos</div></div>
@@ -19295,7 +19293,7 @@ function desenharPedidosLoja(){
   const outros = lista.filter(p => p.status !== 'novo');
   const itens = p => (p.itens || []).map(i => `${Number(i.qtd)}× ${escapar(i.descricao)}`).join(' · ');
   alvo.innerHTML = `
-    <p style="color:var(--txt2);font-size:14px;margin-bottom:14px">Os carrinhos que as clientes mandaram pelo
+    <p style="color:var(--txt2);font-size:14px;margin-bottom:14px">Os carrinhos que os clientes mandaram pelo
       link. Confira com ela no WhatsApp o que tem, ajuste e venda aqui.</p>
     ${novos.length ? novos.map(p => {
       const zap = zapDoPedidoLoja(p);
@@ -19315,7 +19313,7 @@ function desenharPedidosLoja(){
           <button class="btn btn-peq btn-perigo" onclick="cancelarPedidoLoja('${escapar(p.id)}')">Cancelar</button>
         </div>
       </div>`;
-    }).join('') : `<div class="vazio" id="plVazio"><b>Nenhum pedido esperando</b>Quando uma cliente enviar o
+    }).join('') : `<div class="vazio" id="plVazio"><b>Nenhum pedido esperando</b>Quando um cliente enviar o
         carrinho pelo link, o pedido aparece aqui com o número dele.</div>`}
     ${outros.length ? `<h2 style="font-size:15px;margin:20px 0 8px">Últimos 30 dias</h2>
       <div class="card" id="plHistorico">${outros.map(p => {
@@ -19557,7 +19555,7 @@ async function mandarReciboNoZap(){
   window.open(zap + '?text=' + encodeURIComponent('```\n' + reciboEmTexto(r) + '\n```'), '_blank', 'noopener');
   const av = document.getElementById('plReciboAviso');
   if(av) av.innerHTML = '<div class="aviso ok" style="margin:10px 0 0">O PDF foi baixado. Na conversa do '
-    + 'WhatsApp, anexe pelo clipe (Documento) — o recibo também foi em texto.</div>';
+    + 'WhatsApp, anexe pelo clipe (Documento), o recibo também foi em texto.</div>';
 }
 
 /* A impressão: uma janela só com o recibo, em letra de máquina, e o imprimir
@@ -19754,13 +19752,13 @@ function linhasDoSino(d){
     const q = Number(i.qtd) || 0;
     if(i.tipo === 'a_confirmar') L.push({ ic: 'calendario', tela: 'agenda', ancora: 'aConfirmar',
       t: sinoPlural(q, 'horário espera', 'horários esperam') + ' sua confirmação',
-      s: 'A cliente já escolheu. Confirme ou recuse na agenda.' });
+      s: 'O cliente já escolheu. Confirme ou recuse na agenda.' });
     else if(i.tipo === 'sinal') L.push({ ic: 'pix', tela: 'agenda', ancora: 'aConfirmar',
       t: sinoPlural(q, 'sinal por Pix', 'sinais por Pix') + ' para conferir',
       s: 'Viu o comprovante? Confirme o horário: o sinal fica como recebido.' });
     else if(i.tipo === 'pedidos_loja') L.push({ ic: 'carrinho', tela: 'pedidosloja',
       t: sinoPlural(q, 'pedido novo', 'pedidos novos') + ' da loja',
-      s: 'Confira com a cliente o que tem e venda pelo painel.' });
+      s: 'Confira com o cliente o que tem e venda pelo painel.' });
     else if(i.tipo === 'pedidos') L.push({ ic: 'carrinho', tela: 'pedidos',
       t: sinoPlural(q, 'pedido novo', 'pedidos novos'), s: 'Aceite para começar o preparo.' });
     else if(i.tipo === 'parcelas') L.push({ ic: 'dinheiro', tela: 'crediario', urgente: true,
@@ -19961,7 +19959,7 @@ async function abrirAvisosCelular(){
       </div>`).join('')}` : '';
   abrirModal('Avisos no celular', `
     <p style="font-size:14px">O celular toca quando chega <b>horário novo pelo link</b>,
-      quando uma <b>cliente cancela</b> e quando entra <b>pedido</b> — mesmo com o PediHub fechado.</p>
+      quando uma <b>cliente cancela</b> e quando entra <b>pedido</b>, mesmo com o PediHub fechado.</p>
     <div class="aviso ok" style="margin-top:12px"><b>Não gasta nenhuma mensagem do plano.</b>
       É um aviso do próprio celular, não do WhatsApp.</div>
     ${negado ? `<div class="aviso atencao" style="margin-top:12px" id="avcNegado"><b>Os avisos estão bloqueados
@@ -20175,18 +20173,18 @@ function cartaoAdicional(x){
       botoes = `<button class="btn btn-p btn-peq" onclick="pedirAdicional('${cod}','contratar')">Trocar para o ${escapar(x.nome)}</button>`;
     else if(!m.emDia && !m.teste) situacao += ' Regularize a mensalidade primeiro.';
   }else if(x.ativo && x.cortesia){
-    situacao = 'Ativo — cortesia do PediHub.';
+    situacao = 'Ativo: cortesia do PediHub.';
   }else if(x.status === 'ativo'){
     situacao = 'Ativo. Entra na sua mensalidade.';
     botoes = `<button class="btn btn-peq" onclick="pedirAdicional('${cod}','cancelar')">Cancelar o módulo</button>`;
   }else if(x.status === 'cancelado' && x.ativo){
-    situacao = `Cancelado — continua valendo até ${diaMesAno(x.valeAte)}.`;
+    situacao = `Cancelado: continua valendo até ${diaMesAno(x.valeAte)}.`;
     if(OFERTA_DE_PLANO) botoes = `<button class="btn btn-peq" onclick="pedirAdicional('${cod}','contratar')">Voltar a contratar</button>`;
   }else if(x.status === 'aguardando'){
     situacao = x.aceitaMeuPlano
-      ? (m.cartao ? `Contratado — começa a valer no próximo débito do cartão${m.proxima ? ' (' + diaMesAno(m.proxima) + ')' : ''}.`
-                  : 'Contratado — começa a valer quando a próxima mensalidade for paga.')
-      : `Pedido — entra junto com a mensalidade do ${escapar(x.planoMinimo || 'Essencial')} (ou de um plano maior).`;
+      ? (m.cartao ? `Contratado: começa a valer no próximo débito do cartão${m.proxima ? ' (' + diaMesAno(m.proxima) + ')' : ''}.`
+                  : 'Contratado: começa a valer quando a próxima mensalidade for paga.')
+      : `Pedido: entra junto com a mensalidade do ${escapar(x.planoMinimo || 'Essencial')} (ou de um plano maior).`;
     botoes = (x.aceitaMeuPlano && !m.cartao && OFERTA_DE_PLANO
                ? `<button class="btn btn-p btn-peq" onclick="assinar('${escapar(m.plano)}','pix')">Pagar a mensalidade agora</button>` : '')
       + (!x.aceitaMeuPlano && alvoPlano && OFERTA_DE_PLANO
@@ -20209,7 +20207,7 @@ function cartaoAdicional(x){
         <h3 style="font-size:17px">${escapar(x.nome)}</h3>
         <p style="font-size:13.5px;color:var(--txt2)">${escapar(x.descricao || '')}</p>
         ${Number(x.mensagens) > 0 ? `<p class="ad-mensagens" style="font-size:13.5px;margin-top:4px"><b>${
-          Number(x.mensagens).toLocaleString('pt-BR')} mensagens por mês</b> do WhatsApp para as clientes, sem gastar as do seu plano.</p>` : ''}
+          Number(x.mensagens).toLocaleString('pt-BR')} mensagens por mês</b> do WhatsApp para os clientes, sem gastar as do seu plano.</p>` : ''}
       </div>
       <div class="ao-lado">
         <div style="font-size:20px;font-weight:800">${real(Number(x.preco))}</div>
@@ -20249,7 +20247,7 @@ async function pedirAdicional(codigo, acao, planoAlvo){
     aguarda_plano: planoAlvo
       ? `O ${oModulo} entra junto com o novo plano. Na próxima tela você escolhe como pagar.`
       : `Pronto para entrar: o ${oModulo} vem junto com a primeira mensalidade de um plano a partir do Essencial.`,
-    cancelado: `O ${oModulo} continua valendo até <b>${quando}</b> (o mês que já está pago). Depois disso, as parcelas que estão em aberto continuam aparecendo e você continua registrando o que receber — só não dá para vender fiado novo.<br>A mensalidade volta para <b>${depois}</b>.`,
+    cancelado: `O ${oModulo} continua valendo até <b>${quando}</b> (o mês que já está pago). Depois disso, as parcelas que estão em aberto continuam aparecendo e você continua registrando o que receber, só não dá para vender fiado novo.<br>A mensalidade volta para <b>${depois}</b>.`,
     desistiu: `O pedido do ${oModulo} é desfeito. Nada é cobrado.`,
     trocou: `Você troca o ${escapar(s.trocaNome || 'plano de antes')} pelo ${oModulo}: sua mensalidade passa de <b>${antes}</b> para <b>${depois}</b>${quando ? ' a partir de ' + quando : ''}.<br>O ${oModulo} vale agora, no lugar do outro.`,
     ja_contratado: `O ${oModulo} já está contratado.`,
@@ -20383,14 +20381,14 @@ async function assinarCartao(codigo){
       <div class="aviso info" style="margin-top:0">
         <b>${escapar(p ? p.nome : codigo)} · ${p ? real(precoDoPlano(codigo)) : ''} por mês,
         com renovação automática.</b><br>
-        O cartão é digitado na página do Mercado Pago — ele não passa pelo
+        O cartão é digitado na página do Mercado Pago, ele não passa pelo
         PediHub e não fica guardado aqui.
       </div>
       <a class="btn btn-p" target="_blank" rel="noopener"
          href="${escapar(r.url)}">Autorizar no Mercado Pago</a>
       <p style="font-size:12.5px;color:var(--txt2);margin-top:11px">
         Depois de autorizar, volte a esta tela. A assinatura passa a valer
-        quando o Mercado Pago confirmar — costuma levar alguns segundos.</p>
+        quando o Mercado Pago confirmar, costuma levar alguns segundos.</p>
     </div>`;
   }catch(e){
     const alvo = document.getElementById('cartaoCorpo');
@@ -20416,7 +20414,7 @@ async function cancelarCartao(){
        falhou, o cartão continua ligado de verdade — e é isso que a mensagem
        precisa dizer, porque o contrário faria o dono parar de acompanhar uma
        cobrança que vai continuar chegando. */
-    alert('Não consegui desligar agora. A renovação CONTINUA ligada — '
+    alert('Não consegui desligar agora. A renovação CONTINUA ligada, '
         + 'tente de novo em alguns minutos.\n\n' + (e.message || ''));
   }
   pintar();
@@ -20538,7 +20536,7 @@ function desenharPagamento(c){
     <div id="pgtoCorpo">
       <div class="aviso info" style="margin-top:0">
         <b>${escapar(nomeDaCobranca(c))} · ${real(Number(c.valor))} por mês.</b><br>
-        A assinatura passa a valer assim que o pagamento cair — costuma ser em
+        A assinatura passa a valer assim que o pagamento cair, costuma ser em
         segundos no Pix. Você não precisa avisar ninguém.
       </div>
 
@@ -20564,7 +20562,7 @@ function desenharPagamento(c){
              href="${escapar(c.boletoUrl)}">Abrir o boleto</a>` : ''}
         </div>
         <p style="font-size:12.5px;color:var(--txt2);margin-top:11px">
-          Boleto compensa em até 3 dias úteis — a assinatura só passa a valer
+          Boleto compensa em até 3 dias úteis, a assinatura só passa a valer
           quando o banco avisar. Se for para hoje, pague no Pix.</p>
       `}
 
@@ -20763,12 +20761,12 @@ function pintarFaixaSuporte(){
   f.classList.toggle('editando', editando);
   const quem = `<b>Modo suporte · ${escapar(modoSuporte.nome)}</b>`;
   f.innerHTML = editando
-    ? `<span>${quem} — edição liberada até ${new Date(modoSuporte.ate)
+    ? `<span>${quem}, edição liberada até ${new Date(modoSuporte.ate)
           .toLocaleTimeString('pt-BR', { hour:'2-digit', minute:'2-digit' })}.
          Tudo o que você mudar fica registrado, e o dono do restaurante pode ver.</span>
        <span class="espaco"></span>
        <button class="btn" onclick="sairDoSuporte()">Sair do suporte</button>`
-    : `<span>${quem} — só leitura. Nada do que você mexer aqui é gravado.</span>
+    : `<span>${quem}, só leitura. Nada do que você mexer aqui é gravado.</span>
        <span class="espaco"></span>
        <button class="btn btn-p" onclick="liberarEdicaoSuporte()">Liberar edição</button>
        <button class="btn" onclick="sairDoSuporte()">Sair do suporte</button>`;
@@ -21167,8 +21165,7 @@ async function conferirFuso(){
   if(!noBanco || noBanco === sl.fuso) return false;
   _fusoTrocado = true;
   abrirModal('O horário do restaurante foi ajustado', `
-    <p style="font-size:14px">O restaurante agora segue <b>${escapar(nomeDoFuso(noBanco))}</b>
-      — lá são <b>${horaNoFuso(noBanco)}</b>.</p>
+    <p style="font-size:14px">O restaurante agora segue <b>${escapar(nomeDoFuso(noBanco))}</b>: lá são <b>${horaNoFuso(noBanco)}</b>.</p>
     <div class="aviso ok" style="margin-top:12px"><b>Os horários marcados continuam os
       mesmos.</b> Esta tela vai se atualizar para acompanhar o relógio novo.</div>`,
     [['Atualizar agora', 'location.reload()', 'btn-p']]);
@@ -21310,7 +21307,7 @@ function avisarNovosHorarios(n){
   el.innerHTML = '<b>' + n + (n > 1 ? ' horários novos' : ' horário novo')
     + '</b><br>Marcado agora pelo link do restaurante.'
     + (esperam ? '<br><b>' + (esperam === 1 ? '1 espera' : esperam + ' esperam')
-      + ' sua confirmação</b> — toque para ver.' : '');
+      + ' sua confirmação</b>: toque para ver.' : '');
   el.onclick = () => {
     el.remove();
     const f = document.getElementById('aConfirmar');
@@ -21714,13 +21711,13 @@ function explicarInstalacaoManual(){
   const passos = iOS ? `
     <div class="campo"><b>No iPhone, pelo Safari</b>
       <ol style="color:var(--txt2);font-size:14px;line-height:1.75;padding-left:20px;margin:6px 0 0">
-        <li>Toque em <b>Compartilhar</b> — o quadradinho com a seta para cima,
+        <li>Toque em <b>Compartilhar</b>: o quadradinho com a seta para cima,
             embaixo da tela.</li>
         <li>Role a lista e toque em <b>Adicionar à Tela de Início</b>.</li>
         <li>Toque em <b>Adicionar</b>, no canto de cima.</li>
       </ol>
       <p style="color:var(--txt2);font-size:13.5px;margin-top:10px">Precisa ser
-      pelo <b>Safari</b>. Pelo Chrome do iPhone não aparece essa opção — é
+      pelo <b>Safari</b>. Pelo Chrome do iPhone não aparece essa opção, é
       limitação do iPhone, não do sistema.</p></div>`
     : android ? `
     <div class="campo"><b>No Android, pelo Chrome</b>
@@ -21732,15 +21729,15 @@ function explicarInstalacaoManual(){
     : `
     <div class="campo"><b>No computador, pelo Chrome ou Edge</b>
       <p style="color:var(--txt2);font-size:14px">Clique no ícone de instalar na
-      barra de endereço, à direita — um monitor com uma seta para baixo.</p></div>`;
+      barra de endereço, à direita, um monitor com uma seta para baixo.</p></div>`;
 
   abrirModal('Instalar o PediHub', passos + `
     <div class="aviso info" style="margin-bottom:0">Depois de instalado, ele abre
       como aplicativo: sem barra de endereço, com ícone na tela de início, e a
       agenda continua abrindo mesmo sem internet.</div>
     ${location.protocol === 'file:' ? `<div class="aviso atencao">Esta página está
-      aberta direto do arquivo no disco. Assim ela funciona, mas não instala —
-      precisa estar num endereço <b>https://</b>.</div>` : ''}
+      aberta direto do arquivo no disco. Assim ela funciona, mas não instala,
+        precisa estar num endereço <b>https://</b>.</div>` : ''}
   `, [['Entendi','fecharModal()','btn-p']]);
 }
 
@@ -21914,7 +21911,7 @@ const pdOferecido = new Set();
 
 const PD_PASSOS = [
   { titulo:'Seu estabelecimento',
-    sub:'O nome, o WhatsApp e o endereço que a cliente vê na página de '
+    sub:'O nome, o WhatsApp e o endereço que o cliente vê na página de '
       + 'agendamento.',
     desenhar: pdDesenhar1, guardar: pdGuardar1 },
   { titulo:'Horário de atendimento',
@@ -21926,7 +21923,7 @@ const PD_PASSOS = [
       + 'serviços certos no próximo passo.',
     desenhar: pdDesenhar3, guardar: pdGuardar3 },
   { titulo:'Seus serviços',
-    sub:'Um toque cadastra. A duração e o preço são chute meu — dá para '
+    sub:'Um toque cadastra. A duração e o preço são chute meu, dá para '
       + 'mudar agora em Serviços, ou daqui a um mês.',
     desenhar: pdDesenhar4 },
   { titulo:'Sua equipe',
@@ -21934,7 +21931,7 @@ const PD_PASSOS = [
       + 'começa com o horário que você acabou de definir.',
     desenhar: pdDesenhar5, guardar: pdGuardar5 },
   { titulo:'Você vende produtos?',
-    sub:'Shampoo, pomada, esmalte — o que sai na comanda junto com o '
+    sub:'Shampoo, pomada, esmalte: o que sai na comanda junto com o '
       + 'serviço. Se não vende, é só dizer que não.',
     desenhar: pdDesenhar6 },
   { titulo:'Como você trabalha',
@@ -21944,20 +21941,20 @@ const PD_PASSOS = [
       : 'Uma decisão sobre os horários que chegam pelo link. Não é para '
         + 'sempre: ela fica em Meu negócio.',
     desenhar: pdDesenhar7, depois: pdPintar7, guardar: pdGuardar7 },
-  { titulo:'Como a cliente paga',
-    sub:'Marque o que o restaurante aceita. Na hora de marcar pelo link, a cliente '
-      + 'escolhe uma destas — e você vê na agenda como ela vai pagar.',
+  { titulo:'Como o cliente paga',
+    sub:'Marque o que o restaurante aceita. Na hora de marcar pelo link, o cliente '
+      + 'escolhe uma destas, e você vê na agenda como ele vai pagar.',
     desenhar: pdDesenharPagamento, guardar: pdGuardarPagamento },
   { titulo:'A cara do seu link',
-    sub:'O logo, a cor e a foto de capa da página que a cliente abre. Dá '
+    sub:'O logo, a cor e a foto de capa da página que o cliente abre. Dá '
       + 'para pular e fazer depois em Meu negócio → Aparência.',
     desenhar: pdDesenharCara },
   { titulo:'Mais recursos',
-    sub:'O que mais o PediHub faz. Ligue agora o que quiser — o resto fica '
+    sub:'O que mais o PediHub faz. Ligue agora o que quiser, o resto fica '
       + 'para depois, cada um na sua aba.',
     desenhar: pdDesenharRecursos },
-  { titulo:'Pronto — este é o seu link',
-    sub:'É este endereço que você manda para a cliente. Ele já está no ar.',
+  { titulo:'Pronto! Este é o seu link',
+    sub:'É este endereço que você manda para o cliente. Ele já está no ar.',
     desenhar: pdDesenhar8 },
 ];
 
@@ -22120,7 +22117,7 @@ function pdAvisoDoPlano(){
   if(ag != null) partes.push(n(ag, 'agendamento', 'agendamentos') + ' por mês');
   return `<div class="aviso info" id="pdAvisoGratis" style="margin-bottom:14px">
       <b>Este restaurante está no plano Grátis</b>, que é para conhecer o sistema:
-      ${escapar(partes.join(', '))} — sem produtos, pacotes nem mensagens no WhatsApp.<br>
+      ${escapar(partes.join(', '))}, sem produtos, pacotes nem mensagens no WhatsApp.<br>
       O teste grátis de 30 dias, com tudo liberado, é <b>um por pessoa</b>: se este WhatsApp
       ou e-mail já usou o teste, o restaurante novo começa no Grátis. Para liberar tudo, escolha
       um plano em <b>Plano</b>, no menu.
@@ -22151,14 +22148,14 @@ function pdDesenhar1(){
         ${TIPOS_NEGOCIO.map(([t, r]) => `<option value="${t}"${
           sl.tipo === t ? ' selected' : ''}>${escapar(r)}</option>`).join('')}
       </select>
-      <span class="ajuda">Muda o vocabulário do sistema — barbearia diz
-        "barbeiro", esmalteria diz "manicure" — e as sugestões dos próximos
+      <span class="ajuda">Muda o vocabulário do sistema, barbearia diz
+        "barbeiro", esmalteria diz "manicure", e as sugestões dos próximos
         passos.</span>
     </div>
     <div class="campo"><label for="pdZap">WhatsApp do restaurante</label>
       <input id="pdZap" value="${escapar(sl.whatsapp || '')}"
              placeholder="(11) 99999-8888">
-      <span class="ajuda">É por onde sai a confirmação da cliente. Pode ficar
+      <span class="ajuda">É por onde sai a confirmação do cliente. Pode ficar
         em branco agora.</span>
     </div>
 
@@ -22194,7 +22191,7 @@ function pdDesenhar1(){
       <input id="pdInsta" maxlength="60" autocapitalize="off" spellcheck="false"
              value="${escapar((sl.cfg || {}).instagram ? '@' + (sl.cfg || {}).instagram : '')}"
              placeholder="@seusalao">
-      <span class="ajuda">Aparece em "Informações", na página da cliente.</span>
+      <span class="ajuda">Aparece em "Informações", na página do cliente.</span>
     </div>`;
 }
 
@@ -22280,12 +22277,12 @@ function pdDesenhar2(){
           : `<button type="button" class="btn btn-peq"
                     onclick="pdAlmoco(${d}, true)">+ intervalo</button>`}
         </div>` : `
-        <p class="pd-vazio">Fechado — nenhum horário aparece para a cliente
+        <p class="pd-vazio">Fechado: nenhum horário aparece para o cliente
           neste dia.</p>`}
       </div>`;
   }).join('') + `
     <p class="ajuda" style="margin-top:10px">Este é o horário do restaurante. Ele vai
-      para a ficha de quem ainda não tem horário próprio — quem já tem, como a
+      para a ficha de quem ainda não tem horário próprio, quem já tem, como a
       pessoa que sai mais cedo às sextas, não é mexida.</p>`;
 }
 
@@ -22483,7 +22480,7 @@ async function pdVirarServico(k, i){
   if(ja){
     if(pdServicoEmUso(ja.id)){
       alert(nome + ' já tem atendimento na agenda, então não dá para tirar '
-          + 'daqui.\n\nPara parar de oferecer, desative em Serviços — assim o '
+          + 'daqui.\n\nPara parar de oferecer, desative em Serviços, assim o '
           + 'histórico continua de pé.');
       return;
     }
@@ -22561,7 +22558,7 @@ async function pdTirarServico(sid){
   if(!s) return;
   if(pdServicoEmUso(sid)){
     alert(s.nome + ' já tem atendimento na agenda, então não dá para tirar '
-        + 'daqui.\n\nPara parar de oferecer, desative em Serviços — assim o '
+        + 'daqui.\n\nPara parar de oferecer, desative em Serviços, assim o '
         + 'histórico continua de pé.');
     return;
   }
@@ -22576,7 +22573,7 @@ function pdDesenhar4(){
   const tetoSv = tetoDoPlano('max_servicos'), nSv = doSalao(bd.servicos).length;
   if(tetoSv != null && (tetoSv <= 10 || nSv >= tetoSv)){
     html += `<div class="aviso ${nSv >= tetoSv ? 'atencao' : 'info'}" id="pdTetoServicos" style="margin-bottom:10px">
-      O seu plano cobre até <b>${tetoSv} ${tetoSv === 1 ? 'serviço' : 'serviços'}</b> — o restaurante tem ${nSv}.${
+      O seu plano cobre até <b>${tetoSv} ${tetoSv === 1 ? 'serviço' : 'serviços'}</b>: o restaurante tem ${nSv}.${
       nSv >= tetoSv ? ' Para pôr outro, tire um, ou escolha um plano maior em <b>Plano</b>.' : ''}</div>`;
   }
   for(const k of esc){
@@ -22593,8 +22590,8 @@ function pdDesenhar4(){
         }).join('');
   }
   if(!esc.length){
-    html += `<p class="pd-vazio">Nenhuma categoria marcada no passo anterior —
-      então não tenho o que sugerir. Cadastre à mão aqui embaixo, ou volte e
+    html += `<p class="pd-vazio">Nenhuma categoria marcada no passo anterior,
+        então não tenho o que sugerir. Cadastre à mão aqui embaixo, ou volte e
       marque o que o restaurante faz.</p>`;
   }
 
@@ -22662,7 +22659,7 @@ function pdDesenhar4(){
         ? `<b>${meus.length} ${meus.length === 1 ? 'serviço cadastrado'
                                                 : 'serviços cadastrados'}.</b>
            Duração, preço e comissão mudam a qualquer hora, na aba Serviços.`
-        : 'Sem nenhum serviço, o link da cliente abre e não oferece nada.'}
+        : 'Sem nenhum serviço, o link do cliente abre e não oferece nada.'}
     </p>`;
 }
 
@@ -22697,7 +22694,7 @@ async function pdTirarDaEquipe(pid){
   const temAgenda = (bd.agendamentos || []).some(a => a.profissionalId === pid);
   if(temAgenda){
     alert(p.nome + ' já tem atendimento na agenda, então não dá para tirar '
-        + 'daqui.\n\nPara parar de oferecer, desative em Equipe — assim o '
+        + 'daqui.\n\nPara parar de oferecer, desative em Equipe, assim o '
         + 'histórico e as comissões continuam de pé.');
     return;
   }
@@ -22753,7 +22750,7 @@ function pdDesenhar5(){
     </div>
     <p class="ajuda" style="margin-top:12px">O WhatsApp é para cada pessoa
       receber o aviso de horário novo e o lembrete. Se você atende sozinho,
-      cadastre só o seu nome — a agenda fica com uma coluna só. Foto, comissão e
+      cadastre só o seu nome, a agenda fica com uma coluna só. Foto, comissão e
       horário próprio ficam na aba Equipe.</p>`;
 }
 
@@ -22854,7 +22851,7 @@ function pdDesenhar6(){
         <b>Produtos não estão no seu plano${p && p.nome ? ' (' + escapar(p.nome) + ')' : ''}.</b>
         Nele o restaurante trabalha com a agenda e os serviços. Nos planos pagos você cadastra
         produtos, vende na comanda e mostra no seu link.</div>
-      <p class="ajuda" style="margin-top:10px">Pode seguir para o próximo passo — este fica
+      <p class="ajuda" style="margin-top:10px">Pode seguir para o próximo passo, este fica
         para quando você assinar, na aba <b>Produtos</b>.</p>`;
   }
   const sim = pdProdutosAtual();
@@ -22868,7 +22865,7 @@ function pdDesenhar6(){
 
   if(!sim){
     return regua + `
-      <p class="ajuda" style="margin-top:12px">Tudo bem — a aba <b>Produtos</b>
+      <p class="ajuda" style="margin-top:12px">Tudo bem: a aba <b>Produtos</b>
         continua no menu, vazia, esperando o dia em que você resolver vender
         shampoo na recepção. Nada aqui é para sempre.</p>`;
   }
@@ -22993,11 +22990,11 @@ function pdDesenharPagamento(){
       <label for="pdPagPix">Chave Pix <span class="opcional">opcional</span></label>
       <input id="pdPagPix" maxlength="77" autocomplete="off" value="${escapar(pag.pix || '')}"
              placeholder="CNPJ, e-mail, telefone ou chave aleatória">
-      <span class="ajuda">A cliente vê e copia no link. Prefira o CNPJ, o e-mail
+      <span class="ajuda">O cliente vê e copia no link. Prefira o CNPJ, o e-mail
         ou a chave aleatória, e não o seu CPF.</span>
     </div>
-    <p class="ajuda">O pagamento continua sendo no restaurante, no dia — isto é só
-      para a cliente dizer como vai pagar, e você se preparar. Sem nenhuma
+    <p class="ajuda">O pagamento continua sendo no restaurante, no dia, isto é só
+      para o cliente dizer como vai pagar, e você se preparar. Sem nenhuma
       marcada, o link mostra as quatro e a escolha fica opcional.</p>`;
 }
 // Vira só o botão: redesenhar o passo perderia a observação que está sendo digitada.
@@ -23122,7 +23119,7 @@ function linkDeCadastro(){ return pdLinkDoSalao() + '&cadastro=1'; }
 function abrirLinkDeCadastro(){
   const link = linkDeCadastro();
   abrirModal('Link de cadastro', `
-    <p style="margin:0 0 10px">Mande este link para a cliente se cadastrar <b>sem marcar horário</b>.
+    <p style="margin:0 0 10px">Mande este link para o cliente se cadastrar <b>sem marcar horário</b>.
       A ficha dela aparece aqui em Clientes com a marca
       <span class="tag t-conc">cadastrou pelo link</span>, e você pode colocá-la num pacote.</p>
     <input id="linkCadastro" readonly value="${escapar(link)}" aria-label="Link de cadastro"
@@ -23185,7 +23182,7 @@ const PD_RECURSO = {
   loja:      ['a loja no link', '<b>Meu negócio → Dados → Produtos à venda</b>'],
   mensagens: ['as mensagens', '<b>Meu negócio → Notificações</b>'],
   equipe:    ['o convite da equipe', '<b>Equipe → Convidar alguém</b>'],
-  ficha:     ['a explicação dos serviços', '<b>Serviços → abrir o serviço → Explicação para a cliente</b>'],
+  ficha:     ['a explicação dos serviços', '<b>Serviços → abrir o serviço → Explicação para o cliente</b>'],
   duvidas:   ['as dúvidas frequentes', '<b>Meu negócio → Dúvidas frequentes</b>'],
 };
 function pdRecursoDepois(chave, sim){
@@ -23198,7 +23195,7 @@ function pdCartaoRecurso(chave, titulo, texto, corpo){
     <div class="pd-rec pd-rec-depois" data-rec="${chave}">
       <div class="pd-rec-cab"><b>${titulo}</b>
         <button type="button" class="btn btn-peq" onclick="pdRecursoDepois('${chave}', false)">Ver de novo</button></div>
-      <p class="pd-rec-txt">Fica para depois — está em ${onde}.</p>
+      <p class="pd-rec-txt">Fica para depois, está em ${onde}.</p>
     </div>`;
   return `
     <div class="pd-rec" data-rec="${chave}">
@@ -23343,7 +23340,7 @@ function pdCorpoDuvidas(){
     ${ja.length ? `<p class="ajuda" id="pdDuvFeitas"><span class="pd-rec-ok">✓ ${ja.length} ${
         ja.length === 1 ? 'dúvida' : 'dúvidas'} no seu link</span></p>` : ''}
     <div id="pdDuvEd"></div>
-    ${ideias.length ? `<p class="ajuda" style="margin-bottom:0">Ideias de perguntas — toque para escrever a resposta:</p>
+    ${ideias.length ? `<p class="ajuda" style="margin-bottom:0">Ideias de perguntas (toque para escrever a resposta):</p>
       <div class="duv-ed-sug" id="pdDuvIdeias">${ideias.map(p => `
         <button type="button" class="ficha-chip" onclick="pdDuvidaIdeia(this.textContent)"
           >${escapar(p)}</button>`).join('')}</div>` : ''}
@@ -23374,7 +23371,7 @@ function pdSalvarDuvida(){
   const r = fichaTxt(ed.querySelector('.dcR').value, DUVIDA_R_MAX);
   const aviso = document.getElementById('pdDuvAviso');
   if(!p || !r){
-    if(aviso) aviso.textContent = !p ? 'Escreva a pergunta.' : 'Escreva a resposta — sem ela, a dúvida não aparece no link.';
+    if(aviso) aviso.textContent = !p ? 'Escreva a pergunta.' : 'Escreva a resposta: sem ela, a dúvida não aparece no link.';
     return;
   }
   const lista = duvidasDoCfg(sl);
@@ -23406,13 +23403,13 @@ function pdEscreverFicha(id){
 function pdDesenharRecursos(){
   const sl = acharSalao(salaoAtual) || {};
   const cfg = sl.cfg || {};
-  const plano = 'Não está no seu plano agora — veja em <b>Plano</b>.';
+  const plano = 'Não está no seu plano agora, veja em <b>Plano</b>.';
   const cartoes = [];
 
   // A explicação dos serviços (62_ficha_servico.sql)
-  cartoes.push(pdCartaoRecurso('ficha', 'Explique seus serviços para a cliente',
-    'O que é, o que está incluso, quanto dura e as dúvidas comuns. A cliente vê no link, '
-    + 'em <b>Dúvidas</b>, antes de marcar — e chega sabendo o que vai fazer.',
+  cartoes.push(pdCartaoRecurso('ficha', 'Explique seus serviços para o cliente',
+    'O que é, o que está incluso, quanto dura e as dúvidas comuns. O cliente vê no link, '
+    + 'em <b>Dúvidas</b>, antes de marcar, e chega sabendo o que vai fazer.',
     pdCorpoFicha()));
 
   // As dúvidas frequentes da casa (63_duvidas_casa.sql)
@@ -23424,8 +23421,8 @@ function pdDesenharRecursos(){
   // O pacote
   const pacotes = pacotesDoSalao().filter(p => !p.arquivadoEm).length;
   cartoes.push(pdCartaoRecurso('pacote', 'Pacote de sessões',
-    'A cliente paga adiantado por algumas sessões (ex.: 4 escovas no mês) e marca '
-    + 'pelo link sem pagar de novo — o serviço aparece para ela a R$&nbsp;0,00. Bom para '
+    'O cliente paga adiantado por algumas sessões (ex.: 4 escovas no mês) e marca '
+    + 'pelo link sem pagar de novo, o serviço aparece para ele a R$&nbsp;0,00. Bom para '
     + 'encher os dias parados.',
     !moduloLiberado('pacotes') ? `<p class="ajuda">${plano}</p>`
     : `<div class="pd-faixa">${pacotes ? `<span class="pd-rec-ok">✓ ${pacotes} ${
@@ -23440,7 +23437,7 @@ function pdDesenharRecursos(){
   cartoes.push(pdCartaoRecurso('sinal', 'Sinal no Pix para garantir o horário',
     'Quem marca pelo link vê o valor do sinal e a sua chave Pix. O horário fica '
     + 'reservado, e você toca em <b>Recebi o sinal</b> quando o dinheiro cair.',
-    !pag.pix ? `<p class="ajuda">Precisa da chave Pix, que é para onde a cliente manda.</p>
+    !pag.pix ? `<p class="ajuda">Precisa da chave Pix, que é para onde o cliente manda.</p>
         <div class="pd-faixa"><button type="button" class="btn btn-peq" onclick="pdIrParaPagamento()"
           >Preencher a chave Pix</button></div>`
     : `<div class="regua" id="pdReguaSinal" style="justify-content:flex-start">${
@@ -23459,8 +23456,8 @@ function pdDesenharRecursos(){
   const porque = porqueALojaNaoAparece(sl);
   const semOnline = produtos.length && !produtos.some(p => p.vendaOnline);
   cartoes.push(pdCartaoRecurso('loja', 'Seus produtos no link',
-    'A cliente vê os produtos na sua página, monta o pedido e ele chega em '
-    + '<b>Pedidos</b>, no painel. Você confere com ela e vende — Pix, dinheiro ou cartão.',
+    'O cliente vê os produtos na sua página, monta o pedido e ele chega em '
+    + '<b>Pedidos</b>, no painel. Você confere com ele e vende: Pix, dinheiro ou cartão.',
     !moduloLiberado('loja') ? `<p class="ajuda">${plano}</p>`
     : !produtos.length ? `<p class="ajuda">Você ainda não tem produto cadastrado. Quando
         tiver, é só ligar aqui ou em ${PD_RECURSO.loja[1]}.</p>`
@@ -23479,10 +23476,10 @@ function pdDesenharRecursos(){
   const confirma = cfg.notifConfirma !== false, lembra = cfg.notifLembrete !== false;
   const minutos = Number(cfg.notifLembreteMin) || 120;
   const semMensagens = tetoDoPlano('mensagens_mes') === 0;
-  cartoes.push(pdCartaoRecurso('mensagens', 'Mensagens no WhatsApp da cliente',
+  cartoes.push(pdCartaoRecurso('mensagens', 'Mensagens no WhatsApp do cliente',
     'A confirmação, assim que ela marca, e o lembrete antes do horário. Saem pelo número '
     + 'do PediHub e contam na franquia de mensagens do seu plano.',
-    semMensagens ? `<p class="ajuda" id="pdSemMensagens">Seu plano não tem mensagens no WhatsApp —
+    semMensagens ? `<p class="ajuda" id="pdSemMensagens">Seu plano não tem mensagens no WhatsApp,
         elas entram nos planos com mensagens, em <b>Plano</b>.</p>`
     : `<p class="pd-rec-rot">Confirmação, assim que ela marca</p>
      <div class="regua" id="pdReguaConfirma" style="justify-content:flex-start">
@@ -23494,7 +23491,7 @@ function pdDesenharRecursos(){
          `<button type="button" class="${(lembra ? minutos : 0) === m ? 'on' : ''}"
             onclick="pdLembrete(${m})">${r}</button>`).join('')}</div>
      <p class="ajuda" style="margin-top:8px">Em ${PD_RECURSO.mensagens[1]} aparece o estado real
-       de cada mensagem — <b>pendente</b> é a que ainda não saiu.</p>`));
+       de cada mensagem, <b>pendente</b> é a que ainda não saiu.</p>`));
 
   // O convite da equipe
   cartoes.push(pdCartaoRecurso('equipe', 'A equipe entra com o próprio login',
@@ -23548,12 +23545,12 @@ function pdDesenhar8(){
 
     <p class="ajuda" style="margin-top:12px">O link vai na bio do Instagram e no
       status do WhatsApp. O QR é o mesmo endereço em desenho: imprime e cola no
-      espelho, na vitrine ou no cartão, e a cliente aponta a câmera.</p>
+      espelho, na vitrine ou no cartão, e o cliente aponta a câmera.</p>
 
     ${falta.length ? `
       <div class="aviso atencao">
         <b>O link abre, mas ainda não deixa marcar:</b> ${escapar(falta.join(' e '))}.
-        Volte um ou dois passos — ou faça depois, pelas abas Serviços e Equipe.
+        Volte um ou dois passos, ou faça depois, pelas abas Serviços e Equipe.
       </div>`
     : `
       <div class="aviso ok">
@@ -23629,7 +23626,7 @@ function pintarFaixaPrimeiroDia(){
 function registrarServiceWorker(){
   if(!('serviceWorker' in navigator)) return;
   if(location.protocol === 'file:'){
-    console.info('[PediHub] Aberto como arquivo local — sem instalação nem modo offline. '
+    console.info('[PediHub] Aberto como arquivo local, sem instalação nem modo offline. '
                + 'Sirva por https:// (ou localhost) para o app instalável funcionar.');
     document.getElementById('avisoLocal').style.display = '';
     return;
@@ -23857,12 +23854,12 @@ function npPintarCliente(){
           + (Number(info.pedidos) === 1 ? ' pedido' : ' pedidos') : ''}${quando ? ' · último em ' + quando : ''}${niver ? ' · 🎂 <b>faz aniversário hoje</b>' : ''}</span>
         <button type="button" class="link" onclick="npTrocarCliente()">Trocar</button></div>
       ${ent ? `<div class="np-cli-end">📍 Último endereço: ${escapar([ent.rua && ent.rua + (ent.numero ? ', ' + ent.numero : ''),
-          info.entrega.bairro || ent.bairro].filter(Boolean).join(' — '))} <small>(já vai para a entrega)</small></div>` : ''}
+          info.entrega.bairro || ent.bairro].filter(Boolean).join(' · '))} <small>(já vai para a entrega)</small></div>` : ''}
       ${avisos.length ? `<div class="np-cli-avisos">⚠ ${avisos.map(escapar).join(' · ')}</div>` : ''}`;
     return;
   }
   alvo.innerHTML = dig.length >= 10 ? `<div class="np-cli-novo">
-      <span>🆕 <b>Cliente novo</b> — o cadastro é criado com o pedido (nome e WhatsApp).</span>
+      <span>🆕 <b>Cliente novo</b>: o cadastro é criado com o pedido (nome e WhatsApp).</span>
       <label class="np-cli-niver">Aniversário <small>(opcional)</small>
         <input type="date" id="npNasc" max="${hoje()}"></label></div>` : '';
 }
@@ -24044,7 +24041,7 @@ function npPintarEscolha(){
     <div class="np-folha-corpo">
     ${(teto => teto ? `<div class="np-gratis${gratisEscolhidos(e.grupos, e.sel) >= teto ? ' cheio' : ''}" id="npGratis">
         Grátis: <b>${gratisEscolhidos(e.grupos, e.sel)} de ${teto}</b>
-        <span>somando ${escapar(gruposDosGratis(e.grupos))}${e.avisoGratis ? ' — chegou ao limite: tire um para escolher outro' : ''}</span></div>` : '')(gratisDoItem(e.grupos))}
+        <span>somando ${escapar(gruposDosGratis(e.grupos))}${e.avisoGratis ? ', chegou ao limite: tire um para escolher outro' : ''}</span></div>` : '')(gratisDoItem(e.grupos))}
     ${e.grupos.map(g => {
       const um = Number(g.max) === 1, sel = (e.sel[g.id] || []).length;
       return `<div class="np-grupo"><div class="np-grupo-t"><b>${escapar(g.nome)}</b>
@@ -24113,7 +24110,7 @@ function npConfirmarEscolha(){
   const prod = acharProduto(npEscolha.pid) || {};
   const o = document.getElementById('npObsItem');
   const obs = String(o ? o.value : npEscolha.obs || '').trim().slice(0, 160);
-  npItens.push({ pid: npEscolha.pid, nome: prod.nome + (calc.texto ? ' — ' + calc.texto : '') + (obs ? ' (' + obs + ')' : ''),
+  npItens.push({ pid: npEscolha.pid, nome: prod.nome + (calc.texto ? ' · ' + calc.texto : '') + (obs ? ' (' + obs + ')' : ''),
                  qtd: Math.max(1, Number(npEscolha.qtd) || 1), opcoes: calc.ids, texto: calc.texto, preco: calc.preco,
                  observacao: obs });
   npEscolha = null; npPintarEscolha(); npPintarLista();
@@ -24603,11 +24600,11 @@ function cartaoDePedido(p){
       i.observacao ? ` <small>(${escapar(i.observacao)})</small>` : ''}${(r => r ? `<div>${r}</div>` : '')(relogioDoItem(i, p.status === 'em_preparo' ? p.minutos : null))}</div><span>${real(Number(i.preco) * i.quantidade)}</span></li>`).join('')}</ul>
     ${p.observacao ? `<p class="pedido-obs"><b>Observação:</b> ${escapar(p.observacao)}</p>` : ''}
     <p class="pedido-entrega">${p.entrega === 'entrega'
-      ? '🛵 <b>Entrega</b> — ' + escapar(enderecoDoPedido(p)) + (p.entregador ? ' · com <b>' + escapar(p.entregador) + '</b>' : '')
+      ? '🛵 <b>Entrega</b>: ' + escapar(enderecoDoPedido(p)) + (p.entregador ? ' · com <b>' + escapar(p.entregador) + '</b>' : '')
       : p.entrega === 'mesa' ? '🍽️ <b>Mesa ' + escapar(p.mesa || '') + '</b>' + (p.garcom ? ' · garçom <b>' + escapar(p.garcom) + '</b>' : '')
       : '🏪 <b>Retirada</b> no balcão'}</p>
     ${prazo ? `<p class="pedido-prazo${prazo.atraso > 0 ? ' pedido-prazo-fora' : ''}">${prazo.atraso > 0
-      ? `⏰ <b>Atrasado ${duracaoCurta(prazo.atraso)}</b> — o prometido ao cliente era até <b>${prazo.hora}</b> (${escapar(prazo.tempo)}).`
+      ? `⏰ <b>Atrasado ${duracaoCurta(prazo.atraso)}</b>: o prometido ao cliente era até <b>${prazo.hora}</b> (${escapar(prazo.tempo)}).`
       : `🕙 Prometido ao cliente até <b>${prazo.hora}</b> (${escapar(prazo.tempo)}).`}</p>` : ''}
     <p class="pedido-pag">${p.pagoOnline ? '<b class="pago-online">✓ PAGO · Pix online</b>' : escapar(PEDIDO_PAGAMENTO[p.pagamento] || p.pagamento)}${
       p.troco ? ' · troco para ' + real(Number(p.troco)) + ' (levar ' + real(Number(p.troco) - Number(p.total)) + ')' : ''}
@@ -24731,7 +24728,7 @@ function mensagemDoPedidoZap(p, link){
   L.push('------------------------------------------');
   if(p.entrega === 'entrega'){
     L.push('▶ *Dados para entrega*', '', '*Nome:* ' + (p.nome || ''));
-    if(e.rua) L.push('*Endereço:* ' + e.rua + (e.numero ? ', nº: ' + e.numero : '') + (e.complemento ? ' — ' + e.complemento : ''));
+    if(e.rua) L.push('*Endereço:* ' + e.rua + (e.numero ? ', nº: ' + e.numero : '') + (e.complemento ? ' · ' + e.complemento : ''));
     if(e.bairro || p.bairro) L.push('*Bairro:* ' + (e.bairro || p.bairro));
     if(e.referencia) L.push('*Ponto de Referência:* ' + e.referencia);
   } else if(p.entrega === 'mesa'){
@@ -24751,7 +24748,7 @@ function mensagemDoPedidoZap(p, link){
   if(p.pagoOnline) L.push('✅ Pago pelo Pix');
   else {
     const forma = PEDIDO_PAGAMENTO[p.pagamento] || p.pagamento || '';
-    L.push('Pagamento: ' + forma + (p.troco ? ' — troco para ' + real(Number(p.troco)) : ''));
+    L.push('Pagamento: ' + forma + (p.troco ? ', troco para ' + real(Number(p.troco)) : ''));
     const pag = window.Funcionamento ? Funcionamento.pagamentos((sl.cfg || {}).pagamentos) : null;
     if(p.pagamento === 'pix' && pag && pag.pix) L.push('*Chave Pix:* ' + pag.pix);
   }
@@ -24779,7 +24776,7 @@ function caixaZapDoPedido(p){
   const feito = !!zapEnviados()[p.id];
   return `<div class="pd-zap${feito ? ' feito' : ''}">
     ${feito
-      ? `<span>✓ <b>Enviado no WhatsApp</b> — o cliente tem o resumo e o link para acompanhar.</span>
+      ? `<span>✓ <b>Enviado no WhatsApp</b>: o cliente tem o resumo e o link para acompanhar.</span>
          <a class="pd-zap-de-novo" href="${escapar(hrefZapDoPedido(p))}" target="_blank" rel="noopener"
             data-id="${p.id}" onclick="marcarZapEnviado(this.dataset.id)">Enviar de novo</a>`
       : `<div class="pd-zap-txt"><b>📲 Avise o cliente no WhatsApp</b>
@@ -24827,18 +24824,22 @@ function desenharPedidos(){
   const noCardapio = doSalao(bd.produtos || []).filter(x => x.ativo !== false && x.vendaOnline).length;
   const passos = noCardapio ? '' : `<div class="card pedido-passos">
       <h3 class="secao" style="margin-top:0">Primeiros passos</h3>
-      <p class="secao-sub">Três coisas e o seu link já recebe pedido:</p>
+      <p class="secao-sub">Quatro passos e o seu link já recebe pedido:</p>
       <ol>
         <li><b>Monte o cardápio.</b> Cada item com nome, o que vem e o preço. Foto é opcional:
           escolha se o link mostra o cardápio <b>com fotos</b> ou <b>só a lista</b>, e se cada item
-          tem <b>número</b> (01, 02, 03…), como no cardápio impresso.
+          tem <b>número</b> (01, 02, 03…), como no cardápio impresso. Dentro do item ficam os
+          <b>complementos</b>: tamanho, sabores, adicionais e quantos deles saem de graça.
           <button class="btn btn-peq btn-p" onclick="irPara('produtos')">Abrir o Cardápio</button></li>
-        <li><b>Diga como entrega.</b> Taxa por bairro, pedido mínimo, formas de pagamento.
+        <li><b>Diga como entrega.</b> Taxa por bairro, pedido mínimo, formas de pagamento e a chave Pix.
           <button class="btn btn-peq" onclick="abrirConfigPedidos()">Entrega e pagamento</button></li>
         <li><b>Cadastre o horário de funcionamento.</b> Fora dele o link não aceita pedido.
           <button class="btn btn-peq" onclick="irPara('salao'); trocarAbaSalao('dados')">Abrir Meu negócio</button></li>
+        <li><b>Prepare o aparelho que recebe os pedidos.</b> Deixe esta tela aberta, toque nela uma vez
+          para liberar o som e ligue os avisos no celular, para não perder pedido com a tela apagada.
+          <button class="btn btn-peq" onclick="abrirAvisosCelular()">Avisos no celular</button></li>
       </ol>
-      <p class="secao-sub" style="margin-bottom:0">Depois, mande o link para as clientes — ele está em
+      <p class="secao-sub" style="margin-bottom:0">Depois, mande o link para os clientes. Ele está em
         <a href="#" onclick="irPara('publico'); return false">Ver como cliente</a>.</p>
     </div>`;
   const nivers = aniversariantesDosPedidos();
@@ -24849,17 +24850,16 @@ function desenharPedidos(){
       🔔 <b>O som dos pedidos está parado.</b> O navegador só toca depois de um toque na página.
       <button class="btn btn-p btn-peq" onclick="liberarSom()">Toque para ativar o som</button></div>` : ''}
     ${pedidosErro ? `<div class="aviso">${escapar(pedidosErro)}</div>` : ''}
-    ${(n => n ? `<div class="aviso pedido-aviso-prazo">⏰ <b>${n} ${n === 1 ? 'pedido atrasado' : 'pedidos atrasados'}</b>
-      — ${n === 1 ? 'passou' : 'passaram'} do tempo de entrega (${escapar(c.tempo)}). Estão marcados em vermelho.</div>` : '')(
+    ${(n => n ? `<div class="aviso pedido-aviso-prazo">⏰ <b>${n} ${n === 1 ? 'pedido atrasado' : 'pedidos atrasados'}</b>: ${n === 1 ? 'passou' : 'passaram'} do tempo de entrega (${escapar(c.tempo)}). Estão marcados em vermelho.</div>` : '')(
       pedidosLista.filter(p => { const z = prazoDoPedido(p); return z && z.atraso > 0; }).length)}
-    ${!c.aceitando ? `<div class="aviso">Os pedidos pelo link estão <b>pausados</b>. A cliente vê o cardápio,
+    ${!c.aceitando ? `<div class="aviso">Os pedidos pelo link estão <b>pausados</b>. O cliente vê o cardápio,
       mas não consegue pedir. Ligue "Recebendo pedidos" quando quiser voltar.</div>` : ''}
     ${avisoDeAniversariosNosPedidos(nivers)}
     ${bloco('Novos', novos, 'Nenhum pedido esperando. Os pedidos feitos no seu link aparecem aqui sozinhos.', 'recebido')}
     ${bloco('Em preparo', preparo, 'Nada no fogo agora.', 'em_preparo')}
     ${bloco('Saiu para entrega / pronto para retirar', caminho, 'Nenhum a caminho.', 'saiu')}
     <details class="pedido-fim" style="margin-top:18px">
-      <summary class="etapa-tit etapa-entregue"><b>Concluídos nas últimas 24 horas</b> — ${entregues.length} entregue(s), ${real(entregues.reduce((s, p) => s + Number(p.total || 0), 0))}${
+      <summary class="etapa-tit etapa-entregue"><b>Concluídos nas últimas 24 horas</b>: ${entregues.length} entregue(s), ${real(entregues.reduce((s, p) => s + Number(p.total || 0), 0))}${
         fim.length - entregues.length ? ` · ${fim.length - entregues.length} cancelado(s)` : ''}</summary>
       ${fim.length ? `<div class="pedido-grade">${fim.map(cartaoDePedido).join('')}</div>` : '<p class="secao-sub">Nenhum ainda.</p>'}
     </details>`;
@@ -24897,7 +24897,7 @@ async function mudarPedidoAgora(id, status){
   if(status === 'saiu' && ped.entrega === 'entrega'){
     const quem = cfgPedidosDoSalao().entregadores;
     if(quem.length){
-      const r = await perguntaRapida('Quem vai levar?', 'Pedido #' + ped.numero + ' — escolha o entregador.',
+      const r = await perguntaRapida('Quem vai levar?', 'Pedido #' + ped.numero + ': escolha o entregador.',
         quem.map(n => [n, n]).concat([['—', 'Sem entregador']]));
       if(r === null) return;
       try{ await Dados.chamar('definir_entregador', { p_pedido: id, p_nome: r === '—' ? '' : r }); }
@@ -24906,7 +24906,7 @@ async function mudarPedidoAgora(id, status){
   }
   /* Mesa que paga no fim: como pagou, antes de virar venda (71). */
   if(status === 'entregue' && ped.pagamento === 'na_mesa' && !ped.conta){
-    const forma = await perguntaRapida('Como a mesa pagou?', 'Mesa ' + (ped.mesa || '') + ' — pedido #' + ped.numero + '.',
+    const forma = await perguntaRapida('Como a mesa pagou?', 'Mesa ' + (ped.mesa || '') + ' · pedido #' + ped.numero + '.',
       [['pix', 'Pix'], ['dinheiro', 'Dinheiro'], ['debito', 'Débito'], ['credito', 'Crédito']]);
     if(forma === null) return;
     try{ await Dados.chamar('pagamento_da_mesa', { p_pedido: id, p_forma: forma }); }
@@ -24914,7 +24914,7 @@ async function mudarPedidoAgora(id, status){
   }
   let motivo = null;
   if(status === 'cancelado'){
-    motivo = prompt('Cancelar este pedido?\n\nEscreva o motivo — ele vai para a cliente (ex.: acabou a massa).');
+    motivo = prompt('Cancelar este pedido?\n\nEscreva o motivo, ele vai para o cliente (ex.: acabou a massa).');
     if(motivo === null) return;
   }
   pedidoMexendo = id;
@@ -24953,12 +24953,12 @@ function imprimirPedido(id){
   const p = (pedidosLista || []).find(x => x.id === id);
   if(!p) return;
   const sl = acharSalao(salaoAtual) || {};
-  const linhas = [sl.nome || '', 'Pedido #' + p.numero + ' — ' + horaDoPedido(p.criado_em), '',
+  const linhas = [sl.nome || '', 'Pedido #' + p.numero + ' · ' + horaDoPedido(p.criado_em), '',
     p.nome + ' · ' + telefoneNaTela(String(p.telefone || '').replace(/\D/g, '')), '',
     ...(p.itens || []).map(i => i.quantidade + 'x ' + i.nome + (i.observacao ? ' (' + i.observacao + ')' : '')
       + '  ' + real(Number(i.preco) * i.quantidade)),
     '', p.observacao ? 'Obs.: ' + p.observacao : '',
-    p.entrega === 'entrega' ? 'ENTREGA: ' + enderecoDoPedido(p) + (p.entregador ? ' — ' + p.entregador : '')
+    p.entrega === 'entrega' ? 'ENTREGA: ' + enderecoDoPedido(p) + (p.entregador ? ' · ' + p.entregador : '')
       : p.entrega === 'mesa' ? '*** MESA ' + (p.mesa || '') + ' ***' + (p.garcom ? '  garçom: ' + p.garcom : '') : 'RETIRADA no balcão',
     (p.pagoOnline ? 'PAGO - Pix online' : (PEDIDO_PAGAMENTO[p.pagamento] || p.pagamento)) + (p.troco ? ' · troco para ' + real(Number(p.troco)) : ''),
     Number(p.desconto) ? 'Cupom ' + (p.cupom || '') + ': -' + real(Number(p.desconto)) : '',
@@ -24998,7 +24998,7 @@ function abrirConfigPedidos(){
     </div>`;
   abrirModal('Entrega e pagamento', `
     <p class="secao-sub">O que vale para os pedidos feitos no seu link. Quem confere tudo na hora do
-      pedido é o servidor — taxa, mínimo e pagamento não dependem do celular do cliente.</p>
+      pedido é o servidor: taxa, mínimo e pagamento não dependem do celular do cliente.</p>
     <div class="campo"><label>Como entrega</label>
       <label class="check"><input type="checkbox" id="pcEntrega" ${marcado(c.entrega)}> <span>Faz entrega</span></label>
       <label class="check"><input type="checkbox" id="pcRetirada" ${marcado(c.retirada)}> <span>O cliente pode retirar no local</span></label>
@@ -25048,7 +25048,7 @@ function abrirConfigPedidos(){
         sem taxa e pode pagar no fim. ${c.mesas ? `<a href="#" onclick="imprimirQrDasMesas(); return false">Imprimir os QR das mesas</a>` : ''}</p></div>
     <div class="campo"><label for="pcPracas">Praças das mesas (uma por linha)</label>
       <textarea id="pcPracas" rows="3" placeholder="Praça 1: 1-5&#10;Praça 2: 6-10&#10;Varanda: 11-14">${escapar(c.pracas.map(x => x.nome + ': ' + x.de + '-' + x.ate).join('\n'))}</textarea>
-      <p class="ajuda">O garçom toca na praça dele e vê só as mesas dela — o freelancer se acha no primeiro dia.</p></div>
+      <p class="ajuda">O garçom toca na praça dele e vê só as mesas dela, o freelancer se acha no primeiro dia.</p></div>
     <div class="campo"><label for="pcEntregadores">Entregadores (um por linha)</label>
       <textarea id="pcEntregadores" rows="3" placeholder="Lu&#10;Beto">${escapar(c.entregadores.join('\n'))}</textarea>
       <p class="ajuda">Ao marcar "Saiu para entrega" você escolhe quem levou. Cada um recebe um link no celular (botão "Entregadores", na tela de Pedidos).</p></div>
@@ -25141,7 +25141,7 @@ function imprimirQrDasMesas(){
     + '.m span{font-size:11px;color:#555}</style></head><body><h1></h1><div class="g">' + html
     + '</div></body></html>');
   doc.close();
-  doc.querySelector('h1').textContent = (sl.nome || '') + ' — QR das mesas';
+  doc.querySelector('h1').textContent = (sl.nome || '') + ' · QR das mesas';
   setTimeout(() => { try{ q.contentWindow.focus(); q.contentWindow.print(); }catch(e){} }, 150);
   setTimeout(() => q.remove(), 60000);
 }
@@ -25322,7 +25322,7 @@ function abrirLancarNaMesa(mesa){
   const cats = [...new Set(itens.map(x => limparCategoria(x.categoria)).filter(Boolean))];
   // 82: no cardápio "só a lista", o garçom também vê uma lista, sem as fotos.
   const emLista = cd.estilo === 'lista';
-  abrirModal('Mesa ' + mesa + ' — lançar itens', `
+  abrirModal('Mesa ' + mesa + ': lançar itens', `
     <input id="npBusca" placeholder="Buscar no cardápio..." oninput="npFiltrar(this.value)" autocomplete="off" style="margin-bottom:8px">
     ${cats.length ? `<div class="mesas-pracas" style="margin-bottom:8px">${['Todos'].concat(cats).map((c, i) =>
       `<button type="button" class="btn btn-peq ${i ? '' : 'btn-p'}" onclick="garcomCategoria(this, ${i ? `'${escapar(c)}'` : 'null'})">${escapar(c)}</button>`).join('')}</div>` : ''}
@@ -25382,7 +25382,7 @@ async function lancarNaMesa(mesa){
 }
 
 function abrirFecharConta(mesa){
-  abrirModal('Fechar a conta — Mesa ' + mesa, `
+  abrirModal('Fechar a conta · Mesa ' + mesa, `
     <div id="fcResumo" class="np-total">Carregando…</div>
     <div class="dupla" style="margin-top:10px">
       <div class="campo"><label for="fcServ">Taxa de serviço (%)</label>
@@ -25427,7 +25427,7 @@ async function imprimirContaDaMesa(mesa){
   if(!c || !c.aberta) return;
   const sl = acharSalao(salaoAtual) || {};
   const total = Number(c.total), serv = Math.round(total * 10) / 100;
-  const linhas = [sl.nome || '', 'CONTA — Mesa ' + mesa, new Date().toLocaleString('pt-BR'), '',
+  const linhas = [sl.nome || '', 'CONTA · Mesa ' + mesa, new Date().toLocaleString('pt-BR'), '',
     ...(c.itens || []).map(i => i.quantidade + 'x ' + i.nome + '  ' + real(Number(i.preco) * i.quantidade) + (i.garcom ? '  (' + i.garcom + ')' : '')),
     '', 'Consumo: ' + real(total), 'Serviço 10% (opcional): ' + real(serv), 'TOTAL com serviço: ' + real(total + serv)];
   const q = document.createElement('iframe');
@@ -25472,9 +25472,9 @@ async function abrirAcertoEntregadores(periodo){
     <h3 style="margin:18px 0 6px;font-size:15px">O link de cada entregador</h3>
     ${c.entregadores.length && !String(Endereco.normalizar((acharSalao(salaoAtual) || {}).endereco).cidade || '').trim()
       ? `<div class="aviso" id="avisoSemCidade" style="margin-bottom:8px">Cadastre a <b>cidade</b> do restaurante em "Meu negócio" (endereço).
-           É ela que leva o mapa do entregador à rua certa — sem ela, o Maps pode achar uma rua com o mesmo nome em outra cidade.</div>` : ''}
+           É ela que leva o mapa do entregador à rua certa. Sem ela, o Maps pode achar uma rua com o mesmo nome em outra cidade.</div>` : ''}
     ${c.entregadores.length ? `<p class="ajuda" style="margin:0 0 8px">Ele abre no celular e vê só as entregas que estão com ele,
-        com o endereço, o mapa, o WhatsApp do cliente, o que cobrar — e marca "Entregue". Não precisa de senha.</p>
+        com o endereço, o mapa, o WhatsApp do cliente, o que cobrar, e marca "Entregue". Não precisa de senha.</p>
       <div id="linksEntregadores">${c.entregadores.map(n => `<div class="np-linha" data-entregador="${escapar(n)}">
           <span><b>${escapar(n)}</b></span>
           <span style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">
@@ -25650,7 +25650,7 @@ function mostrarQuemEstaLogado(){
         semSalao(
           '<b>Sua sessão expirou</b>'
           + 'Por segurança o acesso vence depois de um tempo parado. '
-          + 'Seus dados estão todos lá — é só '
+          + 'Seus dados estão todos lá, é só '
           + '<a class="link" href="entrar.html">entrar de novo</a>.');
         document.getElementById('abas').innerHTML = '';
         return;
@@ -25682,7 +25682,7 @@ function mostrarQuemEstaLogado(){
         const meu = (bd.perfis || []).find(p => p.superAdmin);
         semSalao(meu
           ? '<b>Esta é a sua conta de plataforma</b>'
-            + 'Ela administra o PediHub e não tem restaurante próprio — está certo '
+            + 'Ela administra o PediHub e não tem restaurante próprio, está certo '
             + 'assim. O painel dela é o <a class="link" href="admin.html">'
             + 'admin.html</a>.'
           : '<b>Nenhum restaurante nesta conta</b>'
