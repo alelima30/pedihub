@@ -156,6 +156,7 @@ preparar() {
   # 88 e 89 (planos e dashboard do PediHub) ficam de fora, como o 66: os testes
   # do salão contam com os planos e o painel de antes. Cada um tem o seu teste.
   carregar "$RAIZ/supabase/90_gratis_no_total.sql"
+  carregar "$RAIZ/supabase/91_gratis_e_quantidade.sql"
   carregar "$AQUI/00_ajuda.sql"
 }
 

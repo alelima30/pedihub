@@ -184,6 +184,7 @@ rodar "pedido atrasado pelo tempo de entrega" node "$AQUI/pedido-atrasado-tela.t
 rodar "aniversariantes na tela de pedidos" node "$AQUI/pedido-aniversario-tela.test.mjs"
 rodar "nenhuma sobra de agendamento" node "$AQUI/sem-agendamento-tela.test.mjs"
 rodar "itens grátis no total" node "$AQUI/gratis-total-tela.test.mjs"
+rodar "2x leite em pó e grátis que cobra" node "$AQUI/gratis-quantidade-tela.test.mjs"
 rodar "cartão fidelidade na tela" node "$AQUI/fidelidade-tela.test.mjs"
 rodar "avaliação do pedido" node "$AQUI/avaliacao-tela.test.mjs"
 rodar "Pix online no link" node "$AQUI/pix-online-tela.test.mjs"

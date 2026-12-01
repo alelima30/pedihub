@@ -79,8 +79,9 @@ await c.waitForFunction(() => typeof abrirEscolhaDeOpcoes === 'function' && type
   && (bd.produtos || []).length && gruposDoItem(bd.produtos[0].id).length, null, { timeout: 20000 });
 await c.evaluate(id => abrirEscolhaDeOpcoes(id), acai);
 await c.waitForSelector('#opGratis');
-igual('o contador começa em 0 de 4, somando os grupos que contam',
-  limpo(await c.textContent('#opGratis')), 'Grátis: 0 de 4 somando Adicionais grátis, Calda e Frutas');
+igual('o contador começa em 0 de 4, e diz o que o cliente tem direito',
+  limpo(await c.textContent('#opGratis')),
+  'Grátis: 0 de 4 Você tem 4 itens grátis somando Adicionais grátis, Calda e Frutas. Do 5º em diante, cada um custa o preço ao lado.');
 const tocar = nome => c.evaluate(n => {
   const b = [...document.querySelectorAll('#folhaOpcoesCorpo .op-item')].find(x => x.querySelector('.op-nome').textContent.trim() === n);
   if(b && !b.disabled) b.click();
@@ -102,9 +103,12 @@ if(process.env.SAIDA){
   await c.screenshot({ path: process.env.SAIDA + '/gratis-link.png' });
 }
 await tocar('Paçoca');
-igual('tirando um, volta a 3 de 4 e a banana destrava', [limpo(await c.textContent('#opGratis b')),
+/* 91: o kiwi, que está num grupo da conta, ocupa o lugar que sobrou (os
+   grátis são os mais caros) e sai de graça; a banana destrava. */
+igual('tirando um, o kiwi ocupa o lugar livre (4 de 4, R$ 15) e a banana destrava', [limpo(await c.textContent('#opGratis b')),
+  await c.evaluate(id => calcularOpcoes(id, escolhaOpcoes.sel).preco, acai),
   await c.evaluate(() => [...document.querySelectorAll('#folhaOpcoesCorpo .op-item')]
-    .find(b => b.querySelector('.op-nome').textContent.trim() === 'Banana').disabled)], ['3 de 4', false]);
+    .find(b => b.querySelector('.op-nome').textContent.trim() === 'Banana').disabled)], ['4 de 4', 15, false]);
 
 /* ── 1, 3 e 4. O PAINEL ────────────────────────────────────────────────── */
 const p = await (await nav.newContext({ viewport:{ width:412, height:900 }, isMobile:true, hasTouch:true })).newPage();
@@ -146,8 +150,8 @@ await p.evaluate(() => { for(const k in npGruposCache) delete npGruposCache[k]; 
 await p.waitForSelector('#npCardapio .np-item');
 await p.evaluate(id => npAdicionar(id), acai);
 await p.waitForSelector('#npGratis');
-igual('o contador do painel: 0 de 5, somando Adicionais grátis e Calda',
-  limpo(await p.textContent('#npGratis')), 'Grátis: 0 de 5 somando Adicionais grátis e Calda');
+igual('o contador do painel: 0 de 5, somando Adicionais grátis e Calda (Frutas, à parte)',
+  limpo(await p.textContent('#npGratis')), 'Grátis: 0 de 5 Você tem 5 itens grátis somando Adicionais grátis e Calda. Frutas é cobrado à parte.');
 const npTocar = nome => p.evaluate(n => {
   const b = [...document.querySelectorAll('#npFolha .np-op')].find(x => x.querySelector('.np-op-nome').textContent.trim() === n);
   if(b && !b.disabled) b.click();

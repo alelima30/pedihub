@@ -6204,9 +6204,25 @@ body.tem-fundo .pd-aviso{
 .grp-gratis-linha{ display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:4px }
 .grp-gratis-linha input{ width:72px; min-height:40px; text-align:center }
 .grp-gratis small{ color:var(--txt2); font-size:12px }
-.grp-conta-gratis{ margin:2px 0 8px; font-size:13.5px }
-.grp-conta-gratis small{ color:var(--txt2) }
+.grp-conta-gratis, .grp-repetir{ margin:2px 0 8px; font-size:13.5px }
+.grp-conta-gratis small, .grp-repetir small{ color:var(--txt2) }
 .np-gratis, .op-gratis{ display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin:0 0 10px; padding:8px 12px;
   border-radius:var(--r-sm, 10px); background:var(--ac-soft, #fff4e8); border:1px solid var(--ac-line, #fbd5b0); font-size:14px }
 .np-gratis b, .op-gratis b{ font-weight:800 }
 .np-gratis.cheio, .op-gratis.cheio{ border-color:var(--ac-600, #c2410c) }
+
+/* ── 91: o mesmo adicional mais de uma vez (− 2 +) e o que o cliente tem direito ── */
+.op-gratis-conta, .np-gratis-conta{ font-size:15px }
+.op-gratis-conta em, .np-gratis-conta em{ font-style:normal; font-weight:700; color:var(--ac-600, #c2410c) }
+.op-gratis-direito, .np-gratis-direito{ flex-basis:100%; font-size:13.5px; line-height:1.45; color:var(--txt2) }
+.op-gratis-direito b, .np-gratis-direito b{ color:var(--ac-600, #c2410c) }
+.op-item.op-rep{ cursor:default; padding:6px 6px 6px 12px }
+.op-item.op-rep.parado .op-nome{ opacity:.55 }
+.op-qtd, .np-qtd-op{ display:inline-flex; align-items:center; gap:2px; flex:none }
+.op-qtd button, .np-qtd-op button{ width:40px; height:40px; border-radius:50%; border:1.5px solid var(--borda-forte);
+  background:var(--painel); color:var(--txt); font:inherit; font-size:20px; font-weight:700; line-height:1; cursor:pointer;
+  display:inline-flex; align-items:center; justify-content:center }
+.op-qtd button:disabled, .np-qtd-op button:disabled{ opacity:.35; cursor:not-allowed }
+.op-qtd b, .np-qtd-op b{ min-width:22px; text-align:center; font-size:15px; font-variant-numeric:tabular-nums }
+.op-item.op-rep.on .op-qtd button:last-child, .np-op-rep.on .np-qtd-op button:last-child{ border-color:var(--marca); color:var(--marca) }
+.np-op.np-op-rep{ cursor:default }

@@ -16,7 +16,7 @@
 /* Sobe a cada correção publicada, e tem que andar junto com o VERSAO_APP do
    app.html: o carimbo na lateral mostra aquele, e dois números divergentes
    fariam a tela afirmar uma versão que não é a que está servindo. */
-const VERSAO = 'pedihub-v9.eae42b';
+const VERSAO = 'pedihub-v9.491eed';
 
 const ESSENCIAIS = [
   './',
@@ -33,6 +33,8 @@ const ESSENCIAIS = [
   './imagens.js',
   './endereco.js',
   './funcionamento.js',
+  // A conta dos complementos (grátis do item, 2x leite em pó): link e painel.
+  './opcoes.js',
   // CPF e CNPJ: mascara e digito verificador, compartilhados por tres telas.
   './documento.js',
   // O QR do link. Sem ele no cache, o painel aberto sem rede carrega uma tela

@@ -1,0 +1,177 @@
+/* ===========================================================================
+   PediHub — a conta dos complementos (a mesma no link e no painel)
+
+   O banco confere tudo de novo no pedido (`preco_com_opcoes`, 91). Esta é a
+   PRÉVIA, e por isso mora num arquivo só: o link do cliente e o Novo pedido
+   do painel mostravam cada um a sua cópia, e duas cópias de uma conta de
+   dinheiro cedo ou tarde discordam.
+
+   A escolha de um item é `sel`: { idDoGrupo: [ids das opções] }. No grupo que
+   REPETE (91, "2x leite em pó"), a mesma opção aparece tantas vezes quantas
+   foram pedidas; nos outros, uma vez só.
+
+   OS GRÁTIS DO ITEM (90 e 91). O item pode ter "N grátis no total"
+   (`gratisTotal`, repetido em cada grupo). Contam todas as unidades dos grupos
+   que entram na conta (e que somam). As de R$ 0 gastam os grátis primeiro e não
+   podem passar do limite (não há o que cobrar); as com preço ocupam o que
+   sobrar, as mais caras antes, e o resto é cobrado: "4 grátis; do 5º em
+   diante, R$ 2,00 cada".
+   =========================================================================== */
+(function(){
+  const num = v => Number(v || 0);
+  const somaDe = l => l.reduce((a, b) => a + b, 0);
+
+  function teto(grupos){
+    const n = num(((grupos || [])[0] || {}).gratisTotal);
+    return n > 0 ? n : null;
+  }
+  // O grupo entra na conta dos grátis (meio a meio, não: lá o preço é outro).
+  const contaGratis = g => g.contaGratis !== false && (g.regra || 'soma') === 'soma';
+  const repete = g => !!g.repetir && (g.regra || 'soma') === 'soma' && num(g.max) > 1;
+
+  // Quantas vezes a opção está escolhida no grupo.
+  function qtd(sel, g, oid){
+    const s = (sel || {})[g.id] || [];
+    const n = s.filter(x => x === oid).length;
+    return repete(g) ? n : Math.min(n, 1);
+  }
+  // As unidades do grupo, na ordem das opções: [{ o, qtd }].
+  function unidades(g, sel){
+    return (g.opcoes || []).map(o => ({ o, qtd: qtd(sel, g, o.id) })).filter(u => u.qtd > 0);
+  }
+  const unidadesNoGrupo = (g, sel) => somaDe(unidades(g, sel).map(u => u.qtd));
+
+  /* A conta dos grátis: quantos foram usados, quanto sai de desconto e se
+     passou do limite com opções de R$ 0. Sem limite no item: null. */
+  function gratis(grupos, sel){
+    const t = teto(grupos); if(!t) return null;
+    let zeros = 0, total = 0; const precos = [];
+    for(const g of grupos || []){
+      if(!contaGratis(g)) continue;
+      for(const u of unidades(g, sel)){
+        if(u.o.ativo === false) continue;
+        total += u.qtd;
+        if(!num(u.o.preco)) zeros += u.qtd;
+        else for(let i = 0; i < u.qtd; i++) precos.push(num(u.o.preco));
+      }
+    }
+    precos.sort((a, b) => b - a);
+    const desconto = somaDe(precos.slice(0, Math.max(0, t - zeros)));
+    return { teto: t, unidades: total, usados: Math.min(total, t), cobrados: Math.max(0, total - t),
+             zeros, desconto: Math.round(desconto * 100) / 100, passou: zeros > t };
+  }
+
+  /* O preço do item com as escolhas, o texto ("Adicionais: 2x Leite em pó,
+     Paçoca · Calda: Chocolate"), a lista de ids para o pedido e o que falta. */
+  function calcular(grupos, sel, base){
+    let preco = num(base); const partes = [], ids = []; let falta = null;
+    for(const g of grupos || []){
+      const us = unidades(g, sel).filter(u => u.o.ativo !== false);
+      const n = somaDe(us.map(u => u.qtd));
+      if(n < num(g.min) && !falta)
+        falta = num(g.min) === 1 ? `Escolha ${String(g.nome).toLowerCase()}.`
+              : `Em "${g.nome}", escolha pelo menos ${g.min}.`;
+      if(!n) continue;
+      const v = us.map(u => num(u.o.preco));
+      preco += g.regra === 'maior' ? Math.max(...v)
+             : g.regra === 'media' ? somaDe(v) / v.length
+             : somaDe(us.map(u => num(u.o.preco) * u.qtd));
+      const k = us.length;
+      const fr = k === 2 ? '½' : k === 3 ? '⅓' : k === 4 ? '¼' : '1/' + k;
+      partes.push(g.nome + ': ' + (g.regra !== 'soma' && k > 1
+        ? us.map(u => fr + ' ' + u.o.nome).join(', ')
+        : us.map(u => (u.qtd > 1 ? u.qtd + 'x ' : '') + u.o.nome).join(', ')));
+      us.forEach(u => { for(let i = 0; i < u.qtd; i++) ids.push(u.o.id); });
+    }
+    const gr = gratis(grupos, sel);
+    if(gr){
+      preco -= gr.desconto;
+      if(gr.passou && !falta) falta = `São até ${gr.teto} grátis no total neste item.`;
+    }
+    return { preco: Math.round(preco * 100) / 100, texto: partes.join(' · '), ids, falta, gratis: gr };
+  }
+
+  /* Tocar numa opção de um grupo que NÃO repete: marca, desmarca, ou troca
+     (grupo de um). Devolve a escolha nova, ou { bloqueado } quando passaria
+     dos grátis com uma opção de R$ 0. Cheio (o máximo do grupo), não muda. */
+  function alternar(grupos, sel, gid, oid){
+    const g = (grupos || []).find(x => x.id === gid); if(!g) return { sel };
+    let s = (sel[gid] || []).filter((x, i, a) => a.indexOf(x) === i);
+    if(s.includes(oid)) s = s.filter(x => x !== oid);
+    else if(num(g.max) === 1) s = [oid];
+    else if(s.length < num(g.max)) s = s.concat(oid);
+    const nova = Object.assign({}, sel, { [gid]: s });
+    const gr = gratis(grupos, nova);
+    if(gr && gr.passou) return { sel, bloqueado: true };
+    return { sel: nova };
+  }
+  /* − e + num grupo que repete. Respeita o máximo do grupo (em unidades) e
+     não deixa as de R$ 0 passarem dos grátis. */
+  function somar(grupos, sel, gid, oid, delta){
+    const g = (grupos || []).find(x => x.id === gid); if(!g) return { sel };
+    let s = (sel[gid] || []).slice();
+    if(delta < 0){
+      const i = s.lastIndexOf(oid); if(i < 0) return { sel };
+      s.splice(i, 1);
+    }else{
+      if(s.length >= num(g.max)) return { sel, cheio: true };
+      s.push(oid);
+    }
+    const nova = Object.assign({}, sel, { [gid]: s });
+    const gr = gratis(grupos, nova);
+    if(delta > 0 && gr && gr.passou) return { sel, bloqueado: true };
+    return { sel: nova };
+  }
+  /* A opção de R$ 0 que passaria dos grátis fica PARADA: acabados os grátis,
+     as de R$ 0 que faltam não entram (as pagas, sim, cobrando). No grupo de
+     um, trocar uma de R$ 0 por outra não muda a conta, e a troca passa. */
+  function parada(grupos, sel, g, o){
+    if(!teto(grupos) || !contaGratis(g) || num(o.preco)) return false;
+    const gr = gratis(grupos, sel);
+    if(repete(g)) return gr.zeros >= gr.teto;
+    if(qtd(sel, g, o.id)) return false;
+    if(num(g.max) === 1 && (g.opcoes || []).some(x => !num(x.preco) && qtd(sel, g, x.id))) return false;
+    return gr.zeros >= gr.teto;
+  }
+  // O + do grupo que repete: chegou ao máximo do grupo.
+  const grupoCheio = (g, sel) => unidadesNoGrupo(g, sel) >= num(g.max);
+
+  /* O preço que aparece ao lado da opção. Nos grupos da conta, enquanto
+     sobra grátis, "grátis"; depois, o preço. Fora da conta, sempre o preço.
+     Devolve o número (0 = grátis) ou null quando não há o que mostrar. */
+  function custoAoLado(grupos, sel, g, o){
+    const p = num(o.preco), gr = gratis(grupos, sel);
+    if(gr && contaGratis(g)) return gr.unidades < gr.teto ? 0 : (p || 0);
+    return p || null;
+  }
+
+  // "Adicionais, Calda e Frutas": os grupos que entram na conta.
+  function gruposDaConta(grupos){
+    const nomes = (grupos || []).filter(g => contaGratis(g) && (g.opcoes || []).length).map(g => g.nome);
+    return nomes.length > 1 ? nomes.slice(0, -1).join(', ') + ' e ' + nomes[nomes.length - 1] : nomes.join('');
+  }
+  /* O que o cliente tem direito, numa frase: "Você tem 4 grátis somando
+     Adicionais, Calda e Frutas. Do 5º em diante, cada um custa R$ 2,00.
+     Premium é cobrado à parte." `real` formata o dinheiro (cada tela tem o
+     seu). Texto puro: quem mostra escapa. */
+  function direito(grupos, real){
+    const t = teto(grupos); if(!t) return '';
+    const conta = (grupos || []).filter(g => contaGratis(g) && (g.opcoes || []).length);
+    const todos = conta.flatMap(g => (g.opcoes || []).filter(o => o.ativo !== false).map(o => num(o.preco)));
+    const precos = [...new Set(todos.filter(Boolean))], temZero = todos.some(p => !p);
+    let f = `Você tem ${t} ${t === 1 ? 'item grátis' : 'itens grátis'}`
+          + (conta.length ? ` somando ${gruposDaConta(grupos)}` : '') + '.';
+    // Um preço só, e nenhum de R$ 0: "cada um custa R$ 2,00". Misturado: "o preço ao lado".
+    if(precos.length === 1 && !temZero) f += ` Do ${t + 1}º em diante, cada um custa ${real(precos[0])}.`;
+    else if(precos.length) f += ` Do ${t + 1}º em diante, cada um custa o preço ao lado.`;
+    const aParte = (grupos || []).filter(g => !contaGratis(g)
+      && (g.opcoes || []).some(o => num(o.preco) && o.ativo !== false)).map(g => g.nome);
+    if(aParte.length)
+      f += ` ${aParte.length > 1 ? aParte.slice(0, -1).join(', ') + ' e ' + aParte[aParte.length - 1] + ' são cobrados'
+                                 : aParte[0] + ' é cobrado'} à parte.`;
+    return f;
+  }
+
+  window.Opcoes = { teto, contaGratis, repete, qtd, unidadesNoGrupo, gratis, calcular,
+                    alternar, somar, parada, grupoCheio, custoAoLado, gruposDaConta, direito };
+})();
