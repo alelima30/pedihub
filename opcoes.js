@@ -27,6 +27,13 @@
   }
   // O grupo entra na conta dos grátis (meio a meio, não: lá o preço é outro).
   const contaGratis = g => g.contaGratis !== false && (g.regra || 'soma') === 'soma';
+  /* ⚠ O BANCO AINDA SEM O 91. O grupo vem sem a chave `repetir`, e o banco
+     ainda conta só as opções de R$ 0 (as pagas, sempre cobradas). A prévia
+     segue o banco que está no ar: se mostrasse a regra nova, a Nutella
+     apareceria grátis no link e viria cobrada no pedido. */
+  const regraNova = grupos => (grupos || []).some(g => g && 'repetir' in g);
+  // A opção entra na conta: na regra nova, tudo do grupo; na antiga, só as de R$ 0.
+  const contaOpcao = (grupos, g, o) => contaGratis(g) && (regraNova(grupos) || !num(o.preco));
   const repete = g => !!g.repetir && (g.regra || 'soma') === 'soma' && num(g.max) > 1;
 
   // Quantas vezes a opção está escolhida no grupo.
@@ -49,7 +56,7 @@
     for(const g of grupos || []){
       if(!contaGratis(g)) continue;
       for(const u of unidades(g, sel)){
-        if(u.o.ativo === false) continue;
+        if(u.o.ativo === false || !contaOpcao(grupos, g, u.o)) continue;
         total += u.qtd;
         if(!num(u.o.preco)) zeros += u.qtd;
         else for(let i = 0; i < u.qtd; i++) precos.push(num(u.o.preco));
@@ -141,13 +148,13 @@
      Devolve o número (0 = grátis) ou null quando não há o que mostrar. */
   function custoAoLado(grupos, sel, g, o){
     const p = num(o.preco), gr = gratis(grupos, sel);
-    if(gr && contaGratis(g)) return gr.unidades < gr.teto ? 0 : (p || 0);
+    if(gr && contaOpcao(grupos, g, o)) return gr.unidades < gr.teto ? 0 : (p || 0);
     return p || null;
   }
 
   // "Adicionais, Calda e Frutas": os grupos que entram na conta.
   function gruposDaConta(grupos){
-    const nomes = (grupos || []).filter(g => contaGratis(g) && (g.opcoes || []).length).map(g => g.nome);
+    const nomes = (grupos || []).filter(g => (g.opcoes || []).some(o => contaOpcao(grupos, g, o))).map(g => g.nome);
     return nomes.length > 1 ? nomes.slice(0, -1).join(', ') + ' e ' + nomes[nomes.length - 1] : nomes.join('');
   }
   /* O que o cliente tem direito, numa frase: "Você tem 4 grátis somando
@@ -156,16 +163,17 @@
      seu). Texto puro: quem mostra escapa. */
   function direito(grupos, real){
     const t = teto(grupos); if(!t) return '';
-    const conta = (grupos || []).filter(g => contaGratis(g) && (g.opcoes || []).length);
-    const todos = conta.flatMap(g => (g.opcoes || []).filter(o => o.ativo !== false).map(o => num(o.preco)));
+    const conta = (grupos || []).filter(g => (g.opcoes || []).some(o => contaOpcao(grupos, g, o)));
+    const todos = conta.flatMap(g => (g.opcoes || []).filter(o => o.ativo !== false && contaOpcao(grupos, g, o))
+      .map(o => num(o.preco)));
     const precos = [...new Set(todos.filter(Boolean))], temZero = todos.some(p => !p);
     let f = `Você tem ${t} ${t === 1 ? 'item grátis' : 'itens grátis'}`
           + (conta.length ? ` somando ${gruposDaConta(grupos)}` : '') + '.';
     // Um preço só, e nenhum de R$ 0: "cada um custa R$ 2,00". Misturado: "o preço ao lado".
     if(precos.length === 1 && !temZero) f += ` Do ${t + 1}º em diante, cada um custa ${real(precos[0])}.`;
     else if(precos.length) f += ` Do ${t + 1}º em diante, cada um custa o preço ao lado.`;
-    const aParte = (grupos || []).filter(g => !contaGratis(g)
-      && (g.opcoes || []).some(o => num(o.preco) && o.ativo !== false)).map(g => g.nome);
+    const aParte = (grupos || []).filter(g => (g.opcoes || [])
+      .some(o => num(o.preco) && o.ativo !== false && !contaOpcao(grupos, g, o))).map(g => g.nome);
     if(aParte.length)
       f += ` ${aParte.length > 1 ? aParte.slice(0, -1).join(', ') + ' e ' + aParte[aParte.length - 1] + ' são cobrados'
                                  : aParte[0] + ' é cobrado'} à parte.`;
