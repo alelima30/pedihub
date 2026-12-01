@@ -155,7 +155,7 @@ if(process.env.SAIDA){ await p.waitForTimeout(300); await p.screenshot({ path: p
 await p.click('#npFolha button:has-text("Pôr no pedido")');
 await p.waitForTimeout(400);
 igual('a folha fecha', await p.$('#npFolha') ? 'aberta' : 'fechada', 'fechada');
-verdade('o Americano entra com o bacon', /AMERICANO — Adicionais: Bacon/.test(limpo(await p.textContent('#npLista'))), limpo(await p.textContent('#npLista')));
+verdade('o Americano entra com o bacon', /AMERICANO · Adicionais: Bacon/.test(limpo(await p.textContent('#npLista'))), limpo(await p.textContent('#npLista')));
 verdade('e o total soma (26 + 32 + 4)', /62,00/.test(limpo(await p.textContent('#npTotal'))), limpo(await p.textContent('#npTotal')));
 verdade('a lista diz quantos itens', /No pedido · 2 itens/.test(limpo(await p.textContent('#npLista'))));
 

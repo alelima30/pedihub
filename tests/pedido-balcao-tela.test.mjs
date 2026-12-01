@@ -97,7 +97,7 @@ await p.fill('#npBusca', '');
 await p.click('#npCardapio .np-prod:has-text("Refrigerante")');
 await p.waitForTimeout(400);
 igual('a lista: X-Burger com bacon (24) e o refri (6)', await p.$$eval('.np-linha', e => e.map(x => x.textContent.replace(/\s+/g, ' ').trim())),
-  ['X-Burger — Adicionais: Bacon −1 + R$ 24,00', 'Refrigerante lata −1 + R$ 6,00']);
+  ['X-Burger · Adicionais: Bacon −1 + R$ 24,00', 'Refrigerante lata −1 + R$ 6,00']);
 
 secao('2. Entrega com a taxa do bairro');
 await p.check('input[name="npModo"][value="entrega"]');

@@ -112,7 +112,7 @@ if(process.env.SAIDA){
 const a = await cartao('Ana Setenta');
 igual('a etiqueta', a.tag, '⏰ ATRASADO 10 min');
 verdade('o cartão em vermelho', a.vermelho);
-verdade('e a linha com a hora prometida', /Atrasado 10 min — o prometido ao cliente era até \d\d:\d\d \(1 hora\)/.test(a.linha), a.linha);
+verdade('e a linha com a hora prometida', /Atrasado 10 min: o prometido ao cliente era até \d\d:\d\d \(1 hora\)/.test(a.linha), a.linha);
 
 secao('2. Saiu para entrega há 2 h 5 min');
 igual('"ATRASADO 1 h 5 min"', (await cartao('Beto Saiu')).tag, '⏰ ATRASADO 1 h 5 min');
@@ -131,7 +131,7 @@ secao('5. Retirada pronta: o prazo foi cumprido');
 igual('sem prazo nenhum', await cartao('Edu Retira'), { tag: '', linha: '', vermelho: false });
 
 secao('6. O aviso no alto da tela');
-verdade('"2 pedidos atrasados"', /2 pedidos atrasados — passaram do tempo de entrega \(1 hora\)/.test(
+verdade('"2 pedidos atrasados"', /2 pedidos atrasados: passaram do tempo de entrega \(1 hora\)/.test(
   limpo(await p.textContent('.pedido-aviso-prazo').catch(() => ''))), limpo(await p.textContent('.pedido-aviso-prazo').catch(() => '')));
 
 secao('7. Sem tempo de entrega escolhido');

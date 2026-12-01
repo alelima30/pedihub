@@ -146,7 +146,7 @@ await c.waitForFunction(() => tela === 'acompanhar' && document.querySelector('.
 const acomp = limpo(await c.textContent('#acompanharCorpo'));
 verdade('confirmado: a tela de acompanhar mostra o número, "Recebido" e o total do banco',
   /Pedido #1/.test(acomp) && /Esperando o restaurante confirmar/.test(acomp) && /Total ?R\$ 110,00/.test(acomp), acomp);
-verdade('com a entrega, o bairro e o troco', /Entrega — Vila Nova · Dinheiro \(troco para R\$ 150,00\)/.test(acomp), acomp);
+verdade('com a entrega, o bairro e o troco', /Entrega · Vila Nova · Dinheiro \(troco para R\$ 150,00\)/.test(acomp), acomp);
 igual('o carrinho foi esvaziado', await c.evaluate(() => itensNoCarrinho()), 0);
 const lista0 = await zé.chamar('pedidos_da_loja', { p_salao: zé.salao });
 igual('no banco: um pedido, com a observação e o endereço',

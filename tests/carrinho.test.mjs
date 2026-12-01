@@ -146,7 +146,7 @@ verdade('com o nome certo', /Condicionador/.test(meio.texto) && !/Shampoo/.test(
 
 /* ⚠ AS TRÊS TÊM QUE CONCORDAR, e não só estar cada uma certa por conta.
    Era exatamente a discordância que produzia o pedido vazio. */
-const somaDaMensagem = (meio.texto.match(/— (\d+)x/g) || [])
+const somaDaMensagem = (meio.texto.match(/· (\d+)x/g) || [])
   .reduce((s, m) => s + Number(m.match(/\d+/)[0]), 0);
 igual('a contagem e a mensagem falam o mesmo número', meio.itens, somaDaMensagem);
 

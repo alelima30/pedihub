@@ -150,7 +150,7 @@ igual('o endereço e a referência', [limpo(await pe.textContent(c1 + ' .ent-end
 igual('em dinheiro: cobrar R$ 58 e levar R$ 42 de troco', limpo(await pe.innerText(c1 + ' .ent-pag')),
   'Cobrar R$ 58,00 em dinheiro O cliente paga com R$ 100,00: leve R$ 42,00 de troco');
 igual('no Pix, não cobra', limpo(await pe.textContent('.ent-cartao:has-text("Maria 02") .ent-pag')),
-  'Pix — R$ 58,00. Não cobra em dinheiro.');
+  'Pix: R$ 58,00. Não cobra em dinheiro.');
 const links = await pe.$$eval(c1 + ' .ent-botoes a', e => e.map(a => a.textContent.trim() + ' ' + a.getAttribute('href')));
 verdade('Google Maps e Waze com o endereço', /^Google Maps https:\/\/www\.google\.com\/maps\/search\/\?api=1&query=Rua%20das%20Flores%2C%20101%2C%20Centro/.test(links[0])
   && /^Waze https:\/\/waze\.com\/ul\?q=Rua%20das%20Flores/.test(links[1]), links.join(' | '));

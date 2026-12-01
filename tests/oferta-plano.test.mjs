@@ -291,7 +291,7 @@ const telaPlano = async (sufixo) => {
   }));
 };
 let ed = await telaPlano('?oferta=1');
-e('o topo diz até quando está paga', /Assinatura ativa — paga até/.test(ed.topo), ed.topo.slice(0, 200));
+e('o topo diz até quando está paga', /Assinatura ativa: paga até/.test(ed.topo), ed.topo.slice(0, 200));
 e('"Você está em dia", com os dias que faltam', /Você está em dia/.test(ed.topo) && /faltam 20 dias/.test(ed.topo),
   ed.topo.slice(0, 300));
 e('o cartão do plano diz "SEU PLANO ATUAL"', /SEU PLANO ATUAL/.test(ed.cartao), ed.cartao.slice(0, 200));
