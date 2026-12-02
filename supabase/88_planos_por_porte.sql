@@ -8,9 +8,9 @@
 --
 --   Grátis     R$ 0     até 50 pedidos por mês (passou, o link para: 66)
 --   Essencial  R$ 129,90 até 1.000 pedidos por mês   (uns 33 por dia; era R$ 97 até 02/12/2026)
---   Avançado   R$ 197   até 3.000                   (uns 100 por dia)
---   Grande     R$ 397   até 10.000                  (uns 330 por dia)
---   Rede       R$ 797   acima disso (a partir de; sob medida pelo preço especial)
+--   Avançado   R$ 249,90 até 3.000                   (uns 100 por dia)
+--   Grande     R$ 449,90 até 10.000                  (uns 330 por dia)
+--   Rede       R$ 849,90 acima disso (a partir de; sob medida pelo preço especial)
 --
 -- Todos os planos pagos têm TODOS os recursos — o Avançado, o Grande e a Rede
 -- são o Essencial copiado, só com a faixa maior. O WhatsApp automático sai do
@@ -62,9 +62,9 @@ update public.planos p set
   recursos = (e.recursos - 'pedidos_faixa')
              || case when v.faixa is null then '{}'::jsonb
                      else jsonb_build_object('pedidos_faixa', v.faixa) end
-  from (values ('duo',    'Avançado', 197.00, 3, 3000),
-               ('equipe', 'Grande',   397.00, 4, 10000),
-               ('salao',  'Rede',     797.00, 5, null::int)) as v(codigo, nome, preco, ordem, faixa),
+  from (values ('duo',    'Avançado', 249.90, 3, 3000),
+               ('equipe', 'Grande',   449.90, 4, 10000),
+               ('salao',  'Rede',     849.90, 5, null::int)) as v(codigo, nome, preco, ordem, faixa),
        public.planos e
  where p.codigo = v.codigo and e.codigo = 'individual';
 

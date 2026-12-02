@@ -2,7 +2,8 @@
 -- PRECOS.sql — o preço de tabela de cada plano
 --
 -- Cole no SQL Editor do Supabase e rode. Hoje (02/12/2026), pelo porte (88):
--- Essencial R$ 129,90 (era R$ 97 até 02/12/2026), Avançado R$ 197, Grande R$ 397, Rede R$ 797; o
+-- Essencial R$ 129,90, Avançado R$ 249,90, Grande R$ 449,90, Rede R$ 849,90 (até
+-- 02/12/2026 eram R$ 97, R$ 197, R$ 397 e R$ 797); o
 -- Profissional (R$ 147) saiu da venda, mas quem está nele renova. Quem paga no Pix vê o preço novo na
 -- próxima renovação. A renovação no CARTÃO foi autorizada no Mercado Pago com
 -- o valor da época: para quem já assina no cartão, o valor novo só vale
@@ -26,10 +27,10 @@ update public.planos p
           ('trial',        0.00),
           ('basico',      49.90),
           ('individual', 129.90),
-          ('duo',        197.00),
+          ('duo',        249.90),
           ('time',       147.00),
-          ('equipe',     397.00),
-          ('salao',      797.00)
+          ('equipe',     449.90),
+          ('salao',      849.90)
        ) as v(codigo, preco)
  where p.codigo = v.codigo;
 

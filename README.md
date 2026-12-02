@@ -24,7 +24,7 @@ trava toda casa como restaurante (`64_so_restaurante.sql`).
 
 **Planos** pelo porte (`88_planos_por_porte.sql`): Grátis (até 50 pedidos/mês,
 trava), e os pagos com tudo liberado, pela faixa de pedidos por mês — Essencial
-R$ 129,90 (1.000), Avançado R$ 197 (3.000), Grande R$ 397 (10.000) e Rede R$ 797
+R$ 129,90 (1.000), Avançado R$ 249,90 (3.000), Grande R$ 449,90 (10.000) e Rede R$ 849,90
 (sem faixa). Passou da faixa, nada trava; dois meses seguidos acima, a
 renovação é no plano maior. O WhatsApp automático vira pacote de mensagens à
 parte, "em breve" até a Meta estar ligada (`WHATSAPP_AUTOMATICO_PRONTO` no

@@ -15371,9 +15371,9 @@ update public.planos p set
   recursos = (e.recursos - 'pedidos_faixa')
              || case when v.faixa is null then '{}'::jsonb
                      else jsonb_build_object('pedidos_faixa', v.faixa) end
-  from (values ('duo',    'Avançado', 197.00, 3, 3000),
-               ('equipe', 'Grande',   397.00, 4, 10000),
-               ('salao',  'Rede',     797.00, 5, null::int)) as v(codigo, nome, preco, ordem, faixa),
+  from (values ('duo',    'Avançado', 249.90, 3, 3000),
+               ('equipe', 'Grande',   449.90, 4, 10000),
+               ('salao',  'Rede',     849.90, 5, null::int)) as v(codigo, nome, preco, ordem, faixa),
        public.planos e
  where p.codigo = v.codigo and e.codigo = 'individual';
 update public.planos set recursos = recursos - 'pedidos_faixa' where codigo = 'salao';

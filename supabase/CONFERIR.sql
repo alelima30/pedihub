@@ -1865,11 +1865,11 @@ with conferencia(ordem, item, veredito, detalhe) as (
      com a faixa de pedidos por mês, que não trava. */
   select 105, 'Planos por porte (faixa de pedidos)',
          case when to_regprocedure('public.faixa_de_pedidos(uuid)') is null
-                or (select preco_mes from public.planos where codigo = 'duo') is distinct from 197.00
+                or (select preco_mes from public.planos where codigo = 'duo') is distinct from 249.90
                 or (select (recursos->>'pedidos_faixa')::int from public.planos where codigo = 'individual') is distinct from 1000
               then 'FALTA' else 'certo' end,
          case when to_regprocedure('public.faixa_de_pedidos(uuid)') is null
-                or (select preco_mes from public.planos where codigo = 'duo') is distinct from 197.00
+                or (select preco_mes from public.planos where codigo = 'duo') is distinct from 249.90
                 or (select (recursos->>'pedidos_faixa')::int from public.planos where codigo = 'individual') is distinct from 1000
               then 'cole o 88_planos_por_porte.sql' else '' end
   union all

@@ -88,9 +88,9 @@ async function montar(nome, plano){
 secao('0) Os planos');
 const pl = Object.fromEntries((await banco.query(
   `select codigo, preco_mes, recursos, ativo from public.planos`)).rows.map(r => [r.codigo, r]));
-igual('à venda, pelo porte (88): Grátis, Essencial 129,90, Avançado 197, Grande 397 e Rede 797',
+igual('à venda, pelo porte (88): Grátis, Essencial 129,90, Avançado 249,90, Grande 449,90 e Rede 849,90',
   Object.values(pl).filter(p => p.ativo && p.codigo !== 'trial').map(p => p.codigo + ' ' + Number(p.preco_mes)).sort(),
-  ['duo 197', 'equipe 397', 'gratuito 0', 'individual 129.9', 'salao 797']);
+  ['duo 249.9', 'equipe 449.9', 'gratuito 0', 'individual 129.9', 'salao 849.9']);
 igual('as faixas de pedidos por mês: 1.000, 3.000, 10.000 e a Rede sem faixa',
   ['individual', 'duo', 'equipe', 'salao'].map(k => pl[k].recursos.pedidos_faixa ?? null), [1000, 3000, 10000, null]);
 igual('fora da venda: o Básico do AgendaPro e o Profissional (o WhatsApp virou pacote)',

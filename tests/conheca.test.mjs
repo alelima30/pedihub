@@ -70,7 +70,7 @@ secao('1. A promessa, e o que aparece ao compartilhar');
     quem: c.querySelector('.quem').textContent.replace(/\s+/g, ' ').trim() })));
   igual('os cinco planos, pelo porte', cartoes.map(c => c.nome), ['Grátis', 'Essencial', 'Avançado', 'Grande', 'Rede']);
   igual('com os preços', cartoes.map(c => c.preco),
-    ['R$ 0', 'R$ 129,90 /mês', 'R$ 197 /mês', 'R$ 397 /mês', 'a partir de R$ 797 /mês']);
+    ['R$ 0', 'R$ 129,90 /mês', 'R$ 249,90 /mês', 'R$ 449,90 /mês', 'a partir de R$ 849,90 /mês']);
   verdade('e as faixas de pedidos por mês', /1\.000 pedidos/.test(cartoes[1].quem) && /3\.000 pedidos/.test(cartoes[2].quem)
     && /10\.000 pedidos/.test(cartoes[3].quem) && /Mais de 10\.000/.test(cartoes[4].quem), JSON.stringify(cartoes));
   verdade('"passou da faixa, nada trava", com tudo liberado em todos os pagos',
