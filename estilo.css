@@ -6314,6 +6314,15 @@ body.tem-fundo .pd-aviso{
 .canc-lista li{ padding:9px 0; border-bottom:1px solid var(--borda); font-size:14px }
 .canc-lista li small{ display:block; color:var(--txt2); margin-top:2px }
 
+/* "Imprimir sozinho": o passo a passo do atalho do Chrome, com o comando para copiar. */
+.imp-passos{ margin:10px 0 0; padding-left:22px; display:grid; gap:12px; font-size:14px; line-height:1.5 }
+.imp-passos small{ display:block; color:var(--txt2); margin-top:8px }
+.imp-comando{ display:flex; gap:8px; align-items:stretch; margin-top:8px }
+.imp-comando textarea{ flex:1; min-width:0; resize:none; padding:8px 10px; border:1px solid var(--borda);
+  border-radius:var(--r); background:var(--painel2); color:var(--txt);
+  font:12.5px/1.4 ui-monospace,Menlo,Consolas,monospace; word-break:break-all; overflow:hidden }
+.imp-ajuda{ min-width:40px; min-height:40px; padding-left:0; padding-right:0; font-weight:800 }
+
 /* Os grupos dos modelos prontos ("Para lanchonete, restaurante, pizzaria e
    delivery", "Outros estilos"): um título que ocupa a linha inteira da grade. */
 .modelos-grupo{ grid-column:1 / -1; margin:6px 0 0; font-size:12px; font-weight:800; letter-spacing:.05em;

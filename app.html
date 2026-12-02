@@ -835,9 +835,11 @@ span.ajuda{display:block;margin-top:5px}
       <label class="check pedido-chave" title="Toca a cada 6 segundos enquanto houver pedido novo esperando Aceitar. Vale só NESTE aparelho.">
         <input type="checkbox" id="pdAlarme" onchange="alternarAlarme(this.checked)">
         <span>Som até aceitar</span></label>
-      <label class="check pedido-chave" title="Liga só NESTE aparelho (o computador do balcão). Para imprimir sem a janela de confirmação, abra o Chrome com --kiosk-printing.">
+      <label class="check pedido-chave" title="Liga só NESTE aparelho (o computador do balcão, com a impressora).">
         <input type="checkbox" id="pdAutoImprimir" onchange="alternarAutoImprimir(this.checked)">
         <span>Imprimir sozinho</span></label>
+      <button type="button" class="btn btn-peq imp-ajuda" onclick="ajudaImpressaoDireta()"
+        title="Como imprimir direto, sem a janela de confirmação" aria-label="Como imprimir direto">?</button>
       <label class="check pedido-chave" title="Cada etapa com a sua cor: novos, em preparo, a caminho e concluídos. Vale só neste aparelho.">
         <input type="checkbox" id="pdCores" onchange="alternarCoresEtapa(this.checked)">
         <span>Cores por etapa</span></label>
@@ -2273,7 +2275,7 @@ function ligarViradaDoDia(){
 
    Sobe a cada correção publicada. É o mesmo número do `sw.js`, e é de
    propósito: se os dois discordassem, o carimbo mentiria. */
-const VERSAO_APP = 'v9.cde98b';
+const VERSAO_APP = 'v9.b35860';
 
 function recarregarDeVerdade(){
   /* Recarregar com F5 pode devolver a mesma página do cache. Isto derruba o
@@ -24739,9 +24741,85 @@ function autoImprimirLigado(){
 }
 function alternarAutoImprimir(ligar){
   try{ localStorage.setItem(CHAVE_AUTOIMPRIMIR, ligar ? '1' : '0'); }catch(e){}
-  if(ligar) alert('Pronto: neste aparelho, cada pedido novo vai para a impressão assim que chegar.\n\n'
-    + 'Para sair direto na impressora, sem a janela de confirmação, abra o Chrome com a opção --kiosk-printing '
-    + '(no atalho do Chrome, em Propriedades → Destino, acrescente  --kiosk-printing  no fim).');
+  if(ligar) ajudaImpressaoDireta();
+}
+
+/* ── IMPRIMIR DIRETO, SEM A JANELA "IMPRIMIR" DO CHROME ────────────────────
+   "Explica melhor na mensagem, eu não entendi." O aviso antigo era uma linha
+   com "--kiosk-printing" e "Propriedades → Destino": certo, e ilegível para
+   quem não mexe com computador. Agora é uma janela com os passos, o comando
+   pronto para copiar (com o endereço deste painel) e um botão de teste. No
+   celular ou tablet não existe esse jeito, e a janela diz isso. */
+function comandoDoAtalho(x86){
+  const pasta = x86 ? 'C:\\Program Files (x86)' : 'C:\\Program Files';
+  return '"' + pasta + '\\Google\\Chrome\\Application\\chrome.exe" --kiosk-printing '
+    + location.origin + '/app.html';
+}
+function ajudaImpressaoDireta(){
+  const ua = navigator.userAgent || '';
+  const celular = /Android|iPhone|iPad|Mobile/i.test(ua);
+  const mac = !celular && /Macintosh|Mac OS X/i.test(ua);
+  const caixa = (id, valor) => `<div class="imp-comando"><textarea id="${id}" readonly rows="4"
+      onclick="this.select()">${escapar(valor)}</textarea>
+    <button type="button" class="btn btn-peq" onclick="copiarComando(this, '${id}')">Copiar</button></div>`;
+  const topo = `<div class="aviso ok">✓ Ligado neste aparelho: cada pedido novo vai para a impressão assim que chegar.</div>`;
+  let corpo;
+  if(celular){
+    corpo = topo + `<p class="secao-sub" style="margin-top:12px">Neste celular ou tablet, o navegador sempre abre a
+      janela "Imprimir" e alguém precisa tocar em imprimir. Para sair <b>sozinho</b> na impressora, ligue esta opção
+      no <b>computador do balcão</b>, que fica com a impressora ligada nele.</p>`;
+  } else if(mac){
+    corpo = topo + `<p class="secao-sub" style="margin-top:12px">Falta um ajuste para o pedido sair <b>direto</b> na
+      impressora, sem a janela "Imprimir" do Chrome:</p>
+      <ol class="imp-passos">
+        <li><b>Escolha a impressora padrão:</b> Ajustes do Sistema → Impressoras e Scanners → Impressora padrão → a do balcão.</li>
+        <li><b>Feche o Chrome inteiro:</b> no menu do Chrome, <b>Sair do Google Chrome</b> (⌘Q).</li>
+        <li><b>Abra o Terminal</b> (Aplicativos → Utilitários), cole o texto abaixo e aperte Enter:
+          ${caixa('impCmdMac', 'open -na "Google Chrome" --args --kiosk-printing ' + location.origin + '/app.html')}</li>
+        <li>O Chrome abre no PediHub. Toque em <b>Imprimir um teste</b> aqui embaixo: tem que sair direto.</li>
+      </ol>`;
+  } else {
+    corpo = topo + `<p class="secao-sub" style="margin-top:12px">Falta <b>um ajuste no computador</b> (uma vez só) para
+      o pedido sair <b>direto</b> na impressora. Sem ele, o Chrome abre a janela "Imprimir" e alguém precisa clicar.</p>
+      <ol class="imp-passos">
+        <li><b>Deixe a impressora do balcão como padrão.</b> No Windows: Configurações → Bluetooth e dispositivos →
+          Impressoras e scanners. Desligue <i>"Permitir que o Windows gerencie minha impressora padrão"</i>, clique na
+          impressora do balcão e em <b>Definir como padrão</b>.</li>
+        <li><b>Crie um atalho especial do PediHub.</b> Clique com o botão direito na área de trabalho →
+          <b>Novo</b> → <b>Atalho</b>. Na caixa que abrir, cole o texto abaixo, clique em <b>Avançar</b>, dê o nome
+          <b>PediHub Balcão</b> e clique em <b>Concluir</b>.
+          ${caixa('impCmdWin', comandoDoAtalho(false))}
+          <small>Se o Windows disser que não achou o arquivo, use este outro:</small>
+          ${caixa('impCmdWin86', comandoDoAtalho(true))}</li>
+        <li><b>Feche o Chrome inteiro.</b> Feche todas as janelas e, perto do relógio do Windows (na setinha ^), se o
+          ícone do Chrome aparecer, clique nele com o botão direito e em <b>Sair</b>. Com qualquer janela do Chrome
+          aberta, o atalho não funciona.</li>
+        <li><b>Abra o PediHub sempre pelo atalho "PediHub Balcão".</b> Para facilitar, clique nele com o botão direito
+          e escolha <b>Fixar na barra de tarefas</b> (no Windows 11 fica em "Mostrar mais opções").</li>
+        <li><b>Teste:</b> já aberto pelo atalho, toque em <b>Imprimir um teste</b> aqui embaixo. Tem que sair direto,
+          sem janela nenhuma. Se sair em folha grande ou cortado, escolha o papel de 80 mm nas preferências da impressora.</li>
+      </ol>`;
+  }
+  abrirModal('Imprimir sozinho', corpo, [
+    ['Imprimir um teste', 'imprimirTeste()', ''],
+    ['Entendi', 'fecharModal()', 'btn-p']]);
+}
+function copiarComando(bt, id){
+  const el = document.getElementById(id);
+  if(!el) return;
+  el.select();
+  const pronto = () => { const r = bt.textContent; bt.textContent = 'Copiado'; setTimeout(() => bt.textContent = r, 1600); };
+  if(navigator.clipboard && window.isSecureContext){
+    navigator.clipboard.writeText(el.value).then(pronto).catch(() => alert('Selecione o texto e copie à mão (Ctrl+C).'));
+  } else {
+    try{ document.execCommand('copy'); pronto(); }catch(e){ alert('Selecione o texto e copie à mão (Ctrl+C).'); }
+  }
+}
+function imprimirTeste(){
+  const sl = acharSalao(salaoAtual) || {};
+  mandarParaImpressora('Teste de impressão', [sl.nome || 'PediHub', 'TESTE DE IMPRESSÃO',
+    new Date().toLocaleString('pt-BR'), '', 'Se saiu sem a janela "Imprimir",', 'está tudo certo:',
+    'os pedidos novos vão sair assim.', '', '1x X-Burger  R$ 0,00', '   (pedido de teste)', '', 'TOTAL: R$ 0,00']);
 }
 
 function ligarRelogioDosPedidos(){
@@ -25526,6 +25604,10 @@ function imprimirPedido(id){
   /* Num quadro invisível da própria página, e não numa janela nova: o
      navegador bloqueia janela aberta sem clique, e a impressão automática
      não tem clique. Largura de bobina térmica (80 mm). */
+  mandarParaImpressora('Pedido #' + p.numero, linhas);
+}
+// A folha em letra de impressora, num quadro invisível, e o imprimir do navegador.
+function mandarParaImpressora(titulo, linhas){
   const velho = document.getElementById('quadroImpressao');
   if(velho) velho.remove();
   const q = document.createElement('iframe');
@@ -25539,7 +25621,7 @@ function imprimirPedido(id){
     + '@page{margin:4mm}body{margin:0}pre{font:13px/1.4 ui-monospace,Menlo,Consolas,monospace;'
     + 'white-space:pre-wrap;margin:0;max-width:72mm}</style></head><body><pre></pre></body></html>');
   doc.close();
-  doc.title = 'Pedido #' + p.numero;
+  doc.title = titulo;
   doc.querySelector('pre').textContent = linhas.join('\n');
   setTimeout(() => { try{ q.contentWindow.focus(); q.contentWindow.print(); }catch(e){} }, 50);
 }
