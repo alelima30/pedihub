@@ -6238,3 +6238,17 @@ body.tem-fundo .pd-aviso{
   background:color-mix(in srgb, var(--tinta) 8%, var(--painel)) }
 .op-gratis.cheio{ border-color:var(--tinta) }
 .np-op.np-op-rep{ cursor:default }
+
+/* ── Os complementos organizados: o produto, e cada grupo com o seu rótulo e
+   uma etiqueta por escolha ("2x Leite em pó"). No carrinho e no acompanhar do
+   link, no cartão do pedido e no Novo pedido do painel. ── */
+.it-ops{ display:block; margin-top:6px; font-weight:400 }
+.it-op-grupo{ display:flex; flex-wrap:wrap; gap:4px 5px; align-items:center; margin-top:5px }
+.it-op-grupo em{ flex-basis:100%; font-style:normal; font-size:11px; font-weight:800; letter-spacing:.05em;
+  text-transform:uppercase; color:var(--txt3) }
+.it-op{ display:inline-block; padding:2px 9px; border-radius:999px; background:var(--painel2);
+  border:1px solid var(--borda); font-size:13px; line-height:1.45; color:var(--txt); font-weight:500 }
+.it-op b{ color:var(--tinta); font-weight:800 }
+.pd-item.com-ops{ row-gap:8px }
+.pd-item.com-ops .pd-item-nome{ grid-column:1 / -1 }
+.pd-item-cada{ color:var(--txt2); font-size:13px; font-weight:400 }

@@ -243,8 +243,10 @@ const CAMPOS = /(nome|apelido|obs|motivo|legenda|descricao|categoria|telefone|lo
 
 /* Escapar aqui não protegeria — ou estragaria a tela. */
 const PODE_CRU = [
+  /* `nomeOrganizado()` (os complementos em etiquetas) escapa o produto, o
+     grupo e cada escolha lá dentro, e devolve HTML. */
   { porque: 'o trecho já devolve HTML de propósito',
-    vale: (e) => /\bmedidor\(|\bico\(|\bblocoComplementos\(|<[a-z]/i.test(e) },
+    vale: (e) => /\bmedidor\(|\bico\(|\bblocoComplementos\(|\bnomeOrganizado\(|<[a-z]/i.test(e) },
   /* "Segunda-feira", "Terça-feira"… — a lista fixa do funcionamento.js. O
      padrão casa por causa do "NOMES" no nome da constante, e não por ser
      texto de gente: ninguém digita o nome do dia. O `seletorHora()` entra

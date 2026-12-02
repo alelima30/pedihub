@@ -180,6 +180,41 @@
     return f;
   }
 
+  /* O nome de um item com complementos, separado para mostrar organizado.
+     "AÇAÍ 300 ML — Adicionais: Leite condensado, 2x Leite em pó · Calda:
+     Chocolate" (o banco grava com travessão; o carrinho escreve com ·) vira
+     { produto: 'AÇAÍ 300 ML', grupos: [{ grupo: 'Adicionais', itens:
+     [{ nome: 'Leite condensado', qtd: 1 }, { nome: 'Leite em pó', qtd: 2 }] },
+     …] }. Item sem complemento: grupos vazio, e o nome inteiro no produto. */
+  function separar(nome){
+    const s = String(nome || '');
+    let produto, resto;
+    const i = s.indexOf(' — ');
+    if(i >= 0){ produto = s.slice(0, i); resto = s.slice(i + 3); }
+    else{
+      const j = s.indexOf(' · ');
+      if(j < 0 || s.indexOf(': ', j) < 0) return { produto: s, grupos: [] };
+      produto = s.slice(0, j); resto = s.slice(j + 3);
+    }
+    const grupos = resto.split(' · ').map(parte => {
+      const k = parte.indexOf(': ');
+      const lista = (k > 0 ? parte.slice(k + 2) : parte).split(', ').filter(Boolean).map(x => {
+        const m = /^(\d+)x (.+)$/.exec(x);
+        return m ? { nome: m[2], qtd: Number(m[1]) } : { nome: x, qtd: 1 };
+      });
+      return { grupo: k > 0 ? parte.slice(0, k) : '', itens: lista };
+    }).filter(g => g.itens.length);
+    return { produto, grupos };
+  }
+  /* O mesmo, em linhas de texto (impressão e WhatsApp): o produto, e cada
+     grupo numa linha, "Adicionais: Leite condensado, 2x Leite em pó". */
+  function linhasDoNome(nome){
+    const x = separar(nome);
+    return { produto: x.produto, linhas: x.grupos.map(g => (g.grupo ? g.grupo + ': ' : '')
+      + g.itens.map(i => (i.qtd > 1 ? i.qtd + 'x ' : '') + i.nome).join(', ')) };
+  }
+
   window.Opcoes = { teto, contaGratis, repete, qtd, unidadesNoGrupo, gratis, calcular,
-                    alternar, somar, parada, grupoCheio, custoAoLado, gruposDaConta, direito };
+                    alternar, somar, parada, grupoCheio, custoAoLado, gruposDaConta, direito,
+                    separar, linhasDoNome };
 })();

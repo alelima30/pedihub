@@ -153,8 +153,8 @@ verdade('o total: (30 + 13 + 3) × 2', /Pôr no pedido · R\$\s*92,00/.test(limp
 await p.click('#npFolha button:has-text("Pôr no pedido")');
 await p.waitForTimeout(300);
 verdade('na lista: 2 de PRENSÃO, com os adicionais e a observação',
-  /PRENSÃO · Adicionais: Bacon, Ovo \(sem cebola\)/.test(limpo(await p.textContent('#npLista'))) && /92,00/.test(limpo(await p.textContent('#npLista'))),
-  limpo(await p.textContent('#npLista')));
+  /PRENSÃO ADICIONAIS Bacon Ovo \(sem cebola\)/.test(limpo(await p.innerText('#npLista'))) && /92,00/.test(limpo(await p.innerText('#npLista'))),
+  limpo(await p.innerText('#npLista')));
 await p.evaluate(() => lancarNovoPedido());
 await p.waitForTimeout(2500);
 

@@ -5065,6 +5065,19 @@ const temOpcoes = pid => modoPedidos() && gruposDoItem(pid).length > 0;
    "2x leite em pó" nos grupos que repetem. O banco confere de novo no pedido. */
 const gratisDoItem = pid => Opcoes.teto(gruposDoItem(pid));
 
+/* O nome do item com os complementos ORGANIZADOS: o produto, e cada grupo com
+   o seu rótulo e uma etiqueta por escolha ("2x Leite em pó"). "Ficava uma
+   tripa de texto espremida ao lado da quantidade." Item sem complemento sai
+   como sempre saiu. Tudo escapado aqui dentro. */
+function nomeOrganizado(nome){
+  const x = Opcoes.separar(nome);
+  if(!x.grupos.length) return escapar(nome);
+  const etiqueta = i => `<span class="it-op">${i.qtd > 1 ? '<b>' + i.qtd + 'x</b> ' : ''}${escapar(i.nome)}</span>`;
+  return escapar(x.produto) + '<span class="it-ops">' + x.grupos.map(g =>
+    `<span class="it-op-grupo">${g.grupo ? '<em>' + escapar(g.grupo) + '</em>' : ''}${g.itens.map(etiqueta).join('')}</span>`).join('')
+    + '</span>';
+}
+
 /* As linhas com complemento que ainda valem: o item continua no cardápio. */
 function linhasComOpcoes(){
   const loja = produtosDaLoja();
@@ -5226,7 +5239,9 @@ function avisoAdicionado(nome, detalhe){
   if(!nome) return;
   let a = document.getElementById('avisoAdicionado');
   if(!a){ a = document.createElement('div'); a.id = 'avisoAdicionado'; a.setAttribute('role', 'status'); document.body.appendChild(a); }
-  a.textContent = '✓ ' + nome + (detalhe ? ' · ' + detalhe : '') + ' no pedido';
+  // O detalhe só quando é curto ("Tipo: Com gás"). Um açaí com sete adicionais
+  // virava um balão enorme por cima do formulário; os adicionais estão no pedido.
+  a.textContent = '✓ ' + nome + (detalhe && detalhe.length <= 40 ? ' · ' + detalhe : '') + ' no pedido';
   a.classList.add('on');
   clearTimeout(avisoAdicionado.t);
   avisoAdicionado.t = setTimeout(() => a.classList.remove('on'), 2200);
@@ -6857,15 +6872,16 @@ function desenharPedido(){
   alvo.innerHTML = `
     ${pedidosAbertos() ? '' : `<div class="recado erro"><b>Fechado agora.</b> Os pedidos voltam quando abrir.</div>`}
     <div class="pd-bloco">
-      ${itens.map(p => `<div class="pd-item">
-        <span class="pd-item-nome">${escapar(p.nome)}<small>${real(Number(p.preco))} cada</small></span>
+      ${itens.map(p => { const ops = Opcoes.separar(p.nome).grupos.length > 0; return `<div class="pd-item${ops ? ' com-ops' : ''}">
+        <span class="pd-item-nome">${nomeOrganizado(p.nome)}${ops ? '' : `<small>${real(Number(p.preco))} cada</small>`}</span>
+        ${ops ? `<small class="pd-item-cada">${real(Number(p.preco))} cada</small>` : ''}
         <span class="pd-qtd">
           <button type="button" onclick="mudarNoCarrinho('${p.id}', -1)" aria-label="Tirar um ${escapar(p.nome)}">−</button>
           <b>${carrinho[p.id]}</b>
           <button type="button" onclick="mudarNoCarrinho('${p.id}', 1)" aria-label="Mais um ${escapar(p.nome)}">+</button>
         </span>
         <b class="pd-item-total">${real(Number(p.preco) * carrinho[p.id])}</b>
-      </div>`).join('')}
+      </div>`; }).join('')}
       <button class="link" style="margin-top:8px" onclick="irPara('loja')">+ Adicionar mais itens</button>
     </div>
 
@@ -7158,7 +7174,7 @@ function desenharAcompanhar(){
                   : 'Previsão: ' + escapar(d.tempo)) + '.</small>' : ''}</span>
         </li>`).join('')}</ol>`}
     <div class="pd-bloco">
-      ${(d.itens || []).map(i => `<div class="pd-linha"><span>${i.quantidade}× ${escapar(i.nome)}${
+      ${(d.itens || []).map(i => `<div class="pd-linha"><span>${i.quantidade}× ${nomeOrganizado(i.nome)}${
         i.observacao ? `<small>${escapar(i.observacao)}</small>` : ''}</span>
         <b>${real(Number(i.preco) * i.quantidade)}</b></div>`).join('')}
       ${Number(d.desconto) ? `<div class="pd-linha pd-desconto"><span>${d.cupom === 'FIDELIDADE' ? 'Desconto fidelidade'

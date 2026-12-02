@@ -2268,7 +2268,7 @@ function ligarViradaDoDia(){
 
    Sobe a cada correção publicada. É o mesmo número do `sw.js`, e é de
    propósito: se os dois discordassem, o carimbo mentiria. */
-const VERSAO_APP = 'v9.92aa95';
+const VERSAO_APP = 'v9.5e1dda';
 
 function recarregarDeVerdade(){
   /* Recarregar com F5 pode devolver a mesma página do cache. Isto derruba o
@@ -23977,6 +23977,20 @@ async function npAdicionar(pid){
    A conta mora no opcoes.js, a mesma do link do cliente: "4 grátis somando
    adicionais, calda e banana; do 5º em diante, R$ 2,00 cada", e o "2x leite
    em pó" nos grupos que repetem. O banco confere de novo no pedido. */
+/* O nome do item com os complementos ORGANIZADOS (o mesmo desenho do link):
+   o produto, e cada grupo com o seu rótulo e uma etiqueta por escolha ("2x
+   Leite em pó"). Na cozinha, uma tripa de texto é onde o adicional se perde.
+   Tudo escapado aqui dentro. */
+function nomeOrganizado(nome){
+  const x = Opcoes.separar(nome);
+  if(!x.grupos.length) return escapar(nome);
+  const etiqueta = i => `<span class="it-op">${i.qtd > 1 ? '<b>' + i.qtd + 'x</b> ' : ''}${escapar(i.nome)}</span>`;
+  return escapar(x.produto) + '<span class="it-ops">' + x.grupos.map(g =>
+    `<span class="it-op-grupo">${g.grupo ? '<em>' + escapar(g.grupo) + '</em>' : ''}${g.itens.map(etiqueta).join('')}</span>`).join('')
+    + '</span>';
+}
+// O item em linhas de texto, para o papel e o WhatsApp: o produto e um grupo por linha.
+const linhasDoItem = nome => Opcoes.linhasDoNome(nome);
 function npCalcular(){
   const e = npEscolha, prod = acharProduto(e.pid) || {};
   const r = Opcoes.calcular(e.grupos, e.sel, precoAgora(prod));
@@ -24124,8 +24138,9 @@ function npPintarLista(){
     if(t){ t.hidden = !n; t.textContent = n ? n + ' no pedido' : ''; }
   });
   const qtd = npItens.reduce((s, x) => s + x.qtd, 0);
+  const nomeBase = x => ((acharProduto(x.pid) || {}).nome || x.nome) + (x.texto ? ' · ' + x.texto : '');
   alvo.innerHTML = npItens.length ? `<div class="np-lista-t">🧾 No pedido · ${qtd} ${qtd === 1 ? 'item' : 'itens'}</div>` + npItens.map((x, i) => `<div class="np-linha">
-      <span>${escapar(x.nome)}</span>
+      <span>${nomeOrganizado(nomeBase(x))}${x.observacao ? ` <small>(${escapar(x.observacao)})</small>` : ''}</span>
       <span class="pd-qtd"><button type="button" onclick="npQtd(${i},-1)">−</button><b>${x.qtd}</b>
         <button type="button" onclick="npQtd(${i},1)">+</button></span>
       <b>${real(x.preco * x.qtd)}</b></div>`).join('')
@@ -24589,7 +24604,7 @@ function cartaoDePedido(p){
       ? ` · <a href="${zap}" target="_blank" rel="noopener">${escapar(telefoneNaTela(tel))}</a>` : ''}${seloDeNiverDoPedido(p)}</div>
     <ul class="pedido-itens">${(p.itens || []).map(i => `<li class="${i.atrasado ? 'item-atrasado' : ''}${i.pronto ? ' item-pronto' : ''}">${
       p.status === 'em_preparo' && i.id ? `<button type="button" class="item-check" title="${i.pronto ? 'Desmarcar' : 'Marcar este item pronto'}"
-        aria-pressed="${i.pronto ? 'true' : 'false'}" onclick="marcarItemPronto('${p.id}', '${i.id}', ${!i.pronto})">✓</button>` : ''}<div class="pi-nome"><b>${i.quantidade}×</b> ${escapar(i.nome)}${
+        aria-pressed="${i.pronto ? 'true' : 'false'}" onclick="marcarItemPronto('${p.id}', '${i.id}', ${!i.pronto})">✓</button>` : ''}<div class="pi-nome"><b>${i.quantidade}×</b> ${nomeOrganizado(i.nome)}${
       i.observacao ? ` <small>(${escapar(i.observacao)})</small>` : ''}${(r => r ? `<div>${r}</div>` : '')(relogioDoItem(i, p.status === 'em_preparo' ? p.minutos : null))}</div><span>${real(Number(i.preco) * i.quantidade)}</span></li>`).join('')}</ul>
     ${p.observacao ? `<p class="pedido-obs"><b>Observação:</b> ${escapar(p.observacao)}</p>` : ''}
     <p class="pedido-entrega">${p.entrega === 'entrega'
@@ -24711,7 +24726,10 @@ function mensagemDoPedidoZap(p, link){
   L.push('');
   (p.itens || []).forEach((i, k) => {
     if(k) L.push('-  -  -  -  -  -  -  -  -  -  -', '');
-    L.push('*' + i.quantidade + 'x* _' + i.nome + '_ *(' + real(Number(i.preco)) + ')*', '');
+    const x = linhasDoItem(i.nome);
+    L.push('*' + i.quantidade + 'x* _' + x.produto + '_ *(' + real(Number(i.preco)) + ')*');
+    x.linhas.forEach(l => L.push('• ' + l));
+    L.push('');
     L.push('*Subtotal do item: ' + real(Number(i.preco) * i.quantidade) + '*');
     if(i.observacao) L.push('-- _Observações: ' + i.observacao + '_');
     L.push('');
@@ -24948,8 +24966,11 @@ function imprimirPedido(id){
   const sl = acharSalao(salaoAtual) || {};
   const linhas = [sl.nome || '', 'Pedido #' + p.numero + ' · ' + horaDoPedido(p.criado_em), '',
     p.nome + ' · ' + telefoneNaTela(String(p.telefone || '').replace(/\D/g, '')), '',
-    ...(p.itens || []).map(i => i.quantidade + 'x ' + i.nome + (i.observacao ? ' (' + i.observacao + ')' : '')
-      + '  ' + real(Number(i.preco) * i.quantidade)),
+    // O produto numa linha, e cada grupo de complementos embaixo, recuado.
+    ...(p.itens || []).flatMap(i => { const x = linhasDoItem(i.nome); return [
+      i.quantidade + 'x ' + x.produto + '  ' + real(Number(i.preco) * i.quantidade),
+      ...x.linhas.map(l => '   ' + l),
+      ...(i.observacao ? ['   (' + i.observacao + ')'] : [])]; }),
     '', p.observacao ? 'Obs.: ' + p.observacao : '',
     p.entrega === 'entrega' ? 'ENTREGA: ' + enderecoDoPedido(p) + (p.entregador ? ' · ' + p.entregador : '')
       : p.entrega === 'mesa' ? '*** MESA ' + (p.mesa || '') + ' ***' + (p.garcom ? '  garçom: ' + p.garcom : '') : 'RETIRADA no balcão',
@@ -25280,7 +25301,7 @@ async function abrirMesa(mesa){
         conta.esperando ? ' · <b style="color:var(--alerta)">' + conta.esperando + ' pedido(s) esperando Aceitar (tela de Pedidos)</b>' : ''}${
         conta.atrasados ? ' · <b style="color:var(--erro)">' + conta.atrasados + ' item(ns) atrasado(s): cobre a cozinha</b>' : ''}</p>
       <div class="mesa-itens">${itens.map(i => `<div class="np-linha${i.atrasado ? ' item-atrasado' : ''}">
-          <span><b>${i.quantidade}×</b> ${escapar(i.nome)}${i.observacao ? ` <small>(${escapar(i.observacao)})</small>` : ''}
+          <span><b>${i.quantidade}×</b> ${nomeOrganizado(i.nome)}${i.observacao ? ` <small>(${escapar(i.observacao)})</small>` : ''}
             <small style="display:block;color:var(--txt2)">${escapar(i.garcom || '—')} · ${escapar(i.pronto && i.status === 'em_preparo' ? 'pronto' : ETAPA[i.status] || i.status)}${
               i.minutos != null && i.tempo ? ` · <b class="relogio-txt">${i.atrasado ? 'ATRASADO · ' : ''}${i.minutos} de ${i.tempo} min</b>` : ''}</small></span>
           <b>${real(Number(i.preco) * i.quantidade)}</b></div>`).join('')}</div>
@@ -25421,7 +25442,9 @@ async function imprimirContaDaMesa(mesa){
   const sl = acharSalao(salaoAtual) || {};
   const total = Number(c.total), serv = Math.round(total * 10) / 100;
   const linhas = [sl.nome || '', 'CONTA · Mesa ' + mesa, new Date().toLocaleString('pt-BR'), '',
-    ...(c.itens || []).map(i => i.quantidade + 'x ' + i.nome + '  ' + real(Number(i.preco) * i.quantidade) + (i.garcom ? '  (' + i.garcom + ')' : '')),
+    ...(c.itens || []).flatMap(i => { const x = linhasDoItem(i.nome); return [
+      i.quantidade + 'x ' + x.produto + '  ' + real(Number(i.preco) * i.quantidade) + (i.garcom ? '  (' + i.garcom + ')' : ''),
+      ...x.linhas.map(l => '   ' + l)]; }),
     '', 'Consumo: ' + real(total), 'Serviço 10% (opcional): ' + real(serv), 'TOTAL com serviço: ' + real(total + serv)];
   const q = document.createElement('iframe');
   q.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden';
