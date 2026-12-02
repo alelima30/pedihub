@@ -6334,3 +6334,28 @@ body.tem-fundo .pd-aviso{
 .modelos-grupo{ grid-column:1 / -1; margin:6px 0 0; font-size:12px; font-weight:800; letter-spacing:.05em;
   text-transform:uppercase; color:var(--txt2) }
 .modelos-grupo:first-child{ margin-top:0 }
+
+/* A sessão terminou (app.html, mostrarSessaoTerminou): cobre o painel inteiro,
+   acima de janelas e avisos, e não fecha. */
+.sessao-fim{ position:fixed; inset:0; z-index:9999; display:flex; align-items:center;
+  justify-content:center; padding:16px; background:rgba(20,18,16,.62); }
+.sessao-fim-caixa{ width:100%; max-width:400px; background:var(--painel); color:var(--txt);
+  border:1px solid var(--borda); border-radius:16px; box-shadow:var(--sombra-lg);
+  padding:24px 22px; text-align:center; }
+.sessao-fim-caixa h2{ margin:0 0 10px; font-size:20px }
+.sessao-fim-caixa p{ margin:0 0 10px; color:var(--txt2); font-size:14px; line-height:1.45 }
+.sessao-fim-caixa .btn{ margin-top:8px; width:100%; min-height:44px; display:flex; align-items:center; justify-content:center; text-decoration:none; box-sizing:border-box }
+
+/* A faixa do dia no alto de Pedidos (app.html, pintarResumoDia): uma linha
+   que quebra em duas no celular, sem rolar para o lado. */
+.resumo-dia{ display:flex; flex-wrap:wrap; align-items:center; gap:4px 10px; margin:0 0 12px;
+  padding:10px 14px; background:var(--painel); border:1px solid var(--borda); border-radius:12px;
+  font-size:14px; color:var(--txt2); box-shadow:var(--sombra-xs) }
+.resumo-dia[hidden]{ display:none }
+.resumo-dia .rd-item b{ color:var(--txt); font-weight:700 }
+.resumo-dia .rd-vendido b{ color:var(--ok) }
+.resumo-dia .rd-receber b{ color:var(--alerta) }
+.resumo-dia .rd-sep{ color:var(--borda-forte) }
+.resumo-dia .rd-niver{ font:inherit; color:var(--marca, #EA580C); background:none; border:0; padding:6px 0;
+  min-height:40px; cursor:pointer; text-decoration:underline; text-underline-offset:3px }
+.resumo-dia .rd-niver b{ color:inherit }

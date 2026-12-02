@@ -390,12 +390,14 @@ const cfg = global.PEDIHUB || {};
 const LIGADO = !!(cfg.url && cfg.chave);
 
 let sessao = null;   // { token, refresh, usuarioId, expiraEm }
+let fimAvisado = false;   // o aviso de "a sessão terminou" já foi dado (ver avisarFimDaSessao)
 let googleLigadoMemo = null; // a resposta do /auth/v1/settings, uma vez por página
 
 const CHAVE_SESSAO = 'pedihub.sessao';
 
 function guardarSessao(s){
   sessao = s;
+  if(s && s.token) fimAvisado = false;   // entrou de novo: o próximo fim avisa outra vez
   try{
     if(s) localStorage.setItem(CHAVE_SESSAO, JSON.stringify(s));
     else localStorage.removeItem(CHAVE_SESSAO);
@@ -409,6 +411,62 @@ function lerSessao(){
   }catch(e){ console.error('[dados] sessão guardada está corrompida:', e); }
   return sessao;
 }
+
+/* A sessão como está GUARDADA agora, que pode ser mais nova que a da memória:
+   outra aba do painel (ou o app instalado, que divide o mesmo armazenamento)
+   pode ter renovado o token um minuto atrás. */
+function sessaoGuardada(){
+  try{
+    const cru = localStorage.getItem(CHAVE_SESSAO);
+    return cru ? JSON.parse(cru) : null;
+  }catch(e){ return null; }
+}
+
+/* ── A SESSÃO TERMINOU: A TELA PRECISA SABER ─────────────────────────────
+   Quando a sessão acaba de verdade (o servidor recusou a renovação, ou a
+   pessoa saiu noutra aba), as requisições seguintes saem sem login e o banco
+   responde como para um visitante: "permission denied for function
+   painel_hoje". Foi isso que o dono viu, no meio do dia, sem entender nada.
+
+   Quem decide o que mostrar é a tela (o painel leva ao login; o link do
+   cliente não tem login a perder). Aqui só se avisa, uma vez. */
+/* Por que a sessão guardada sumiu, para a OUTRA aba dizer a coisa certa:
+   "você saiu em outra aba" só quando alguém tocou em Sair. Gravado ANTES de
+   apagar a sessão, para já estar lá quando a outra aba for avisada. */
+const CHAVE_FIM = CHAVE_SESSAO + '.fim';
+function marcarFim(motivo){ try{ localStorage.setItem(CHAVE_FIM, motivo); }catch(e){} }
+function motivoDoFim(){ try{ return localStorage.getItem(CHAVE_FIM); }catch(e){ return null; } }
+
+function avisarFimDaSessao(motivo){
+  if(fimAvisado) return;
+  fimAvisado = true;
+  try{
+    if(typeof global.dispatchEvent === 'function' && typeof CustomEvent === 'function'){
+      global.dispatchEvent(new CustomEvent('pedihub:sessao-terminou', { detail: { motivo } }));
+    }
+  }catch(e){ /* sem janela (teste no node): ninguém para avisar */ }
+}
+
+/* ── DUAS ABAS, UMA SESSÃO ───────────────────────────────────────────────
+   O dono deixa Pedidos aberto numa aba e abre outra para mexer no cardápio.
+   As duas dividem a sessão guardada. Antes, cada uma renovava com o refresh
+   que tinha NA MEMÓRIA: a primeira renovava e guardava o par novo; a segunda,
+   minutos depois, mandava o refresh velho, que o Supabase já tinha trocado.
+   Refresh repetido é tratado como roubado: o Supabase derruba a sessão
+   inteira, e as duas abas caíam juntas.
+
+   Agora a aba acompanha o que a outra guardou (o evento `storage` só chega
+   às OUTRAS abas, que é exatamente quem precisa saber). */
+try{
+  if(typeof global.addEventListener === 'function'){
+    global.addEventListener('storage', e => {
+      if(e.key !== CHAVE_SESSAO) return;
+      const tinha = !!(sessao && sessao.token);
+      try{ sessao = e.newValue ? JSON.parse(e.newValue) : null; }catch(_){ sessao = null; }
+      if(tinha && !(sessao && sessao.token)) avisarFimDaSessao(motivoDoFim() === 'saiu' ? 'outra_aba' : 'recusada');
+    });
+  }
+}catch(e){ /* sem janela: nada a acompanhar */ }
 
 /* ── OS DOIS CABEÇALHOS, E POR QUE ELES NÃO SÃO A MESMA COISA ─────────────
    `apikey` diz QUAL PROJETO é. Vai em toda requisição, sempre.
@@ -572,10 +630,22 @@ function perto_de_vencer(){
 async function renovarSessao(){
   if(!sessao || !sessao.refresh) return false;
   if(renovando) return renovando;
+  // Outra aba já renovou? Então o par bom é o guardado, e o da memória está
+  // gasto. Usá-lo derrubaria a sessão das duas (ver "DUAS ABAS").
+  // "Outra" sessão quer dizer token E refresh diferentes: o mesmo token com
+  // outro refresh não é renovação de ninguém, é só um par que não serve.
+  const outraSessao = x => !!(x && x.token && x.refresh
+    && x.token !== sessao.token && x.refresh !== sessao.refresh);
+  const guardada = sessaoGuardada();
+  if(outraSessao(guardada)){
+    sessao = guardada;
+    if(!perto_de_vencer()) return true;
+  }
+  const usado = sessao.refresh;
   renovando = (async () => {
     try{
       const r = await auth('token?grant_type=refresh_token',
-                           { refresh_token: sessao.refresh });
+                           { refresh_token: usado });
       guardarSessao({ token: r.access_token, refresh: r.refresh_token,
         usuarioId: (r.user && r.user.id) || (sessao && sessao.usuarioId) || null,
         expiraEm: quandoVence(r) });
@@ -592,8 +662,17 @@ async function renovarSessao(){
       /* Refresh recusado é a sessão acabando de verdade — passou do prazo, ou
          a pessoa saiu noutro aparelho. Apagar é o certo: guardada, ela faria
          cada tela seguinte tentar e falhar de novo, calada. */
+      /* Mas antes de apagar: se outra aba renovou enquanto esta tentava, o
+         refresh recusado era só o velho. A sessão está viva, guardada. */
+      const agora = sessaoGuardada();
+      if(outraSessao(agora)){
+        sessao = agora;
+        return true;
+      }
       console.info('[dados] a sessão terminou: ' + e.message);
+      marcarFim('recusada');
       guardarSessao(null);
+      avisarFimDaSessao('recusada');
       return false;
     }finally{ renovando = null; }
   })();
@@ -873,8 +952,16 @@ const Nuvem = {
     return r;
   },
 
+  /* ⚠ SAIR DESTE APARELHO, NÃO DE TODOS. O `/logout` do Supabase, sem
+     dizer o alcance, encerra TODAS as sessões da conta. O dono saía do painel
+     no celular e, até uma hora depois, o computador do balcão com Pedidos
+     aberto perdia o acesso no meio do expediente: o token de lá vencia, a
+     renovação era recusada, e a tela passava a mostrar "permission denied".
+     `scope=local` encerra só esta sessão, no servidor também. */
   async sair(){
-    try{ await auth('logout', {}); }catch(e){ /* token já morto, tudo bem */ }
+    try{ await auth('logout?scope=local', {}); }catch(e){ /* token já morto, tudo bem */ }
+    fimAvisado = true;   // saiu porque quis: não é "a sessão terminou"
+    marcarFim('saiu');
     guardarSessao(null);
   },
 

@@ -160,9 +160,9 @@ await painel.evaluate(() => irPara('clientes'));
 await painel.waitForTimeout(900);
 igual('nem na lista de clientes',
   await painel.evaluate(() => window.INVADIDO || null), null);
-await painel.evaluate(() => irPara('hoje'));
+await painel.evaluate(() => irPara('aniversarios'));
 await painel.waitForTimeout(1500);
-igual('nem na aba Hoje',
+igual('nem em Aniversariantes',
   await painel.evaluate(() => window.INVADIDO || null), null);
 
 igual('e o painel não quebrou no caminho',

@@ -190,6 +190,7 @@ rodar "grátis e cobrado no pedido, na notinha e no relatório" node "$AQUI/deta
 rodar "cancelar com motivo e senha do gerente" node "$AQUI/cancelamento-tela.test.mjs"
 rodar "imprimir sozinho: o passo a passo do atalho" node "$AQUI/imprimir-sozinho-tela.test.mjs"
 rodar "o link leva o cliente até o que falta no pedido" node "$AQUI/falta-no-pedido-tela.test.mjs"
+rodar "a sessão que termina: sair num aparelho, duas abas e o aviso" node "$AQUI/sessao-terminou-tela.test.mjs"
 rodar "cartão fidelidade na tela" node "$AQUI/fidelidade-tela.test.mjs"
 rodar "avaliação do pedido" node "$AQUI/avaliacao-tela.test.mjs"
 rodar "Pix online no link" node "$AQUI/pix-online-tela.test.mjs"

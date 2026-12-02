@@ -71,7 +71,7 @@ await d.atualizar('saloes', SALAO, { cfg:{ cor:'#7C3AED', pagamentos:{ formas:['
             cores:{ pagamentos:escolhida, horarios:escolhida, informacoes:escolhida } } } });
 
 // PediHub: as telas do restaurante (sem agenda, serviços, pacotes e procedimentos).
-const TELAS = ['hoje','pedidos','mesas','dashboard','clientes','produtos','equipe','cupons',
+const TELAS = ['pedidos','mesas','dashboard','clientes','produtos','equipe','cupons',
   'relatorios','aniversarios','plano','publico','salao:dados','salao:notificacoes','salao:aparencia'];
 
 const nav = await chromium.launch({ executablePath: CHROMIUM });

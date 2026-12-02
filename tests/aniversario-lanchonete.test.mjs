@@ -139,9 +139,12 @@ await pd.evaluate(() => { if(typeof pdFechar === 'function') pdFechar(true); irP
 await pd.waitForTimeout(800);
 verdade('a aba Aniversariantes mostra a Bruna', /Bruna/.test(limpo(await pd.textContent('#listaNiver').catch(() => ''))),
   limpo(await pd.textContent('#listaNiver').catch(() => '')));
-await pd.evaluate(() => irPara('hoje'));
-await pd.waitForTimeout(800);
-verdade('e o Hoje lembra do aniversário', /Bruna/.test(limpo(await pd.textContent('main').catch(() => ''))));
+await pd.evaluate(() => irPara('pedidos'));
+await pd.waitForFunction(() => /aniversariante hoje/.test((document.getElementById('pdResumoDia') || {}).innerText || ''),
+  null, { timeout: 10000 }).catch(() => {});
+verdade('e a faixa do dia, em Pedidos, lembra do aniversário',
+  /1 aniversariante hoje/.test(limpo(await pd.textContent('#pdResumoDia').catch(() => ''))),
+  limpo(await pd.textContent('#pdResumoDia').catch(() => '')));
 
 secao('4. O dono cadastra um cliente à mão com a data');
 await pd.evaluate(() => { irPara('clientes'); abrirCliente(); });

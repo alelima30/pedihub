@@ -69,6 +69,7 @@ const sessoes = new Map();
    liga refresh_token ao dono. */
 const validade   = new Map();   // access_token  → instante em que morre
 const renovacoes = new Map();   // refresh_token → id do usuário
+const parDe      = new Map();   // access_token  → o refresh_token que veio junto
 const HORA = 3600;
 
 function novaSessao(id, segundos){
@@ -77,6 +78,7 @@ function novaSessao(id, segundos){
   sessoes.set(tok, id);
   validade.set(tok, Date.now() + s * 1000);
   renovacoes.set(ref, id);
+  parDe.set(tok, ref);
   return { access_token: tok, refresh_token: ref, token_type: 'bearer',
            expires_in: s, expires_at: Math.floor(Date.now()/1000) + s,
            user: { id } };
@@ -427,8 +429,19 @@ const http_ = http.createServer(async (req, res) => {
         return json(res, 200, {});
       }
 
-      if(acao === 'logout'){
+      /* O alcance, como no Supabase: sem `scope` (ou `global`), sair encerra
+         TODAS as sessões da conta, e os outros aparelhos perdem a renovação.
+         Foi assim que sair no celular derrubava o computador do balcão uma
+         hora depois. `scope=local` encerra só esta. */
+      if(acao.startsWith('logout')){
         const a = (req.headers.authorization||'').replace('Bearer ','');
+        const quem = sessoes.get(a);
+        const alcance = u.searchParams.get('scope') || 'global';
+        if(alcance === 'global' && quem){
+          for(const [r, dono] of renovacoes) if(dono === quem) renovacoes.delete(r);
+        } else {
+          renovacoes.delete(parDe.get(a));
+        }
         sessoes.delete(a); return json(res, 204, {});
       }
 

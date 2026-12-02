@@ -75,10 +75,10 @@ troca app.html \
   "    for(let k = 0; k < dias; k++){" \
   && rodar "hoje some do Hoje (janela zero) e o 7º dia some do Dashboard"
 
-echo "5. o cartão do Hoje some"
+echo "5. o lembrete some da faixa do dia, em Pedidos"
 troca app.html \
-  "  alvoHoje.innerHTML = kpis + gaveta + blocoNiverHoje() + prox;" \
-  "  alvoHoje.innerHTML = kpis + gaveta + prox;" \
+  "  if(niver) partes.push(" \
+  "  if(false) partes.push(" \
   && rodar "ninguém fica sabendo do aniversário"
 
 echo "6. o botão aparece antes do dia"
@@ -113,12 +113,11 @@ troca app.html \
   if(!num){" \
   && rodar "o WhatsApp abre em \"número inválido\""
 
-echo "10. o cartão do Hoje aparece mesmo vazio"
+echo "10. a faixa do dia fala de aniversário mesmo sem ninguém"
 troca app.html \
-  "  const hoje0 = aniversariantes(0);
-  if(!hoje0.length) return '';" \
-  "  const hoje0 = aniversariantes(0);" \
-  && rodar "um cartão vazio todo dia ensina a não olhar"
+  "  try{ niver = aniversariantes(0).length; }catch(e){ niver = 0; }" \
+  "  try{ niver = aniversariantes(0).length || 1; }catch(e){ niver = 0; }" \
+  && rodar "um lembrete falso todo dia ensina a não olhar"
 
 echo "11. a idade de ficha sem ano plausível"
 troca app.html \

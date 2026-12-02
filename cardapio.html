@@ -4,7 +4,7 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <title>Cardápio | PediHub</title>
-<meta name="description" content="Agende seu horário no restaurante pelo celular, 24 horas por dia." />
+<meta name="description" content="Veja o cardápio e faça seu pedido pelo celular." />
 <meta name="theme-color" content="#FFFFFF" />
 <link rel="manifest" href="manifest.webmanifest" />
 <meta name="mobile-web-app-capable" content="yes" />
@@ -643,8 +643,8 @@ viewBox='0 0 24 24' fill='none' stroke='%239AA1B2' stroke-width='2' stroke-linec
           <button type="button" class="senha-olho" data-ico="olho"
                   aria-label="Mostrar a senha" onclick="olhoSenha('dSenha', this)"></button>
         </div>
-        <p class="pista" id="dSenhaPista">Com senha, você vê seus horários em qualquer celular e
-          usa os pacotes do restaurante.</p>
+        <p class="pista" id="dSenhaPista">Com senha, seus dados ficam guardados e o próximo
+          pedido sai mais rápido, em qualquer celular.</p>
       </div>
       <div id="avisoDados"></div>
     </section>
@@ -655,8 +655,8 @@ viewBox='0 0 24 24' fill='none' stroke='%239AA1B2' stroke-width='2' stroke-linec
          (Sem crase: HTML lido como template literal noutros pontos.) -->
     <section class="passo" id="p-conta">
       <h2 id="contaTitulo">Entrar</h2>
-      <p class="sub" id="contaSub">Com a sua conta, você vê seus horários em qualquer celular
-        e usa os pacotes do restaurante.</p>
+      <p class="sub" id="contaSub">Com a sua conta, seus dados ficam guardados e o próximo
+        pedido sai mais rápido, em qualquer celular.</p>
       <div class="conta-abas" role="tablist" aria-label="Entrar ou criar conta">
         <button type="button" role="tab" id="abaEntrar" onclick="modoConta('entrar')">Entrar</button>
         <button type="button" role="tab" id="abaCriar" onclick="modoConta('criar')">Criar conta</button>
@@ -3703,9 +3703,9 @@ function desenharDados(){
     : 'Crie uma senha <span style="font-weight:400">(opcional)</span>';
   const pistaSenha = document.getElementById('dSenhaPista');
   if(pistaSenha) pistaSenha.textContent = exige
-    ? 'Este restaurante pede uma senha para marcar: com ela você vê seus horários e o seu pacote '
-      + 'em qualquer celular. Já tem conta? Toque em Entrar, logo acima.'
-    : 'Com senha, você vê seus horários em qualquer celular e usa os pacotes do restaurante.';
+    ? 'Este restaurante pede uma senha: com ela seus dados ficam guardados em qualquer celular. '
+      + 'Já tem conta? Toque em Entrar, logo acima.'
+    : 'Com senha, seus dados ficam guardados e o próximo pedido sai mais rápido, em qualquer celular.';
   if(window.aplicarIcones && cs) aplicarIcones(cs);
 
   const resumo = `${escapar(nomesEscolhidos())} · ${dataLonga(escolha.data)} às ${hm(escolha.inicio)}`;
@@ -9174,11 +9174,11 @@ function desenharConta(){
     : (criar ? 'Criar conta' : 'Entrar');
   const sub = document.getElementById('contaSub');
   if(sub) sub.textContent = contaDoCadastro
-    ? (criar ? 'Seu cadastro no ' + (salao.nome || 'restaurante') + ', sem precisar marcar horário. '
-             + 'Depois é só agendar por aqui quando quiser.'
+    ? (criar ? 'Seu cadastro no ' + (salao.nome || 'restaurante') + ', sem precisar fazer um pedido agora. '
+             + 'Depois é só pedir por aqui quando quiser.'
              : 'Já tem conta? Entre com ela e o cadastro no ' + (salao.nome || 'restaurante')
              + ' fica feito.')
-    : 'Com a sua conta, você vê seus horários em qualquer celular e usa os pacotes do restaurante.';
+    : 'Com a sua conta, seus dados ficam guardados e o próximo pedido sai mais rápido, em qualquer celular.';
   for(const [id, on] of [['abaEntrar', !criar], ['abaCriar', criar]]){
     const b = document.getElementById(id);
     b.classList.toggle('on', on);

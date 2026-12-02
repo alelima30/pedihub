@@ -128,8 +128,21 @@ const abasDona = await abasDe(pgDona);
    veja as do dia a dia E as da gestão. */
 igual('vê todas as abas do sistema', abasDona.length, await pgDona.evaluate(() => minhasTelas().length));
 verdade('Pedidos, Mesas e Caixa', ['pedidos','mesas','caixa'].every(k => abasDona.includes(k)), JSON.stringify(abasDona));
-verdade('e a gestão: Hoje, Relatórios, Equipe, Meu negócio e Plano',
-  ['hoje','relatorios','equipe','salao','plano'].every(k => abasDona.includes(k)), JSON.stringify(abasDona));
+verdade('e a gestão: Relatórios, Equipe, Meu negócio e Plano',
+  ['relatorios','equipe','salao','plano'].every(k => abasDona.includes(k)), JSON.stringify(abasDona));
+/* A aba Hoje saiu; o resumo do dia (com o faturamento) é a faixa no alto de
+   Pedidos, e só para quem administra. */
+const faixaDe = async pg => {
+  await pg.evaluate(() => { try{ fecharModal(); }catch(e){} irPara('pedidos'); });
+  await pg.waitForTimeout(1500);
+  return pg.evaluate(() => {
+    const f = document.getElementById('pdResumoDia');
+    return f && !f.hidden ? f.innerText.replace(/\s+/g, ' ').trim() : null;
+  });
+};
+const faixaDona = await faixaDe(pgDona);
+verdade('em Pedidos, a dona vê a faixa do dia, com o vendido',
+  !!faixaDona && /vendidos/.test(faixaDona), faixaDona);
 verdade('e nada do salão (agenda, serviços, pacotes, ranking)',
   !['agenda','servicos','pacotes','ranking','procedimentos'].some(k => abasDona.includes(k)), JSON.stringify(abasDona));
 igual('e o papel dela aparece na lateral',
@@ -162,8 +175,9 @@ verdade('trabalha: Pedidos, Mesas, Caixa e Clientes',
 verdade('NÃO vê o Plano nem Meu negócio',
   !abasRecep.includes('plano') && !abasRecep.includes('salao'), JSON.stringify(abasRecep));
 verdade('NÃO vê Equipe', !abasRecep.includes('equipe'), JSON.stringify(abasRecep));
-verdade('NÃO vê Relatórios nem Hoje — faturamento não é assunto do balcão',
-  !abasRecep.includes('relatorios') && !abasRecep.includes('hoje'), JSON.stringify(abasRecep));
+verdade('NÃO vê Relatórios — faturamento não é assunto do balcão',
+  !abasRecep.includes('relatorios'), JSON.stringify(abasRecep));
+igual('nem a faixa do dia em Pedidos', await faixaDe(pgRecep), null);
 verdade('e o BANCO recusa o relatório para ele, não só a tela',
   (await recusa(pgRecep, 'relatorio', { p_salao: SALAO, p_de:'2026-01-01', p_ate:'2026-12-31' })) !== null,
   'o balcão leu o faturamento do restaurante inteiro');
@@ -178,8 +192,9 @@ secao('O garçom');
 const pgGarcom = await abrirPainel(dGarcom, 'garcom');
 const abasGarcom = await abasDe(pgGarcom);
 verdade('vê Pedidos e Mesas', ['pedidos','mesas'].every(k => abasGarcom.includes(k)), JSON.stringify(abasGarcom));
-verdade('NÃO vê Plano, Meu negócio, Equipe, Relatórios nem Hoje',
-  !['plano','salao','equipe','relatorios','hoje'].some(k => abasGarcom.includes(k)), JSON.stringify(abasGarcom));
+verdade('NÃO vê Plano, Meu negócio, Equipe nem Relatórios',
+  !['plano','salao','equipe','relatorios'].some(k => abasGarcom.includes(k)), JSON.stringify(abasGarcom));
+igual('nem a faixa do dia em Pedidos', await faixaDe(pgGarcom), null);
 verdade('NÃO vê a aba Caixa — a gaveta é dinheiro do restaurante inteiro',
   !abasGarcom.includes('caixa'), JSON.stringify(abasGarcom));
 await pgGarcom.evaluate(() => irPara('caixa'));

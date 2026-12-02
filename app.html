@@ -787,7 +787,7 @@ span.ajuda{display:block;margin-top:5px}
       <input id="buscaCliente" placeholder="Buscar por nome ou telefone"
              oninput="pintarClientes()"
              style="padding:8px 11px;border:1px solid var(--borda);border-radius:9px;background:var(--painel);min-width:220px">
-      <button class="btn" onclick="abrirLinkDeCadastro()" title="Link para o cliente se cadastrar sem marcar horário">Link de cadastro</button>
+      <button class="btn" onclick="abrirLinkDeCadastro()" title="Link para o cliente se cadastrar sem precisar fazer um pedido">Link de cadastro</button>
       <button class="btn btn-p" onclick="abrirCliente()">+ Cliente</button>
     </div>
     <div id="listaClientes"></div>
@@ -851,6 +851,8 @@ span.ajuda{display:block;margin-top:5px}
       <button class="btn" onclick="abrirConfigPedidos()">Entrega e pagamento</button>
       <button class="btn btn-p" onclick="abrirNovoPedido()">+ Novo pedido</button>
     </div>
+    <!-- O DIA, num relance: só para quem administra (pintarResumoDia). -->
+    <div class="resumo-dia" id="pdResumoDia" hidden></div>
     <!-- O TEMPO DE ENTREGA, num toque: vale para todos os pedidos e aparece
          para a cliente no link. (pintarTempoEntrega) -->
     <div class="tempo-entrega-barra" id="pdTempoBarra"></div>
@@ -905,15 +907,6 @@ span.ajuda{display:block;margin-top:5px}
     <div class="card" id="cartaoAcessos" style="margin-top:20px"></div>
     <!-- A senha do gerente (93): para cancelar pedido já aceito. -->
     <div class="card" id="cartaoSenhaGerente" style="margin-top:20px;display:none"></div>
-  </section>
-
-  <!-- ══════════ HOJE ══════════ -->
-  <section class="tela" id="tela-hoje">
-    <div class="barra">
-      <span class="dia" id="rotuloHoje"
-            style="min-width:auto;font-size:14px;color:var(--txt2)"></span>
-    </div>
-    <div id="hojeCorpo"></div>
   </section>
 
   <!-- ══════════ DASHBOARD ══════════
@@ -1601,8 +1594,8 @@ function falarNoWhatsapp(agId){
   if(!a) return;
   const num = zapDoCliente(a.clienteId);
   if(!num){
-    alert('Esta ficha não tem telefone.\n\nAbra a ficha da pessoa em Clientes '
-        + 'e cadastre o WhatsApp dela.');
+    alert('Esta ficha não tem telefone.\n\nAbra a ficha do cliente em Clientes '
+        + 'e cadastre o WhatsApp dele.');
     return;
   }
   /* ⚠ AQUI NÃO SE ESCAPA HTML, E É DE PROPÓSITO
@@ -1786,7 +1779,7 @@ function falarComCliente(clienteId){
   const num = zapDoCliente(clienteId);
   if(!num){
     alert('Esta ficha não tem telefone.\n\nClique em Editar e cadastre o '
-        + 'WhatsApp dela.');
+        + 'WhatsApp do cliente.');
     return;
   }
   /* Sem horário nenhum: aqui o dono quer falar com a pessoa por qualquer
@@ -1947,12 +1940,11 @@ const BALCAO  = ['dono','admin','recepcao'];
 const EQUIPE  = ['dono','admin','recepcao','profissional'];
 
 const TELAS = [
-  /* "Hoje" vem antes da Agenda porque é a primeira pergunta do dono ao
-     abrir o sistema — "como está hoje?" — e a Agenda responde outra: "quem
-     vem". É GESTAO pela mesma linha do Relatórios: faturamento e comissão
-     da casa não são assunto da recepção nem de quem atende, e quem barra de
-     verdade é o `e_gestor()` dentro do `painel_hoje()`. */
-  ['hoje',     'Hoje',             'casa',       'Dia a dia', GESTAO],
+  /* A aba "Hoje" saiu ("tem necessidade?", perguntou o dono — e não tinha:
+     os pedidos em andamento estão em Pedidos, o dinheiro no Caixa, o dia
+     fechado nos Relatórios). O que só ela tinha (quanto vendeu, o ticket,
+     ontem, os aniversariantes) virou a faixa do dia no alto de Pedidos,
+     só para quem administra (`pintarResumoDia`). */
   /* Pedidos: só no restaurante (o modo Pedidos do link, 37_pedidos), e
      primeiro da lista — é a tela que ele deixa aberta o dia inteiro. A
      equipe toda vê, como a agenda: quem atende o balcão é quem aceita. */
@@ -2275,7 +2267,7 @@ function ligarViradaDoDia(){
 
    Sobe a cada correção publicada. É o mesmo número do `sw.js`, e é de
    propósito: se os dois discordassem, o carimbo mentiria. */
-const VERSAO_APP = 'v9.c115fe';
+const VERSAO_APP = 'v9.03d9b9';
 
 function recarregarDeVerdade(){
   /* Recarregar com F5 pode devolver a mesma página do cache. Isto derruba o
@@ -2334,6 +2326,40 @@ async function trocarSalao(sid){
   if(!minhasTelas().some(t => t[0] === telaAtual)) return irPara('agenda');
   pintar();
 }
+
+/* ── A SESSÃO TERMINOU NO MEIO DO EXPEDIENTE ──────────────────────────────
+   O dono viu, no Hoje, "Não consegui montar o painel · permission denied for
+   function painel_hoje". A sessão tinha terminado (saiu noutro aparelho, ou
+   noutra aba), o painel continuou aberto, e cada pedido ao banco passou a
+   sair como de um visitante sem login. Pior que a frase técnica: os pedidos
+   novos paravam de chegar, calados.
+
+   O `dados.js` avisa quando a sessão acaba de verdade; aqui a tela inteira
+   fica coberta por um aviso que diz o que houve e leva ao login. Não fecha:
+   atrás dele nada mais funciona. */
+function mostrarSessaoTerminou(motivo){
+  if(!NA_NUVEM || document.getElementById('sessaoFim')) return;
+  const porque = motivo === 'outra_aba'
+    ? 'Você saiu do painel em outra aba ou janela deste aparelho.'
+    : 'Por segurança, o acesso precisa ser renovado de tempos em tempos, e desta vez não deu.';
+  const d = document.createElement('div');
+  d.id = 'sessaoFim';
+  d.className = 'sessao-fim';
+  d.setAttribute('role', 'alertdialog');
+  d.setAttribute('aria-modal', 'true');
+  d.setAttribute('aria-labelledby', 'sessaoFimTitulo');
+  d.innerHTML = `<div class="sessao-fim-caixa">
+      <h2 id="sessaoFimTitulo">Sua sessão terminou</h2>
+      <p>${porque}</p>
+      <p>Seus pedidos e dados continuam guardados. Entre de novo para continuar
+         recebendo os pedidos.</p>
+      <a class="btn btn-p" id="sessaoFimEntrar" href="entrar.html">Entrar de novo</a>
+    </div>`;
+  document.body.appendChild(d);
+  const bt = document.getElementById('sessaoFimEntrar');
+  if(bt) bt.focus();
+}
+window.addEventListener('pedihub:sessao-terminou', e => mostrarSessaoTerminou(e.detail && e.detail.motivo));
 
 /* Sair encerra a sessão no banco antes de trocar de tela. Só apagar o token
    do navegador deixaria o refresh vivo no servidor. */
@@ -5428,8 +5454,8 @@ async function tirarAcesso(perfilId, papel, botao){
   const quem = (acessosDoSalao || []).find(a => a.perfilId === perfilId
                                              && a.papel === papel);
   if(!confirm('Tirar o acesso de ' + ((quem && quem.nome) || 'esta pessoa') + '?\n\n'
-    + 'Ela para de entrar no sistema agora. A ficha dela e os atendimentos '
-    + 'que ela fez continuam no restaurante, isto mexe só no login.')) return;
+    + 'Ela para de entrar no sistema agora. A ficha dela e os pedidos '
+    + 'que ela lançou continuam no restaurante, isto mexe só no login.')) return;
 
   botao.disabled = true;
   try{
@@ -5442,162 +5468,6 @@ async function tirarAcesso(perfilId, papel, botao){
   }
 }
 
-/* ═══════════════════════════════════════════════════════════════════════════
-   HOJE — o painel do dia
-
-   Tudo vem de UMA chamada, `painel_hoje()`, e a tela não recalcula nada.
-
-   Não é preguiça: o faturamento de hoje tem que ser o MESMO número que o
-   Relatórios mostra para este dia, e a única forma de garantir isso é os
-   dois lerem da mesma conta. Dois números com o mesmo nome discordando por
-   um centavo é o defeito que faz o dono parar de confiar no sistema inteiro
-   — e ele estaria certo.
-   ═══════════════════════════════════════════════════════════════════════════ */
-let hojePedido = 0;
-
-async function carregarHoje(){
-  const alvo = document.getElementById('hojeCorpo');
-  if(!alvo) return;
-
-  if(!NA_NUVEM){
-    alvo.innerHTML = '<div class="vazio"><b>O painel do dia precisa do banco</b>'
-      + 'Em demonstração não há faturamento para somar.</div>';
-    return;
-  }
-
-  // O mesmo contador do relatório: clicar duas vezes rápido não pode deixar
-  // a resposta mais VELHA sobrescrever a mais nova na tela.
-  const meu = ++hojePedido;
-  alvo.innerHTML = '<div class="vazio">Somando o dia…</div>';
-  let p;
-  try{
-    // Os pedidos do dia vêm junto (a mesma lista da tela de Pedidos).
-    [p] = await Promise.all([Dados.chamar('painel_hoje', { p_salao: salaoAtual }),
-                             typeof carregarPedidos === 'function' ? carregarPedidos().catch(() => {}) : null]);
-  }catch(e){
-    if(meu !== hojePedido) return;
-    alvo.innerHTML = `<div class="vazio"><b>Não consegui montar o painel</b>${
-      escapar(e.message || '')}</div>`;
-    return;
-  }
-  if(meu !== hojePedido) return;
-  desenharHoje(p);
-}
-
-function desenharHoje(p){
-  const d = p.dinheiro || {};
-  const o = p.ontem || {};
-  const a = p.agenda || {};
-  const k = p.caixa;
-
-  document.getElementById('rotuloHoje').textContent =
-    porExtenso(String(p.dia).slice(0, 10));
-
-  const fat = Number(d.faturamento || 0);
-  const fatOntem = Number(o.faturamento || 0);
-
-  /* A comparação é o que transforma número em informação: R$ 1.200 é ótimo
-     numa terça e ruim num sábado. Sozinho, o número não diz o que fazer. */
-  const comp = fatOntem > 0
-    ? (() => {
-        const v = Math.round(((fat - fatOntem) / fatOntem) * 100);
-        const cor = v >= 0 ? 'var(--ok)' : 'var(--alerta)';
-        return `<span style="color:${cor}">${v >= 0 ? '+' : ''}${v}%</span>`
-             + '<span style="color:var(--txt3)"> que ontem</span>';
-      })()
-    : '<span style="color:var(--txt3)">ontem não houve fechamento</span>';
-
-  /* ── ⚠ O DINHEIRO SÓ FICA AQUI QUANDO NÃO TEM ONDE MAIS MORAR ───────────
-     O faturamento do dia mora no CAIXA, que é a tela cujo assunto é dinheiro
-     e a única que anda no tempo — dá para conferir ontem, o sábado passado.
-     Repetir os mesmos valores aqui criava a terceira faixa de dinheiro do
-     sistema, cada uma com a sua conta, e o dono somando de cabeça para
-     entender por que não batiam.
-
-     Só que a aba Caixa SOME DO MENU quando o restaurante desliga a comanda (ver
-     `minhasTelas()`). Nesse restaurante, tirar o dinheiro daqui o deixaria sem
-     faturamento em lugar nenhum — e ele existe: o gatilho
-     `tg_agend_sem_comanda` faz o atendimento concluído virar dinheiro sem
-     comanda nenhuma.
-
-     Então a regra não é "tirar", é "um lugar só" — e qual lugar depende de o
-     restaurante usar comanda. Com comanda, o Caixa; sem, aqui.
-
-     O "na agenda" fica nos dois casos: é contagem de gente, não de dinheiro,
-     e é o que responde a pergunta que abre esta tela. */
-  /* PediHub: no lugar de "na agenda", os PEDIDOS de hoje (a lista da tela
-     de Pedidos, no dia do restaurante); comissão de profissional não existe. */
-  const fusoHoje = (acharSalao(salaoAtual) || {}).fuso || 'America/Sao_Paulo';
-  const doDia = (pedidosLista || []).filter(x => x.status !== 'cancelado'
-    && instanteParaTela(x.criado_em, fusoHoje).data === String(p.dia).slice(0, 10));
-  const emCurso = (pedidosLista || []).filter(x => !['entregue', 'cancelado'].includes(x.status));
-  const kpiPedidos = `<div class="kpi"><div class="v">${doDia.length}</div>
-        <div class="r">${doDia.length === 1 ? 'pedido hoje' : 'pedidos hoje'}${emCurso.length ? ` · ${emCurso.length} em andamento` : ''}</div></div>`;
-  const soAgenda = `
-    <div class="kpis">
-      ${kpiPedidos}
-    </div>`;
-
-  const kpis = usaComanda() ? soAgenda : `
-    <div class="kpis">
-      <div class="kpi"><div class="v">${real(fat)}</div>
-        <div class="r">faturamento de hoje</div></div>
-      ${kpiPedidos}
-      <div class="kpi"><div class="v">${real(Number(d.ticket || 0))}</div>
-        <div class="r">ticket médio</div></div>
-      <div class="kpi"><div class="v"${Number(p.aReceber) > 0
-          ? ' style="color:var(--alerta)"' : ''}>${real(Number(p.aReceber || 0))}</div>
-        <div class="r">a receber</div></div>
-    </div>
-    <p style="margin:10px 0 18px;font-size:13px">${comp}</p>`;
-
-  /* ⚠ SEM COMANDA, SEM CARTÃO DE GAVETA — e este era o pior dos três lugares
-     para esquecer. A aba Caixa some do menu, mas o cartão do "Hoje" continuava
-     dizendo "Abra em Caixa para ter o que conferir no fim do dia", apontando
-     para uma aba que não existe mais. Todo santo dia, na primeira tela que o
-     dono abre. */
-  const gaveta = !usaComanda() ? '' : k
-    ? `<div class="card" style="margin-bottom:16px">
-         <b>Caixa aberto</b> · esperado na gaveta
-         <b>${real(Number(k.esperado || 0))}</b>
-         <span style="color:var(--txt2);font-size:13px">
-           (abertura ${real(Number(k.valorAbertura || 0))} ·
-            sangrias ${real(Number(k.sangrias || 0))} ·
-            suprimentos ${real(Number(k.suprimentos || 0))})</span>
-       </div>`
-    : `<div class="card" style="margin-bottom:16px">
-         <b>O caixa do dia não está aberto.</b>
-         <span style="color:var(--txt2);font-size:13px">
-           Abra em Caixa para ter o que conferir no fim do dia.</span>
-       </div>`;
-
-  /* ⚠ "QUEM AINDA VEM" COM O CARTÃO DO MÊS. Era uma tabela de hora, nome e
-     profissional — no celular virava três linhas soltas por pessoa, sem
-     status, sem serviço e sem valor, enquanto a lista do dia no mês mostrava
-     tudo isso. "Tem que deixar igual o mensal": agora é o mesmo cartão
-     (`cartaoDoDia`), dos atendimentos de hoje que ainda não terminaram, na
-     hora do restaurante. Tocar abre a ficha; o pendente tem o Confirmar ali. */
-  /* PediHub: no lugar de "Quem ainda vem" (era a agenda do salão), o que está
-     em andamento agora — e o atalho para a tela de Pedidos. */
-  const conta = st => emCurso.filter(x => st.includes(x.status)).length;
-  const prox = emCurso.length
-    ? `<div class="card" id="hojeAndamento" style="margin-top:18px">
-         <b>Em andamento agora</b>
-         <div class="kpis" style="margin:10px 0">
-           <div class="kpi"><div class="v"${conta(['recebido']) ? ' style="color:var(--alerta)"' : ''}>${conta(['recebido'])}</div><div class="r">novos (esperando aceitar)</div></div>
-           <div class="kpi"><div class="v">${conta(['em_preparo'])}</div><div class="r">em preparo</div></div>
-           <div class="kpi"><div class="v">${conta(['saiu', 'pronto'])}</div><div class="r">a caminho / prontos</div></div>
-         </div>
-         <button class="btn btn-p" onclick="irPara('pedidos')">Ver os pedidos</button>
-       </div>`
-    : `<div class="vazio" id="hojeAndamento" style="margin-top:18px"><b>Nenhum pedido em andamento</b>
-         Os pedidos novos chegam na tela de Pedidos, com som.
-         <div style="margin-top:10px"><button class="btn" onclick="irPara('pedidos')">Abrir Pedidos</button></div></div>`;
-
-  const alvoHoje = document.getElementById('hojeCorpo');
-  alvoHoje.innerHTML = kpis + gaveta + blocoNiverHoje() + prox;
-  if(window.aplicarIcones) aplicarIcones(alvoHoje);
-}
 
 /* A hora no fuso do RESTAURANTE, e é por isso que o `painel_hoje()` devolve o
    `fuso` junto — não é enfeite do jsonb.
@@ -5883,18 +5753,6 @@ function linhaNiver(x){
   </div>`;
 }
 
-/* O cartão do Hoje: só aparece quando ALGUÉM faz aniversário hoje. Um cartão
-   dizendo "ninguém faz aniversário" todo santo dia, na primeira tela que o
-   dono abre, é ruído — e ruído diário é o que ensina a não olhar. */
-function blocoNiverHoje(){
-  const hoje0 = aniversariantes(0);
-  if(!hoje0.length) return '';
-  return `<div class="card" id="niverHoje" style="margin-bottom:16px">
-    <h3 class="niver-titulo"><span data-ico="presente"></span>
-      ${hoje0.length === 1 ? 'Aniversário hoje' : 'Aniversários hoje'}</h3>
-    ${hoje0.map(linhaNiver).join('')}
-  </div>`;
-}
 
 /* O cartão do Dashboard: hoje e os próximos sete dias. Este fica mesmo
    vazio — foi o dono que o ligou, e sumir seria pior que dizer "ninguém".
@@ -5924,8 +5782,8 @@ function dashAniversarios(){
 function darParabens(clienteId){
   const num = zapDoCliente(clienteId);
   if(!num){
-    alert('Esta ficha não tem telefone.\n\nAbra a ficha da pessoa em Clientes '
-        + 'e cadastre o WhatsApp dela.');
+    alert('Esta ficha não tem telefone.\n\nAbra a ficha do cliente em Clientes '
+        + 'e cadastre o WhatsApp dele.');
     return;
   }
   mandarRecado(num, 'aniversario', JSON.stringify({
@@ -6828,7 +6686,7 @@ function desenharRanking(r){
         ${rkNumero('vieram mais de uma vez', z.maisDeUmaVez, 'no período', '')}
       </div>
       ${!meu && z.cadastrosPeloLink ? `<p class="secao-sub" style="margin-top:10px">E <b>${rkPlural(z.cadastrosPeloLink, 'pessoa se cadastrou', 'pessoas se cadastraram')}</b>
-        pelo link sem marcar horário.</p>` : ''}
+        pelo link de cadastro, sem fazer pedido.</p>` : ''}
     </div>`;
 
   const L = r.link;
@@ -11298,7 +11156,6 @@ function pintar(){
   if(telaAtual === 'pacotes')  pintarPacotes();
   if(telaAtual === 'cupons')   pintarCupons();
   if(telaAtual === 'equipe')   pintarEquipe();
-  if(telaAtual === 'hoje')     carregarHoje();
   /* `carregarGaveta()` ANTES do `pintarCaixa()`, e não só depois de mexer
      na gaveta.
 
@@ -23479,12 +23336,12 @@ function linkDeCadastro(){ return pdLinkDoSalao() + '&cadastro=1'; }
 function abrirLinkDeCadastro(){
   const link = linkDeCadastro();
   abrirModal('Link de cadastro', `
-    <p style="margin:0 0 10px">Mande este link para o cliente se cadastrar <b>sem marcar horário</b>.
-      A ficha dela aparece aqui em Clientes com a marca
-      <span class="tag t-conc">cadastrou pelo link</span>, e você pode colocá-la num pacote.</p>
+    <p style="margin:0 0 10px">Mande este link para o cliente se cadastrar <b>sem precisar fazer um pedido</b>.
+      A ficha dele aparece aqui em Clientes com a marca
+      <span class="tag t-conc">cadastrou pelo link</span>, com o WhatsApp e a data de aniversário.</p>
     <input id="linkCadastro" readonly value="${escapar(link)}" aria-label="Link de cadastro"
            style="width:100%;margin:4px 0 10px" onclick="this.select()">
-    <p style="margin:0;font-size:13px;color:var(--txt2)">Se o WhatsApp dela já estiver numa ficha daqui,
+    <p style="margin:0;font-size:13px;color:var(--txt2)">Se o WhatsApp dele já estiver numa ficha daqui,
       com o mesmo nome, o cadastro é ligado a essa ficha, sem duplicar. Cada cadastro conta
       como cliente no limite do seu plano.${NA_NUVEM ? ''
         : ' Na demonstração o link abre o restaurante de exemplo, sem criar conta.'}</p>`,
@@ -25286,9 +25143,70 @@ function caixaZapDoPedido(p){
   </div>`;
 }
 
+/* ── A FAIXA DO DIA, NO ALTO DE PEDIDOS ───────────────────────────────────
+   Era a aba "Hoje". Quem administra deixa Pedidos aberto o dia inteiro e não
+   precisava trocar de aba para saber como vai o dia: agora está aqui, numa
+   linha, e só para dono e quem administra (o atendente não vê o faturamento,
+   e quem barra de verdade é o `e_gestor()` dentro do `painel_hoje()`).
+
+   O DINHEIRO vem do `painel_hoje()`, e não de somar os cartões da tela: é a
+   mesma conta do Caixa e dos Relatórios (o pedido entregue vira venda
+   fechada, 65). Dois "vendido hoje" diferentes fariam o dono desconfiar do
+   sistema inteiro.
+
+   ONTEM vai em reais, não em porcentagem: às três da tarde, "−60% que ontem"
+   compararia meio dia com um dia inteiro e assustaria à toa.
+
+   O banco é consultado no máximo uma vez por minuto (a lista de pedidos se
+   atualiza a cada 20 s, e o faturamento não precisa disso). */
+let resumoDia = null, resumoDiaEm = 0, resumoDiaBuscando = null;
+function buscarResumoDia(forcar){
+  if(!NA_NUVEM || !souGestor() || resumoDiaBuscando) return;
+  if(!forcar && resumoDia && resumoDia.salao === salaoAtual && Date.now() - resumoDiaEm < 60000) return;
+  const salao = salaoAtual;
+  resumoDiaBuscando = Dados.chamar('painel_hoje', { p_salao: salao })
+    .then(p => { resumoDia = Object.assign({}, p, { salao }); resumoDiaEm = Date.now(); })
+    .catch(e => { console.warn('[PediHub] a faixa do dia ficou sem o dinheiro:', e.message); })
+    .finally(() => { resumoDiaBuscando = null; if(telaAtual === 'pedidos') pintarResumoDia(); });
+}
+function pintarResumoDia(){
+  const el = document.getElementById('pdResumoDia');
+  if(!el) return;
+  if(!NA_NUVEM || !souGestor()){ el.hidden = true; el.innerHTML = ''; return; }
+  const fuso = (acharSalao(salaoAtual) || {}).fuso || 'America/Sao_Paulo';
+  const p = resumoDia && resumoDia.salao === salaoAtual ? resumoDia : null;
+  const dia = p ? String(p.dia).slice(0, 10) : hoje();
+  const item = (html, cls) => `<span class="rd-item${cls ? ' ' + cls : ''}">${html}</span>`;
+  const partes = [];
+  // A lista ainda não chegou (ou o restaurante não recebe pedido pelo link): sem contagem.
+  if(Array.isArray(pedidosLista)){
+    const doDia = pedidosLista.filter(x => x.status !== 'cancelado'
+      && instanteParaTela(x.criado_em, fuso).data === dia);
+    partes.push(item(`<b>${doDia.length}</b> ${doDia.length === 1 ? 'pedido hoje' : 'pedidos hoje'}`, 'rd-pedidos'));
+  }
+  if(p){
+    const d = p.dinheiro || {};
+    const fat = Number(d.faturamento || 0), ontem = Number((p.ontem || {}).faturamento || 0);
+    partes.push(item(`<b>${real(fat)}</b> vendidos`, 'rd-vendido'));
+    if(Number(d.ticket) > 0) partes.push(item(`ticket médio <b>${real(Number(d.ticket))}</b>`));
+    partes.push(item(ontem > 0 ? `ontem <b>${real(ontem)}</b> no dia todo` : 'ontem sem vendas', 'rd-ontem'));
+    if(Number(p.aReceber) > 0) partes.push(item(`<b>${real(Number(p.aReceber))}</b> a receber`, 'rd-receber'));
+  }
+  let niver = 0;
+  try{ niver = aniversariantes(0).length; }catch(e){ niver = 0; }
+  if(niver) partes.push(`<button type="button" class="rd-item rd-niver" onclick="abrirNiverDeHoje()">`
+    + `<b>${niver}</b> ${niver === 1 ? 'aniversariante' : 'aniversariantes'} hoje</button>`);
+  el.innerHTML = partes.join('<span class="rd-sep" aria-hidden="true">·</span>');
+  el.hidden = !partes.length;
+}
+
+function abrirNiverDeHoje(){ niverPeriodo = 'hoje'; irPara('aniversarios'); }
+
 function desenharPedidos(){
   const alvo = document.getElementById('listaPedidos');
   if(!alvo) return;
+  pintarResumoDia();
+  buscarResumoDia();
   const c = cfgPedidosDoSalao();
   const chave = document.getElementById('pdRecebendo');
   if(chave) chave.checked = c.aceitando;
@@ -25559,6 +25477,8 @@ async function mudarPedidoAgora(id, status){
     if(lp) lp.status = status;
     conferirAlarme();
     pintarSeloDePedidos();
+    // Entregue vira venda (65): a faixa do dia busca o valor novo na hora.
+    if(status === 'entregue' || status === 'cancelado') resumoDiaEm = 0;
   }
   await carregarPedidos();
 }
@@ -26289,7 +26209,7 @@ function mostrarQuemEstaLogado(){
       }
       if(bd.semSessao){
         semSalao(
-          '<b>Entre para ver sua agenda</b>'
+          '<b>Entre para abrir o painel</b>'
           + 'Ainda não tem conta? <a class="link" href="criar.html">'
           + 'Crie a sua em 2 minutos</a>.');
         document.getElementById('abas').innerHTML = '';
@@ -26368,7 +26288,7 @@ function mostrarQuemEstaLogado(){
     const d = document.createElement('div');
     d.id = 'carregando';
     d.className = 'carregando';
-    d.innerHTML = '<div class="roda"></div><span>Carregando sua agenda…</span>';
+    d.innerHTML = '<div class="roda"></div><span>Carregando o painel…</span>';
     document.querySelector('.corpo').appendChild(d);
   }
 

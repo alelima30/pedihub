@@ -406,47 +406,45 @@ verdade('a tela volta a oferecer abrir o caixa',
 /* ═══════════════════════════════════════════════════════════════════════════
    6) O PAINEL DO DIA
    ═══════════════════════════════════════════════════════════════════════════ */
-secao('6) A aba Hoje');
+secao('6) A faixa do dia, em Pedidos (era a aba Hoje)');
 
-await irPara('hoje');
-const hoje = await p.textContent('#hojeCorpo');
+/* A aba Hoje saiu do menu ("tem necessidade?" — não tinha: o andamento está
+   em Pedidos, o dinheiro no Caixa, o dia fechado nos Relatórios). O que só
+   ela mostrava virou uma faixa no alto de Pedidos, para quem administra.
 
-verdade('o painel abre sem erro', !/Não consegui montar/.test(hoje),
-  hoje.slice(0, 180));
+   A regra que esta parte guardava continua, com outra cara: o dinheiro do
+   dia pode aparecer em dois lugares, mas nunca com DUAS CONTAS. O "vendidos"
+   da faixa vem do `painel_hoje()`, e tem que dar o mesmo número que o
+   faturamento do Caixa. */
+verdade('a aba Hoje não está mais no menu',
+  !(await p.evaluate(() => !!document.querySelector('#abas .aba[data-chave="hoje"]'))));
+await irPara('pedidos');
+await p.waitForFunction(() => {
+  const f = document.getElementById('pdResumoDia');
+  return f && !f.hidden && f.querySelector('.rd-vendido');
+}, null, { timeout: 15000 }).catch(() => {});
+const faixa = await p.evaluate(() => {
+  const f = document.getElementById('pdResumoDia');
+  return { texto: f && !f.hidden ? f.innerText.replace(/\s+/g, ' ').trim() : '',
+           vendido: ((f && f.querySelector('.rd-vendido b')) || {}).textContent || null };
+});
+console.log('      ' + faixa.texto);
+verdade('a faixa aparece para a dona, sem erro', !!faixa.vendido && !/Não consegui/.test(faixa.texto),
+  faixa.texto.slice(0, 200));
+verdade('e diz quantos pedidos hoje', /pedidos? hoje/.test(faixa.texto), faixa.texto.slice(0, 200));
 
-/* ⚠ ESTA LINHA COBRAVA "faturamento de hoje" AQUI, E AGORA COBRA O
-   CONTRÁRIO.
-
-   O sistema tinha três faixas somando o mesmo dia — esta, a da grade da
-   agenda e a do Caixa —, cada uma com a sua conta, e o dono somando de
-   cabeça para entender por que não batiam. O dinheiro do dia passou a morar
-   num lugar só: o Caixa, que é a tela cujo assunto É dinheiro e a única que
-   anda no tempo (dá para conferir ontem, o sábado passado).
-
-   O "na agenda" fica: é contagem de gente, não de dinheiro, e é o que
-   responde a pergunta que faz alguém abrir esta tela de manhã.
-
-   ⚠ E ISSO VALE PORQUE ESTE RESTAURANTE USA COMANDA. Num restaurante que desligou a
-   comanda a aba Caixa some do menu, e aí o dinheiro volta a ficar aqui —
-   senão não teria onde aparecer. Quem mede esse outro caso é o
-   `sem-comanda-tela.test.mjs`. */
-verdade('o dinheiro NÃO se repete aqui — ele mora no Caixa',
-  !/faturamento de hoje/.test(hoje) && !/ticket médio/.test(hoje),
-  hoje.slice(0, 200));
-verdade('mas quantos pedidos hoje continua, que é a pergunta desta tela',
-  /pedidos? hoje/.test(hoje) && !/na agenda/.test(hoje), hoje.slice(0, 200));
-verdade('e diz que o caixa foi fechado', /não está aberto/.test(hoje),
-  hoje.slice(0, 200));
-
-/* O faturamento tem que estar do outro lado — senão esta suíte estaria
-   comemorando um número que sumiu do sistema em vez de um número que mudou
-   de lugar. */
 await irPara('caixa');
 const noCaixa = await p.textContent('#tela-caixa');
 verdade('e o Caixa é quem mostra o faturamento e o ticket — sem comissão nem "previsto na agenda"',
   /faturamento/i.test(noCaixa) && /ticket médio/i.test(noCaixa)
   && !/previsto na agenda/i.test(noCaixa) && !/comissões/i.test(noCaixa),
   noCaixa.slice(0, 260));
+const fatNoCaixa = await p.evaluate(() => {
+  const k = [...document.querySelectorAll('#kpisCaixa .kpi')].find(x => /faturamento/i.test(x.innerText));
+  return k ? k.querySelector('.v').textContent.trim() : null;
+});
+verdade('o "vendidos" da faixa é o MESMO número do faturamento do Caixa',
+  !!faixa.vendido && faixa.vendido === fatNoCaixa, `faixa ${faixa.vendido}, Caixa ${fatNoCaixa}`);
 
 /* PediHub: saíram as partes 7 e 8 (as regras de comissão e o preço por
    profissional, em Serviços) — eram do salão. */

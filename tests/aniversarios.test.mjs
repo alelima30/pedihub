@@ -190,37 +190,48 @@ const semAno = await p.evaluate(() => {
 igual('ano 1900: entra no aviso, mas sem idade inventada', semAno, [[null, false]]);
 
 /* ══════════════════════════════════════════════════════════════════════════
-   2 — A TELA HOJE
+   2 — A FAIXA DO DIA, EM PEDIDOS
+   A aba "Hoje" saiu do menu. O lembrete foi para a faixa do dia, no alto de
+   Pedidos (a tela que fica aberta o dia todo), e o toque nele abre
+   Aniversariantes já em "Hoje", com o botão de parabéns.
    ══════════════════════════════════════════════════════════════════════════ */
-secao('O cartão na tela Hoje');
+secao('O lembrete na faixa do dia, em Pedidos');
 
-await abrirAba('hoje', 'hojeCorpo');
-if(process.env.PRINT){
-  await p.evaluate(() => document.getElementById('niverHoje').scrollIntoView({block:'center'}));
-  await p.screenshot({ path: process.env.PRINT + '/niver-hoje.png' });
-}
-const naHoje = await p.evaluate(() => {
-  const c = document.getElementById('niverHoje');
-  return c ? { titulo: c.querySelector('h3').innerText.trim(),
-               linhas: [...c.querySelectorAll('.niver-linha')].map(l => l.innerText.replace(/\s+/g, ' ').trim()),
-               botoes: c.querySelectorAll('.niver-linha .btn').length,
-               icone: !!c.querySelector('h3 svg, h3 [data-ico]') } : null;
+igual('a aba Hoje não está mais no menu',
+  await p.evaluate(() => !!document.querySelector('#abas .aba[data-chave="hoje"]')), false);
+await p.evaluate(() => { try{ fecharModal(); }catch(e){} irPara('pedidos'); });
+await p.waitForFunction(() => {
+  const f = document.getElementById('pdResumoDia');
+  return f && !f.hidden && /aniversariantes? hoje/.test(f.innerText);
+}, null, { timeout: 15000 }).catch(() => {});
+const faixa = await p.evaluate(() => {
+  const f = document.getElementById('pdResumoDia');
+  return f && !f.hidden ? f.innerText.replace(/\s+/g, ' ').trim() : null;
 });
-console.log('      ' + JSON.stringify(naHoje));
-verdade('aparece o cartão de aniversário', !!naHoje, 'o cartão não apareceu na tela Hoje');
-if(naHoje){
-  igual('no plural, porque são duas', naHoje.titulo, 'Aniversários hoje');
-  igual('com as duas de hoje e só elas', naHoje.linhas.length, 2);
-  verdade('com o nome e a idade',
-    /Bia Souza/.test(naHoje.linhas[0]) && /faz 30 anos/.test(naHoje.linhas[0]), naHoje.linhas[0]);
-  igual('e um botão de parabéns em cada uma', naHoje.botoes, 2);
-  verdade('quem faz amanhã não entra no Hoje',
-    !naHoje.linhas.some(l => /Carla/.test(l)));
-}
+console.log('      ' + faixa);
+verdade('a faixa lembra as duas de hoje', /\b2 aniversariantes hoje/.test(faixa || ''), faixa);
+if(process.env.PRINT) await p.screenshot({ path: process.env.PRINT + '/niver-faixa.png' });
+
+await p.click('#pdResumoDia .rd-niver');
+await p.waitForTimeout(700);
+const naAba = await p.evaluate(() => ({
+  tela: telaAtual, periodo: niverPeriodo,
+  linhas: [...document.querySelectorAll('#listaNiver .niver-linha')].map(l => l.innerText.replace(/\s+/g, ' ').trim()),
+  botoes: document.querySelectorAll('#listaNiver .niver-linha .btn[onclick*="darParabens"]').length,
+}));
+console.log('      ' + JSON.stringify(naAba));
+igual('o toque abre Aniversariantes, já em Hoje', [naAba.tela, naAba.periodo], ['aniversarios', 'hoje']);
+igual('com as duas de hoje e só elas', naAba.linhas.length, 2);
+verdade('com o nome e a idade',
+  naAba.linhas.some(l => /Bia Souza/.test(l) && /faz 30 anos/.test(l)), JSON.stringify(naAba.linhas));
+igual('e um botão de parabéns em cada uma', naAba.botoes, 2);
+verdade('quem faz amanhã não entra no Hoje', !naAba.linhas.some(l => /Carla/.test(l)));
+
+const botaoDe = nome => `#listaNiver .niver-linha:has-text("${nome}") .btn[onclick*="darParabens"]`;
 
 // O botão abre o WhatsApp do restaurante com o recado de parabéns.
 await p.evaluate(() => { window.__abertos.length = 0; });
-await p.click('#niverHoje .niver-linha:first-of-type .btn');
+await p.click(botaoDe('Bia Souza'));
 await p.waitForTimeout(300);
 const aberto = await p.evaluate(() => window.__abertos.slice());
 console.log('      ' + (aberto[0] || '(nada)').slice(0, 140));
@@ -238,20 +249,22 @@ verdade('e sem passar pela janela de escolher recado',
 // Ficha sem telefone: avisa, e não abre conversa nenhuma.
 dialogos.length = 0;
 await p.evaluate(() => { window.__abertos.length = 0; });
-await p.click('#niverHoje .niver-linha:nth-of-type(2) .btn');
+await p.click(botaoDe('Gabi Lima'));
 await p.waitForTimeout(300);
 verdade('ficha sem telefone avisa o que fazer',
   dialogos.some(m => /não tem telefone/.test(m)), JSON.stringify(dialogos));
 igual('e não abre WhatsApp nenhum', await p.evaluate(() => window.__abertos.length), 0);
 
-// Dia sem aniversariante: o cartão nem aparece.
-igual('dia sem ninguém: o Hoje não ganha cartão vazio', await p.evaluate(() => {
+// Dia sem aniversariante: a faixa não ganha lembrete vazio.
+igual('dia sem ninguém: a faixa não fala de aniversário', await p.evaluate(() => {
   const original = window.hoje;
   window.hoje = () => '2026-01-01';
-  const r = blocoNiverHoje();
+  pintarResumoDia();
+  const r = /aniversariante/.test(document.getElementById('pdResumoDia').innerText);
   window.hoje = original;
+  pintarResumoDia();
   return r;
-}), '');
+}), false);
 
 /* ══════════════════════════════════════════════════════════════════════════
    3 — O DASHBOARD
