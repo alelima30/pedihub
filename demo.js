@@ -160,7 +160,7 @@ function semear(){
       {codigo:'trial',      nome:'Teste grátis', maxProfissionais:2,  precoMes:0,
        recursos:{loja:true, caixa:true, relatorios:true, cupons:true, aparencia:true,
                  crediario:true, mensagens_mes:100}},
-      {codigo:'individual', nome:'Essencial',    maxProfissionais:3,  precoMes:97,
+      {codigo:'individual', nome:'Essencial',    maxProfissionais:3,  precoMes:129.90,
        recursos:{loja:true, caixa:true, relatorios:true, cupons:true, aparencia:true,
                  crediario:false, mensagens_mes:0, pedidos_faixa:1000}},
       {codigo:'duo',        nome:'Avançado',     maxProfissionais:3,  precoMes:197,

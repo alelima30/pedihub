@@ -58,7 +58,7 @@ update public.planos set
  where codigo = 'gratuito';
 
 update public.planos set
-  nome = 'Essencial', preco_mes = 97.00, ordem = 2, ativo = true,
+  nome = 'Essencial', preco_mes = 129.90, ordem = 2, ativo = true,
   recursos = (recursos - 'pedidos_mes') || jsonb_build_object(
     'loja', true, 'max_produtos', 1000, 'max_clientes', 20000,
     'caixa', true, 'relatorios', true, 'cupons', true, 'pacotes', false,

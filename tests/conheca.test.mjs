@@ -7,7 +7,7 @@
    É para onde vai o anúncio pago. O que tem de valer:
      1. a promessa num título só, e o que se vê ao compartilhar no WhatsApp e
         no Instagram (título, descrição e a imagem, que existe no site);
-     2. os planos do PediHub (R$ 97 e R$ 147), e nada do AgendaPro
+     2. os planos do PediHub (Essencial R$ 129,90), e nada do AgendaPro
         (agenda, salão, barbearia, plano Básico);
      3. todo "Criar conta" leva ao cadastro — e LEVA A ORIGEM DO ANÚNCIO
         (utm_*, fbclid): o anúncio do Instagram chega no cadastro como
@@ -70,7 +70,7 @@ secao('1. A promessa, e o que aparece ao compartilhar');
     quem: c.querySelector('.quem').textContent.replace(/\s+/g, ' ').trim() })));
   igual('os cinco planos, pelo porte', cartoes.map(c => c.nome), ['Grátis', 'Essencial', 'Avançado', 'Grande', 'Rede']);
   igual('com os preços', cartoes.map(c => c.preco),
-    ['R$ 0', 'R$ 97 /mês', 'R$ 197 /mês', 'R$ 397 /mês', 'a partir de R$ 797 /mês']);
+    ['R$ 0', 'R$ 129,90 /mês', 'R$ 197 /mês', 'R$ 397 /mês', 'a partir de R$ 797 /mês']);
   verdade('e as faixas de pedidos por mês', /1\.000 pedidos/.test(cartoes[1].quem) && /3\.000 pedidos/.test(cartoes[2].quem)
     && /10\.000 pedidos/.test(cartoes[3].quem) && /Mais de 10\.000/.test(cartoes[4].quem), JSON.stringify(cartoes));
   verdade('"passou da faixa, nada trava", com tudo liberado em todos os pagos',

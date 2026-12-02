@@ -23760,7 +23760,7 @@ update public.planos set
  where codigo = 'gratuito';
 
 update public.planos set
-  nome = 'Essencial', preco_mes = 97.00, ordem = 2, ativo = true,
+  nome = 'Essencial', preco_mes = 129.90, ordem = 2, ativo = true,
   recursos = (recursos - 'pedidos_mes') || jsonb_build_object(
     'loja', true, 'max_produtos', 1000, 'max_clientes', 20000,
     'caixa', true, 'relatorios', true, 'cupons', true, 'pacotes', false,
@@ -29702,7 +29702,7 @@ grant execute on function public.cliente_para_pedido(uuid, text) to authenticate
 -- por mês e para quem faz 30.000. Agora o plano é pelo PORTE:
 --
 --   Grátis     R$ 0     até 50 pedidos por mês (passou, o link para: 66)
---   Essencial  R$ 97    até 1.000 pedidos por mês   (uns 33 por dia)
+--   Essencial  R$ 129,90 até 1.000 pedidos por mês   (uns 33 por dia; era R$ 97 até 02/12/2026)
 --   Avançado   R$ 197   até 3.000                   (uns 100 por dia)
 --   Grande     R$ 397   até 10.000                  (uns 330 por dia)
 --   Rede       R$ 797   acima disso (a partir de; sob medida pelo preço especial)
@@ -29746,7 +29746,7 @@ update public.planos e
  where e.codigo = 'individual' and t.codigo = 'time';
 
 update public.planos set
-  nome = 'Essencial', preco_mes = 97.00, ordem = 2, ativo = true,
+  nome = 'Essencial', preco_mes = 129.90, ordem = 2, ativo = true,
   recursos = recursos || jsonb_build_object('pedidos_faixa', 1000)
  where codigo = 'individual';
 

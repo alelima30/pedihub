@@ -5,7 +5,7 @@
 -- correto para todo tipo de restaurante." Instala os planos do restaurante
 -- (66 e 88) por cima dos do salão e confere:
 --
---   1. a vitrine: Grátis, Teste, Essencial R$ 97, Avançado R$ 197, Grande
+--   1. a vitrine: Grátis, Teste, Essencial R$ 129,90, Avançado R$ 197, Grande
 --      R$ 397 e Rede R$ 797; o Profissional fora da venda; e o PRECOS.sql
 --      diz o mesmo preço (senão a próxima colagem volta o antigo);
 --   2. as faixas (1.000, 3.000, 10.000 e a Rede sem faixa), e os planos pagos
@@ -70,7 +70,7 @@ $$;
 \echo '1. A vitrine'
 select t_texto('os planos à venda, na ordem',
   (select string_agg(nome || ' ' || preco_mes, ' | ' order by ordem, codigo) from public.planos where ativo),
-  'Grátis 0.00 | Teste grátis 0.00 | Essencial 97.00 | Avançado 197.00 | Grande 397.00 | Rede 797.00');
+  'Grátis 0.00 | Teste grátis 0.00 | Essencial 129.90 | Avançado 197.00 | Grande 397.00 | Rede 797.00');
 select t_falso('o Profissional saiu da venda',
   (select ativo from public.planos where codigo = 'time'));
 \o /dev/null
@@ -78,7 +78,7 @@ select t_falso('o Profissional saiu da venda',
 \o
 select t_texto('o PRECOS.sql diz o mesmo preço do 66 e do 88',
   (select string_agg(nome || ' ' || preco_mes, ' | ' order by ordem, codigo) from public.planos where ativo),
-  'Grátis 0.00 | Teste grátis 0.00 | Essencial 97.00 | Avançado 197.00 | Grande 397.00 | Rede 797.00');
+  'Grátis 0.00 | Teste grátis 0.00 | Essencial 129.90 | Avançado 197.00 | Grande 397.00 | Rede 797.00');
 
 \echo ''
 \echo '2. As faixas, e o resto igual'

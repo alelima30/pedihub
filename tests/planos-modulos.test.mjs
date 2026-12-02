@@ -8,7 +8,7 @@
      Grátis        até 50 pedidos no mês pelo link, 40 itens no cardápio,
                    300 clientes; sem caixa, relatórios, cupons, aparência e
                    mensagens; o link sai simples (com o selo)
-     Essencial     R$ 97 — tudo, sem mensagens automáticas (o Crediário, à parte)
+     Essencial     R$ 129,90 — tudo, sem mensagens automáticas (o Crediário, à parte)
      Profissional  R$ 147 — o Essencial + 1.000 mensagens; na tela, "em breve"
                    até o WhatsApp automático ficar pronto
      Os planos que vieram do AgendaPro (Básico, Dupla, Equipe, Restaurante)
@@ -88,9 +88,9 @@ async function montar(nome, plano){
 secao('0) Os planos');
 const pl = Object.fromEntries((await banco.query(
   `select codigo, preco_mes, recursos, ativo from public.planos`)).rows.map(r => [r.codigo, r]));
-igual('à venda, pelo porte (88): Grátis, Essencial 97, Avançado 197, Grande 397 e Rede 797',
+igual('à venda, pelo porte (88): Grátis, Essencial 129,90, Avançado 197, Grande 397 e Rede 797',
   Object.values(pl).filter(p => p.ativo && p.codigo !== 'trial').map(p => p.codigo + ' ' + Number(p.preco_mes)).sort(),
-  ['duo 197', 'equipe 397', 'gratuito 0', 'individual 97', 'salao 797']);
+  ['duo 197', 'equipe 397', 'gratuito 0', 'individual 129.9', 'salao 797']);
 igual('as faixas de pedidos por mês: 1.000, 3.000, 10.000 e a Rede sem faixa',
   ['individual', 'duo', 'equipe', 'salao'].map(k => pl[k].recursos.pedidos_faixa ?? null), [1000, 3000, 10000, null]);
 igual('fora da venda: o Básico do AgendaPro e o Profissional (o WhatsApp virou pacote)',
@@ -243,8 +243,8 @@ await pg1.evaluate(() => irPara('plano'));
 await pg1.waitForFunction(() => /EM BREVE/.test((document.getElementById('tela-plano') || {}).innerText || ''), null, { timeout: 8000 }).catch(() => {});
 await pg1.waitForTimeout(800);   // a faixa chega do banco e redesenha
 const planoTxt = await pg1.evaluate(() => (document.getElementById('tela-plano') || {}).innerText || '');
-verdade('tela do Plano: o Essencial recomendado, a R$ 97,00',
-  /PLANO RECOMENDADO\s*Essencial/.test(planoTxt) && /97,00/.test(planoTxt), planoTxt.slice(0, 400));
+verdade('tela do Plano: o Essencial recomendado, a R$ 129,90',
+  /PLANO RECOMENDADO\s*Essencial/.test(planoTxt) && /129,90/.test(planoTxt), planoTxt.slice(0, 400));
 verdade('e o WhatsApp automático "em breve", em pacotes, sem botão de assinar',
   /EM BREVE\s*WhatsApp automático/.test(planoTxt) && /1\.000 mensagens por R\$\s?69,00/.test(planoTxt)
   && await pg1.evaluate(() => !document.querySelector('#whatsEmBreve button')), planoTxt.slice(0, 900));

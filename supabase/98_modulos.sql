@@ -10910,7 +10910,7 @@ update public.planos set
     'mensagens_mes', 0, 'lembrete_whatsapp', false)
  where codigo = 'gratuito';
 update public.planos set
-  nome = 'Essencial', preco_mes = 97.00, ordem = 2, ativo = true,
+  nome = 'Essencial', preco_mes = 129.90, ordem = 2, ativo = true,
   recursos = (recursos - 'pedidos_mes') || jsonb_build_object(
     'loja', true, 'max_produtos', 1000, 'max_clientes', 20000,
     'caixa', true, 'relatorios', true, 'cupons', true, 'pacotes', false,
@@ -15363,7 +15363,7 @@ update public.planos e
   from public.planos t
  where e.codigo = 'individual' and t.codigo = 'time';
 update public.planos set
-  nome = 'Essencial', preco_mes = 97.00, ordem = 2, ativo = true,
+  nome = 'Essencial', preco_mes = 129.90, ordem = 2, ativo = true,
   recursos = recursos || jsonb_build_object('pedidos_faixa', 1000)
  where codigo = 'individual';
 update public.planos p set
