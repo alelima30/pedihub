@@ -245,7 +245,7 @@ console.log('\nO último módulo a reescrever a vitrine() não perdeu chave nenh
      `99_remendo` são montados por script a partir destes, e conferir a cópia
      em vez do original esconderia justamente um script desatualizado. */
   const modulos = fs.readdirSync(dir)
-    .filter(f => /^(?!00_)\d\d_.*\.sql$/.test(f) && !/^9\d_/.test(f))
+    .filter(f => /^(?!00_)\d\d_.*\.sql$/.test(f) && !/^9[89]_/.test(f))
     .sort();
   const reescrevem = modulos.filter(
     f => /create or replace function public\.vitrine\b/.test(
@@ -515,7 +515,7 @@ console.log('\nFunção definida em mais de um módulo: qual versão viaja');
 {
   const dir = path.join(RAIZ, 'supabase');
   const mods = fs.readdirSync(dir)
-    .filter(f => /^(?!00_)\d\d_.*\.sql$/.test(f) && !/^9\d_/.test(f)).sort();
+    .filter(f => /^(?!00_)\d\d_.*\.sql$/.test(f) && !/^9[89]_/.test(f)).sort();
 
   // nome da função -> módulos que a definem, em ordem de instalação
   const onde = new Map();
@@ -617,7 +617,7 @@ console.log('\nO remendo traz tudo o que chama');
       .map(m => m[1]).filter(n => !definidas.has(n)));
 
     const mods = fs.readdirSync(dir)
-      .filter(f => /^(?!00_)\d\d_.*\.sql$/.test(f) && !/^9\d_/.test(f)).sort();
+      .filter(f => /^(?!00_)\d\d_.*\.sql$/.test(f) && !/^9[89]_/.test(f)).sort();
     const onde = new Map();
     for(const f of mods){
       const txt = fs.readFileSync(path.join(dir, f), 'utf8');

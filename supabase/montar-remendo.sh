@@ -89,7 +89,7 @@ arquivar = recortar_ate(fonte01,
 # Por VARREDURA, como a vitrine logo abaixo: o módulo que um dia reescrever o
 # motor de novo entra nesta conta sozinho.
 motores = [f for f in sorted(os.listdir('supabase'))
-           if re.match(r'(?!00_)\d\d_.*\.sql$', f) and not re.match(r'9\d_', f)
+           if re.match(r'(?!00_)\d\d_.*\.sql$', f) and not re.match(r'9[89]_', f)
            and 'create or replace function public.horarios_livres('
                in open('supabase/' + f, encoding='utf-8').read()]
 assert motores, 'ninguém define horarios_livres() — o remendo sairia sem o motor'
@@ -138,7 +138,7 @@ motor_inteiro = open('supabase/' + motores[-1], encoding='utf-8').read()
 # vezes dá no mesmo, e a última é a que fica.
 todos_mods = sorted(f for f in os.listdir('supabase')
                     if re.match(r'(?!00_)\d\d_.*\.sql$', f)
-                    and not re.match(r'9\d_', f))
+                    and not re.match(r'9[89]_', f))
 
 def define(arquivo, nome):
     return re.search(r'create or replace function\s+public\.' + nome + r'\s*\(',
@@ -189,7 +189,7 @@ def inteiro_com_consertos(arquivo):
 # definição, que é a que o banco guarda, é a completa. `create or replace`
 # duas vezes dá no mesmo.
 modulos = sorted(f for f in os.listdir('supabase')
-                 if re.match(r'(?!00_)\d\d_.*\.sql$', f) and not re.match(r'9\d_', f))
+                 if re.match(r'(?!00_)\d\d_.*\.sql$', f) and not re.match(r'9[89]_', f))
 reescrevem = [f for f in modulos
               if 'create or replace function public.vitrine'
                  in open('supabase/' + f, encoding='utf-8').read()]

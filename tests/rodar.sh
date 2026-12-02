@@ -157,6 +157,7 @@ preparar() {
   # do salão contam com os planos e o painel de antes. Cada um tem o seu teste.
   carregar "$RAIZ/supabase/90_gratis_no_total.sql"
   carregar "$RAIZ/supabase/91_gratis_e_quantidade.sql"
+  carregar "$RAIZ/supabase/92_detalhe_dos_gratis.sql"
   carregar "$AQUI/00_ajuda.sql"
 }
 

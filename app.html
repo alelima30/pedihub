@@ -2271,7 +2271,7 @@ function ligarViradaDoDia(){
 
    Sobe a cada correção publicada. É o mesmo número do `sw.js`, e é de
    propósito: se os dois discordassem, o carimbo mentiria. */
-const VERSAO_APP = 'v9.66f912';
+const VERSAO_APP = 'v9.0d1b96';
 
 function recarregarDeVerdade(){
   /* Recarregar com F5 pode devolver a mesma página do cache. Isto derruba o
@@ -6897,17 +6897,21 @@ async function carregarRelatorio(){
   try{
     let r;
     if(NA_NUVEM){
-      const [rr, vv] = await Promise.all([
+      const [rr, vv, aa] = await Promise.all([
         Dados.chamar('relatorio', { p_salao: salaoAtual, p_de: relDe, p_ate: relAte }),
         /* A loja pelo link e os pacotes (55_relatorio_vendas). Banco sem ele
            (o SQL não foi colado): os dois blocos só não aparecem. */
         Dados.chamar('relatorio_vendas', { p_salao: salaoAtual, p_de: relDe, p_ate: relAte })
           .catch(e => { console.info('[PediHub] relatório de vendas:', e.message); return null; }),
+        // Os adicionais, grátis e cobrados (92). Banco sem o 92: o bloco não aparece.
+        Dados.chamar('relatorio_adicionais', { p_salao: salaoAtual, p_de: relDe, p_ate: relAte })
+          .catch(e => { console.info('[PediHub] relatório de adicionais:', e.message); return null; }),
       ]);
       // Função que devolve escalar vem crua; a de conjunto vem em lista.
       r = Array.isArray(rr) ? rr[0] : rr;
       const vendas = Array.isArray(vv) ? vv[0] : vv;
       if(r && vendas) r = Object.assign({}, r, { vendas });
+      if(r && Array.isArray(aa)) r = Object.assign({}, r, { adicionais: aa });
     } else {
       r = relatorioLocal(relDe, relAte);
     }
@@ -7051,6 +7055,38 @@ function eDaDona(p){
     && v.salaoId === (p.salaoId || salaoAtual) && v.papel === 'dono');
 }
 
+/* OS ADICIONAIS: "para até puxar no relatório depois". Quantas vezes cada
+   adicional saiu no período, quantas foram de graça (dentro do que o item
+   dá) e quantas cobradas, e quanto rendeu. Vem do relatorio_adicionais (92),
+   pelo pedido entregue; pedido de antes do 92 não tem o detalhe e não entra. */
+function relatorioDosAdicionais(lista){
+  if(!Array.isArray(lista) || !lista.length) return '';
+  const n = v => Number(v) || 0;
+  const soma = k => lista.reduce((s, x) => s + n(x[k]), 0);
+  return `
+    <h2 class="rel-secao" id="relAdicionais">Os adicionais
+      <small>Quantas vezes cada adicional saiu, quantas de graça (dentro do que
+             o item dá) e quantas cobradas. Conta o pedido entregue.</small></h2>
+    <div class="kpis">
+      <div class="kpi"><div class="v">${soma('qtd')}</div><div class="r">adicionais servidos</div></div>
+      <div class="kpi"><div class="v">${soma('gratis')}</div><div class="r">de graça</div></div>
+      <div class="kpi"><div class="v">${soma('cobrados')}</div><div class="r">cobrados</div></div>
+      <div class="kpi"><div class="v">${real(soma('valor'))}</div><div class="r">rendeu nos adicionais</div></div>
+    </div>
+    <div class="tabela-rola"><table class="tabela rel-adicionais"><thead><tr>
+        <th>Adicional</th><th style="text-align:right">Qtd</th><th style="text-align:right">Grátis</th>
+        <th style="text-align:right">Cobr.</th><th style="text-align:right">Rendeu</th>
+      </tr></thead><tbody>
+      ${lista.map(x => `<tr>
+        <td>${escapar(x.nome)}${x.grupo ? ` <small style="display:block;color:var(--txt2)">${escapar(x.grupo)}</small>` : ''}</td>
+        <td style="text-align:right">${n(x.qtd)}</td>
+        <td style="text-align:right;color:var(--txt2)">${n(x.gratis)}</td>
+        <td style="text-align:right">${n(x.cobrados)}</td>
+        <td style="text-align:right"><b>${real(n(x.valor))}</b></td>
+      </tr>`).join('')}
+      </tbody></table></div>`;
+}
+
 function desenharRelatorio(r){
   const alvo = document.getElementById('relCorpo');
   if(!r){ alvo.innerHTML = '<div class="vazio">Sem dados no período.</div>'; return; }
@@ -7172,6 +7208,7 @@ function desenharRelatorio(r){
       </tbody></table></div>`
       : '<div class="vazio">Nenhum item lançado no período.</div>'}
 
+    ${relatorioDosAdicionais(r.adicionais)}
     ${relatorioDaLoja(r.vendas && r.vendas.loja)}
     ${relatorioDosPacotes(r.vendas && r.vendas.pacotes)}
 
@@ -24197,8 +24234,31 @@ function nomeOrganizado(nome){
     `<span class="it-op-grupo">${g.grupo ? '<em>' + escapar(g.grupo) + '</em>' : ''}${g.itens.map(etiqueta).join('')}</span>`).join('')
     + '</span>';
 }
-// O item em linhas de texto, para o papel e o WhatsApp: o produto e um grupo por linha.
-const linhasDoItem = nome => Opcoes.linhasDoNome(nome);
+/* O item do PEDIDO com o que saiu de graça e o que foi cobrado (o 92 grava
+   isso no pedido): "tem que estar especificado para o atendente o que é
+   grátis e o que é pago". Cada escolha com a etiqueta "grátis" ou "+ R$ 2,00",
+   o grupo com a conta ("5 grátis, 2 cobrados") e embaixo de onde sai o preço
+   do item. Pedido de antes do 92 (sem o detalhe): o nome organizado de sempre.
+   Tudo escapado aqui dentro. */
+function itemDetalhado(i, qtd){
+  const d = Opcoes.detalheDoPedido(i);
+  if(!d) return nomeOrganizado(i && i.nome);
+  const etiqueta = o => {
+    const r = Opcoes.rotuloDoCusto(o, real), tipo = Opcoes.tipoDoCusto(o);
+    return `<span class="it-op${tipo ? ' it-' + tipo : ''}">${o.qtd > 1 ? '<b>' + o.qtd + 'x</b> ' : ''}${escapar(o.nome)}${
+      r ? ` <i class="it-custo">${escapar(r)}</i>` : ''}</span>`;
+  };
+  const conta = Opcoes.contaDoItem(d, real);
+  return escapar(d.produto) + '<span class="it-ops">' + d.grupos.map(g => {
+    const c = Opcoes.contaDoGrupo(g);
+    return `<span class="it-op-grupo"><em>${escapar(g.grupo)}${c ? ` <span class="it-conta-grupo">· ${escapar(c)}</span>` : ''}</em>${
+      g.itens.map(etiqueta).join('')}</span>`;
+  }).join('') + (conta ? `<span class="it-conta">${qtd > 1 ? 'Cada: ' : ''}${escapar(conta)}</span>` : '') + '</span>';
+}
+/* O item em linhas de texto, para a notinha e o WhatsApp: o produto, um grupo
+   por linha (com "grátis" e "+ R$ 2,00" em cada escolha, quando o pedido tem
+   o detalhe) e a conta do item. */
+const linhasDoItem = i => Opcoes.linhasDoPedido(i, real);
 function npCalcular(){
   const e = npEscolha, prod = acharProduto(e.pid) || {};
   const r = Opcoes.calcular(e.grupos, e.sel, precoAgora(prod));
@@ -24861,7 +24921,7 @@ function cartaoDePedido(p){
       ? ` · <a href="${zap}" target="_blank" rel="noopener">${escapar(telefoneNaTela(tel))}</a>` : ''}${seloDeNiverDoPedido(p)}</div>
     <ul class="pedido-itens">${(p.itens || []).map(i => `<li class="${i.atrasado ? 'item-atrasado' : ''}${i.pronto ? ' item-pronto' : ''}">${
       p.status === 'em_preparo' && i.id ? `<button type="button" class="item-check" title="${i.pronto ? 'Desmarcar' : 'Marcar este item pronto'}"
-        aria-pressed="${i.pronto ? 'true' : 'false'}" onclick="marcarItemPronto('${p.id}', '${i.id}', ${!i.pronto})">✓</button>` : ''}<div class="pi-nome"><b>${i.quantidade}×</b> ${nomeOrganizado(i.nome)}${
+        aria-pressed="${i.pronto ? 'true' : 'false'}" onclick="marcarItemPronto('${p.id}', '${i.id}', ${!i.pronto})">✓</button>` : ''}<div class="pi-nome"><b>${i.quantidade}×</b> ${itemDetalhado(i, i.quantidade)}${
       i.observacao ? ` <small>(${escapar(i.observacao)})</small>` : ''}${(r => r ? `<div>${r}</div>` : '')(relogioDoItem(i, p.status === 'em_preparo' ? p.minutos : null))}</div><span>${real(Number(i.preco) * i.quantidade)}</span></li>`).join('')}</ul>
     ${p.observacao ? `<p class="pedido-obs"><b>Observação:</b> ${escapar(p.observacao)}</p>` : ''}
     <p class="pedido-entrega">${p.entrega === 'entrega'
@@ -24983,9 +25043,10 @@ function mensagemDoPedidoZap(p, link){
   L.push('');
   (p.itens || []).forEach((i, k) => {
     if(k) L.push('-  -  -  -  -  -  -  -  -  -  -', '');
-    const x = linhasDoItem(i.nome);
+    const x = linhasDoItem(i);
     L.push('*' + i.quantidade + 'x* _' + x.produto + '_ *(' + real(Number(i.preco)) + ')*');
-    x.linhas.forEach(l => L.push('• ' + l));
+    x.linhas.forEach(l => L.push(/^\s/.test(l) ? '   ◦ ' + l.trim() : '• ' + l));
+    if(x.conta) L.push('_' + x.conta + '_');
     L.push('');
     L.push('*Subtotal do item: ' + real(Number(i.preco) * i.quantidade) + '*');
     if(i.observacao) L.push('-- _Observações: ' + i.observacao + '_');
@@ -25228,9 +25289,10 @@ function imprimirPedido(id){
   const linhas = [sl.nome || '', 'Pedido #' + p.numero + ' · ' + horaDoPedido(p.criado_em), '',
     p.nome + ' · ' + telefoneNaTela(String(p.telefone || '').replace(/\D/g, '')), '',
     // O produto numa linha, e cada grupo de complementos embaixo, recuado.
-    ...(p.itens || []).flatMap(i => { const x = linhasDoItem(i.nome); return [
+    ...(p.itens || []).flatMap(i => { const x = linhasDoItem(i); return [
       i.quantidade + 'x ' + x.produto + '  ' + real(Number(i.preco) * i.quantidade),
       ...x.linhas.map(l => '   ' + l),
+      ...(x.conta ? ['   = ' + (i.quantidade > 1 ? 'cada: ' : '') + x.conta] : []),
       ...(i.observacao ? ['   (' + i.observacao + ')'] : [])]; }),
     '', p.observacao ? 'Obs.: ' + p.observacao : '',
     p.entrega === 'entrega' ? 'ENTREGA: ' + enderecoDoPedido(p) + (p.entregador ? ' · ' + p.entregador : '')
@@ -25562,7 +25624,7 @@ async function abrirMesa(mesa){
         conta.esperando ? ' · <b style="color:var(--alerta)">' + conta.esperando + ' pedido(s) esperando Aceitar (tela de Pedidos)</b>' : ''}${
         conta.atrasados ? ' · <b style="color:var(--erro)">' + conta.atrasados + ' item(ns) atrasado(s): cobre a cozinha</b>' : ''}</p>
       <div class="mesa-itens">${itens.map(i => `<div class="np-linha${i.atrasado ? ' item-atrasado' : ''}">
-          <span><b>${i.quantidade}×</b> ${nomeOrganizado(i.nome)}${i.observacao ? ` <small>(${escapar(i.observacao)})</small>` : ''}
+          <span><b>${i.quantidade}×</b> ${itemDetalhado(i, i.quantidade)}${i.observacao ? ` <small>(${escapar(i.observacao)})</small>` : ''}
             <small style="display:block;color:var(--txt2)">${escapar(i.garcom || '—')} · ${escapar(i.pronto && i.status === 'em_preparo' ? 'pronto' : ETAPA[i.status] || i.status)}${
               i.minutos != null && i.tempo ? ` · <b class="relogio-txt">${i.atrasado ? 'ATRASADO · ' : ''}${i.minutos} de ${i.tempo} min</b>` : ''}</small></span>
           <b>${real(Number(i.preco) * i.quantidade)}</b></div>`).join('')}</div>
@@ -25703,7 +25765,7 @@ async function imprimirContaDaMesa(mesa){
   const sl = acharSalao(salaoAtual) || {};
   const total = Number(c.total), serv = Math.round(total * 10) / 100;
   const linhas = [sl.nome || '', 'CONTA · Mesa ' + mesa, new Date().toLocaleString('pt-BR'), '',
-    ...(c.itens || []).flatMap(i => { const x = linhasDoItem(i.nome); return [
+    ...(c.itens || []).flatMap(i => { const x = linhasDoItem(i); return [
       i.quantidade + 'x ' + x.produto + '  ' + real(Number(i.preco) * i.quantidade) + (i.garcom ? '  (' + i.garcom + ')' : ''),
       ...x.linhas.map(l => '   ' + l)]; }),
     '', 'Consumo: ' + real(total), 'Serviço 10% (opcional): ' + real(serv), 'TOTAL com serviço: ' + real(total + serv)];

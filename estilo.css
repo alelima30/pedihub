@@ -6249,6 +6249,40 @@ body.tem-fundo .pd-aviso{
 .it-op{ display:inline-block; padding:2px 9px; border-radius:999px; background:var(--painel2);
   border:1px solid var(--borda); font-size:13px; line-height:1.45; color:var(--txt); font-weight:500 }
 .it-op b{ color:var(--tinta); font-weight:800 }
+/* O que saiu de graça e o que foi cobrado, no pedido (92): a etiqueta da
+   escolha ganha a marca "grátis" (verde) ou "+ R$ 2,00" (âmbar), o grupo diz
+   a conta ("5 grátis, 2 cobrados") e embaixo vem de onde sai o preço. */
+.it-op .it-custo{ font-style:normal; font-weight:800; font-size:12px; margin-left:2px }
+.it-op.it-gratis{ border-color:color-mix(in srgb, var(--ok) 45%, transparent);
+  background:color-mix(in srgb, var(--ok) 8%, var(--painel)) }
+.it-op.it-gratis .it-custo{ color:var(--ok) }
+.it-op.it-pago, .it-op.it-misto{ border-color:color-mix(in srgb, var(--alerta) 55%, transparent);
+  background:color-mix(in srgb, var(--alerta) 9%, var(--painel)) }
+.it-op.it-pago .it-custo, .it-op.it-misto .it-custo{ color:var(--alerta) }
+.it-conta-grupo{ text-transform:none; letter-spacing:0; font-weight:700; color:var(--txt2) }
+.it-conta{ display:block; margin-top:6px; font-size:12px; font-weight:700; color:var(--txt2) }
+/* No cartão do pedido, o `li span` empurra o preço para a direita (margin-left
+   auto) e pinta de cinza: as etiquetas dos complementos ficam de fora disso. */
+.pedido-itens .it-ops span{ margin-left:0; white-space:normal }
+.pedido-itens .it-ops .it-op{ color:var(--txt) }
+.pedido-itens .it-ops .it-conta-grupo, .pedido-itens .it-ops .it-conta{ color:var(--txt2) }
+/* O relatório dos adicionais continua tabela no celular: são muitas linhas
+   curtas (nome e quatro números), e cartão por adicional vira um rolo. */
+@media (max-width:720px){
+  .tabela.rel-adicionais{ display:table; width:100%; border-collapse:collapse;
+    background:var(--painel); border:1px solid var(--borda); border-radius:var(--r) }
+  .tabela.rel-adicionais thead{ display:table-header-group }
+  .tabela.rel-adicionais tbody{ display:table-row-group }
+  .tabela.rel-adicionais tr, .tabela.rel-adicionais tbody tr{ display:table-row; padding:0; margin:0;
+    border:0; border-radius:0; box-shadow:none; background:none }
+  .tabela.rel-adicionais th, .tabela.rel-adicionais tbody td, .tabela.rel-adicionais tbody td:first-child,
+  .tabela.rel-adicionais tbody td:last-child{ display:table-cell; padding:8px 6px; font-size:13px;
+    border-bottom:1px solid var(--borda); vertical-align:top }
+  .tabela.rel-adicionais th{ font-size:11.5px }
+  .tabela.rel-adicionais tbody td::before{ content:none }
+  .tabela.rel-adicionais tbody td:first-child{ text-align:left; padding-left:10px }
+  .tabela.rel-adicionais tbody td:last-child{ padding-right:10px }
+}
 .pd-item.com-ops{ row-gap:8px }
 .pd-item.com-ops .pd-item-nome{ grid-column:1 / -1 }
 .pd-item-cada{ color:var(--txt2); font-size:13px; font-weight:400 }

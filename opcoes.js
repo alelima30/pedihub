@@ -214,7 +214,67 @@
       + g.itens.map(i => (i.qtd > 1 ? i.qtd + 'x ' : '') + i.nome).join(', ')) };
   }
 
+  /* O item de um PEDIDO com o detalhe do 92: cada escolha com quanto saiu de
+     graça e quanto foi cobrado, como o banco gravou. Pedido de antes do 92
+     (sem o detalhe): null, e quem mostra usa o separar() do nome. `base` é o
+     preço do produto sem os complementos (só quando todos os grupos somam). */
+  function detalheDoPedido(item){
+    const ops = item && Array.isArray(item.opcoes) ? item.opcoes : null;
+    if(!ops || !ops.length || !ops.some(g => g && Array.isArray(g.itens))) return null;
+    const grupos = ops.filter(g => g && Array.isArray(g.itens)).map(g => ({
+      grupo: String(g.grupo || ''), teto: num(g.gratisDoItem) || null,
+      itens: g.itens.map(i => ({ nome: String(i.nome || ''), qtd: num(i.qtd) || 1, preco: num(i.preco),
+                                  gratis: num(i.gratis), cobrado: i.cobrado == null ? null : num(i.cobrado) })),
+    }));
+    const todos = grupos.flatMap(g => g.itens);
+    const cobrado = Math.round(somaDe(todos.map(i => i.cobrado || 0)) * 100) / 100;
+    return { produto: separar(item.nome).produto, grupos, cobrado,
+             teto: (grupos.find(g => g.teto) || {}).teto || null,
+             base: todos.every(i => i.cobrado != null) ? Math.round((num(item.preco) - cobrado) * 100) / 100 : null };
+  }
+  /* Ao lado da escolha, no pedido: "grátis", "+ R$ 2,00" ou, quando parte
+     saiu de graça e parte não, "1 grátis, 1 a R$ 2,00". R$ 0 fora da conta
+     (o "sem cebola") e grupo que não soma (o sabor da pizza, que vale pelo
+     maior): nada. `real` formata o dinheiro. */
+  function rotuloDoCusto(i, real){
+    if(i.cobrado == null) return '';
+    if(!i.preco && !i.gratis) return '';
+    if(i.gratis >= i.qtd) return 'grátis';
+    if(!i.gratis) return '+ ' + real(i.cobrado);
+    return i.gratis + ' grátis, ' + (i.qtd - i.gratis) + ' a ' + real(i.preco);
+  }
+  // A classe da etiqueta: grátis (verde), pago, metade de cada.
+  const tipoDoCusto = i => i.cobrado == null ? '' : i.gratis >= i.qtd && (i.preco || i.gratis) ? 'gratis'
+                        : i.gratis ? 'misto' : i.preco ? 'pago' : '';
+  // "Adicionais · 4 grátis, 2 cobrados": a conta do grupo que entra nos grátis.
+  function contaDoGrupo(g){
+    if(!g.teto) return '';
+    const gr = somaDe(g.itens.map(i => Math.min(i.gratis, i.qtd)));
+    const pg = somaDe(g.itens.map(i => i.preco ? i.qtd - Math.min(i.gratis, i.qtd) : 0));
+    return gr + ' grátis' + (pg ? ', ' + pg + (pg === 1 ? ' cobrado' : ' cobrados') : '');
+  }
+  // "AÇAÍ 500 ML R$ 24,00 + adicionais R$ 4,00": de onde sai o preço do item.
+  const contaDoItem = (d, real) => d && d.base != null && d.cobrado
+    ? d.produto + ' ' + real(d.base) + ' + adicionais ' + real(d.cobrado) : '';
+  /* O mesmo, em linhas de texto (a notinha e o WhatsApp): o grupo com a conta,
+     cada escolha com o custo, e a conta do item à parte. */
+  function linhasDoPedido(item, real){
+    const d = detalheDoPedido(item);
+    if(!d) return Object.assign({ conta: '' }, linhasDoNome(item && item.nome));
+    const linhas = [];
+    for(const g of d.grupos){
+      const c = contaDoGrupo(g);
+      linhas.push(g.grupo + (c ? ' (' + c + ')' : '') + ':');
+      for(const i of g.itens){
+        const r = rotuloDoCusto(i, real);
+        linhas.push('  ' + (i.qtd > 1 ? i.qtd + 'x ' : '') + i.nome + (r ? ' (' + r + ')' : ''));
+      }
+    }
+    return { produto: d.produto, linhas, conta: contaDoItem(d, real) };
+  }
+
   window.Opcoes = { teto, contaGratis, repete, qtd, unidadesNoGrupo, gratis, calcular,
                     alternar, somar, parada, grupoCheio, custoAoLado, gruposDaConta, direito,
-                    separar, linhasDoNome };
+                    separar, linhasDoNome, detalheDoPedido, rotuloDoCusto, tipoDoCusto, contaDoGrupo,
+                    contaDoItem, linhasDoPedido };
 })();

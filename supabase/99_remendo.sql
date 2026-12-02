@@ -2004,6 +2004,8 @@ alter table public.produtos add column if not exists promo_ate date;
 
 alter table public.produtos add column if not exists numero smallint;
 
+alter table public.produtos add column if not exists gratis_total smallint;
+
 create or replace function public.vitrine(p_slug text)
 returns jsonb
 language sql stable security definer set search_path = public as $$
