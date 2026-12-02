@@ -38,7 +38,8 @@ não existe "esconder" ali.
    https://SEU_REF.supabase.co/functions/v1/webhook-mp
    ```
 
-   Marque o evento **Pagamentos** (`payment`). Ao salvar, o Mercado Pago
+   Marque o evento **Pagamentos** (`payment`; no painel atual aparece como
+   **Pagamentos (legacy)**) e, para o cartão, **Planos e assinaturas**. Ao salvar, o Mercado Pago
    mostra uma **assinatura secreta** — copie. É o `MP_WEBHOOK_SECRET`.
 
    ⚠ **No MODO PRODUTIVO**, e não só no de teste: pagamento de verdade avisa

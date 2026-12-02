@@ -32,8 +32,10 @@ Na mesma aplicação que você já usa para o Pix
 (**[Suas integrações](https://www.mercadopago.com.br/developers/panel)**):
 
 1. Em **Webhooks**, na URL que já está cadastrada
-   (`https://SEU_REF.supabase.co/functions/v1/webhook-mp`), marque **mais dois
-   eventos**, além de *Pagamentos*:
+   (`https://SEU_REF.supabase.co/functions/v1/webhook-mp`), marque os eventos
+   das assinaturas, além de *Pagamentos*. No painel atual do Mercado Pago eles
+   vêm numa caixa só, **Planos e assinaturas** (em "Outros eventos"), que já
+   inclui os dois abaixo; o *Pagamentos* aparece como **Pagamentos (legacy)**:
 
    | Evento | Para quê |
    |---|---|
