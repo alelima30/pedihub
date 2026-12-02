@@ -2268,7 +2268,7 @@ function ligarViradaDoDia(){
 
    Sobe a cada correção publicada. É o mesmo número do `sw.js`, e é de
    propósito: se os dois discordassem, o carimbo mentiria. */
-const VERSAO_APP = 'v9.5e1dda';
+const VERSAO_APP = 'v9.3e7739';
 
 function recarregarDeVerdade(){
   /* Recarregar com F5 pode devolver a mesma página do cache. Isto derruba o
@@ -13178,6 +13178,204 @@ let aparenciaDoSalao = null;
    página. O nome é do estilo, e não da profissão: qualquer casa usa o que
    gostar. */
 const MODELOS_PRONTOS = [
+  /* ── PARA LANCHONETE, RESTAURANTE, PIZZARIA E DELIVERY ─────────────────────
+     "Tá vendo esse modelo que eu configurei? Fazer modelos parecidos, com
+     outras cores e nessa mesma cor, para lanchonete, restaurante, pizzaria."
+     O desenho é o da aparência que ele montou: logo arredondada de borda
+     fina, capa reta, letra moderna, atalhos com contorno, botão vermelho
+     sobre laranja. A foto de fundo é de cada casa e não vai no modelo: no
+     lugar dela, um degradê claro do mesmo tom, que deixa o preço e o texto
+     legíveis em qualquer celular (o modelos.test.mjs mede cada um). */
+  {
+    id:'brasa',
+    nome:'Brasa',
+    frase:'Laranja quente com botão vermelho. A cara da hamburgueria e da lanchonete.',
+    grupo:'comida',
+    tema:'claro',
+    fundoTipo:'gradiente',
+    gradiente:'#FFF4E8,#FFE2C6',
+    cor:'#C2410C',
+    cores:{ papel:'#FFF7F0', card:'#FFFFFF', borda:'#EADCDC', titulo:'#3B1716', texto:'#4A3030', discreto:'#896C6C', destaque:'#C81E1A', botao:'#D21F1A', secundaria:'#FBE3D6', icone:'#7A5655', iconeDestaque:'#D21F1A', moldura:'#FFFFFF', bemVindo:'#242424', produtos:'#C2410C' },
+    modo:'personalizado',
+    logoForma:'arredondado',
+    logoBorda:'fina',
+    moldura:'reta',
+    letra:'moderno',
+    capaForma:'reta',
+    brilho:false,
+    atalhos:{ estilo:'borda' },
+    botaoProdutos:'discreto',
+    fita:{ metal:'chapado', borda:'redonda', brilho:true, tempo:'media', cor:'#EB8900' },
+  },
+  {
+    id:'forno',
+    nome:'Forno a Lenha',
+    frase:'Vermelho tomate, verde manjericão e creme. Clima de pizzaria e cantina italiana.',
+    grupo:'comida',
+    tema:'claro',
+    fundoTipo:'gradiente',
+    gradiente:'#FFF9F0,#FBEBD6',
+    cor:'#B91C1C',
+    cores:{ papel:'#FFF9F0', card:'#FFFFFF', borda:'#EBDCCB', titulo:'#2B1B14', texto:'#45352C', discreto:'#85716A', destaque:'#B91C1C', botao:'#B91C1C', secundaria:'#FDE3D8', icone:'#6B5A52', iconeDestaque:'#15803D', moldura:'#FFFFFF', produtos:'#15803D' },
+    modo:'personalizado',
+    logoForma:'circular',
+    logoBorda:'fina',
+    moldura:'reta',
+    letra:'elegante',
+    capaForma:'reta',
+    brilho:false,
+    atalhos:{ estilo:'borda' },
+    botaoProdutos:'discreto',
+    fita:{ metal:'chapado', borda:'redonda', brilho:true, tempo:'media', cor:'#15803D' },
+  },
+  {
+    id:'mostarda',
+    nome:'Mostarda',
+    frase:'Amarelo e preto, direto ao ponto. Para lanche, pastel, cachorro-quente e açaí na rua.',
+    grupo:'comida',
+    tema:'claro',
+    fundoTipo:'gradiente',
+    gradiente:'#FFFBEA,#FFF0B3',
+    cor:'#CA8A04',
+    cores:{ papel:'#FFFBEA', card:'#FFFFFF', borda:'#EFE3B8', titulo:'#1F1A0E', texto:'#3A321C', discreto:'#7A6E4E', destaque:'#9A5B04', botao:'#1F2937', secundaria:'#FEF3C7', icone:'#665A30', iconeDestaque:'#B45309', moldura:'#FFFFFF', produtos:'#1F2937' },
+    modo:'personalizado',
+    logoForma:'arredondado',
+    logoBorda:'fina',
+    moldura:'reta',
+    letra:'marcante',
+    capaForma:'reta',
+    brilho:true,
+    atalhos:{ estilo:'borda' },
+    botaoProdutos:'discreto',
+    fita:{ metal:'chapado', borda:'redonda', brilho:true, tempo:'rapida', cor:'#CA8A04' },
+  },
+  {
+    id:'horta',
+    nome:'Horta Fresca',
+    frase:'Verde fresco com um toque de laranja. Para comida saudável, marmita, salada e suco.',
+    grupo:'comida',
+    tema:'claro',
+    fundoTipo:'gradiente',
+    gradiente:'#F2FBF5,#DDF3E4',
+    cor:'#2F855A',
+    cores:{ papel:'#F2FBF5', card:'#FFFFFF', borda:'#D3E9DA', titulo:'#14321F', texto:'#2E4A3B', discreto:'#6B8576', destaque:'#23663F', botao:'#25734A', secundaria:'#D7F0E1', icone:'#4A6858', iconeDestaque:'#C2410C', moldura:'#FFFFFF', produtos:'#25734A' },
+    modo:'personalizado',
+    logoForma:'circular',
+    logoBorda:'fina',
+    moldura:'reta',
+    letra:'moderno',
+    capaForma:'reta',
+    brilho:false,
+    atalhos:{ estilo:'borda' },
+    botaoProdutos:'discreto',
+    fita:{ metal:'chapado', borda:'redonda', brilho:true, tempo:'media', cor:'#EA580C' },
+  },
+  {
+    id:'acai',
+    nome:'Roxo Açaí',
+    frase:'Roxo intenso com rosa. Para açaiteria, sorveteria e doceria.',
+    grupo:'comida',
+    tema:'claro',
+    fundoTipo:'gradiente',
+    gradiente:'#F8F2FF,#EBDDFF',
+    cor:'#6D28D9',
+    cores:{ papel:'#F8F2FF', card:'#FFFFFF', borda:'#E2D5F5', titulo:'#2E1065', texto:'#43345C', discreto:'#7E6F98', destaque:'#6D28D9', botao:'#6D28D9', secundaria:'#EDE4FF', icone:'#625280', iconeDestaque:'#C0266E', moldura:'#FFFFFF', produtos:'#7C3AED' },
+    modo:'personalizado',
+    logoForma:'arredondado',
+    logoBorda:'fina',
+    moldura:'reta',
+    letra:'marcante',
+    capaForma:'reta',
+    brilho:true,
+    atalhos:{ estilo:'borda' },
+    botaoProdutos:'discreto',
+    fita:{ metal:'media', borda:'redonda', brilho:true, tempo:'media', cor:'#DB2777' },
+  },
+  {
+    id:'noite',
+    nome:'Noite na Brasa',
+    frase:'Fundo escuro com laranja aceso. Para hamburgueria à noite, churrasco e bar.',
+    grupo:'comida',
+    tema:'escuro',
+    fundoTipo:'gradiente',
+    gradiente:'#1C1412,#2A1C17',
+    cor:'#F97316',
+    cores:{ papel:'#171210', card:'#241A16', borda:'#3A2A22', titulo:'#FFF7ED', texto:'#F1E2D6', discreto:'#B3A093', destaque:'#FDBA74', botao:'#EA580C', secundaria:'#3A2A22', icone:'#D6C3B5', iconeDestaque:'#FB923C', moldura:'#241A16', produtos:'#F97316' },
+    modo:'premium',
+    logoForma:'arredondado',
+    logoBorda:'fina',
+    moldura:'reta',
+    letra:'marcante',
+    capaForma:'reta',
+    brilho:true,
+    atalhos:{ estilo:'borda' },
+    botaoProdutos:'discreto',
+    fita:{ metal:'forte', borda:'redonda', brilho:true, tempo:'media', cor:'#F97316' },
+  },
+  {
+    id:'cantina',
+    nome:'Cantina',
+    frase:'Vinho e creme, com letra elegante. Para restaurante, massas e almoço caprichado.',
+    grupo:'comida',
+    tema:'claro',
+    fundoTipo:'gradiente',
+    gradiente:'#FCF6F0,#F3E6DC',
+    cor:'#881337',
+    cores:{ papel:'#FCF6F0', card:'#FFFFFF', borda:'#EBD9D0', titulo:'#3B0A1A', texto:'#553540', discreto:'#8E6F78', destaque:'#881337', botao:'#881337', secundaria:'#F6E1E7', icone:'#74505C', iconeDestaque:'#B45309', moldura:'#FFFFFF', produtos:'#881337' },
+    modo:'personalizado',
+    logoForma:'circular',
+    logoBorda:'fina',
+    moldura:'elegante',
+    letra:'elegante',
+    capaForma:'reta',
+    brilho:false,
+    atalhos:{ estilo:'borda' },
+    botaoProdutos:'discreto',
+    fita:{ metal:'media', borda:'suave', brilho:true, tempo:'lenta', cor:'#881337' },
+  },
+  {
+    id:'cafe',
+    nome:'Café com Leite',
+    frase:'Marrom café e creme. Para padaria, cafeteria, salgados e bolos.',
+    grupo:'comida',
+    tema:'claro',
+    fundoTipo:'gradiente',
+    gradiente:'#FBF6EF,#F0E4D3',
+    cor:'#7C4A21',
+    cores:{ papel:'#FBF6EF', card:'#FFFFFF', borda:'#E6D8C5', titulo:'#2E1D10', texto:'#4A3626', discreto:'#86705D', destaque:'#7C4A21', botao:'#7C4A21', secundaria:'#EEDFCB', icone:'#6E5845', iconeDestaque:'#B45309', moldura:'#FFFFFF', produtos:'#7C4A21' },
+    modo:'personalizado',
+    logoForma:'circular',
+    logoBorda:'fina',
+    moldura:'reta',
+    letra:'elegante',
+    capaForma:'reta',
+    brilho:false,
+    atalhos:{ estilo:'borda' },
+    botaoProdutos:'discreto',
+    fita:{ metal:'chapado', borda:'redonda', brilho:true, tempo:'media', cor:'#B45309' },
+  },
+  {
+    id:'mar',
+    nome:'Mar Azul',
+    frase:'Azul do mar com laranja. Para peixe, frutos do mar, sushi e poke.',
+    grupo:'comida',
+    tema:'claro',
+    fundoTipo:'gradiente',
+    gradiente:'#F0F7FF,#DCEBFE',
+    cor:'#1D4ED8',
+    cores:{ papel:'#F0F7FF', card:'#FFFFFF', borda:'#D4E2F5', titulo:'#0F1E3D', texto:'#2F3E55', discreto:'#66758C', destaque:'#1E40AF', botao:'#1D4ED8', secundaria:'#DBEAFE', icone:'#4E5E76', iconeDestaque:'#C2410C', moldura:'#FFFFFF', produtos:'#1D4ED8' },
+    modo:'personalizado',
+    logoForma:'arredondado',
+    logoBorda:'fina',
+    moldura:'reta',
+    letra:'moderno',
+    capaForma:'reta',
+    brilho:false,
+    atalhos:{ estilo:'borda' },
+    botaoProdutos:'discreto',
+    fita:{ metal:'chapado', borda:'redonda', brilho:true, tempo:'media', cor:'#EA580C' },
+  },
+  /* ── OUTROS ESTILOS ── */
   {
     id:'rose',
     nome:'Rosé Champagne',
@@ -14032,11 +14230,18 @@ function pintarModelos(){
   pintarCorDaLogo();
   const lista = document.getElementById('listaModelos');
   if(!lista) return;
-  lista.innerHTML = MODELOS_PRONTOS.map(m => {
+  // O título de cada grupo antes do primeiro modelo dele.
+  const tituloDoGrupo = (m, i) => {
+    const antes = i ? MODELOS_PRONTOS[i - 1].grupo : undefined;
+    if(i && antes === m.grupo) return '';
+    return `<p class="modelos-grupo">${m.grupo === 'comida'
+      ? 'Para lanchonete, restaurante, pizzaria e delivery' : 'Outros estilos'}</p>`;
+  };
+  lista.innerHTML = MODELOS_PRONTOS.map((m, i) => {
     const c = m.cores;
     const fundo = m.fundoTipo === 'gradiente'
       ? `linear-gradient(180deg, ${m.gradiente.split(',').join(', ')})` : c.papel;
-    return `<button type="button" class="modelo${modeloAtual === m.id ? ' on' : ''}"
+    return tituloDoGrupo(m, i) + `<button type="button" class="modelo${modeloAtual === m.id ? ' on' : ''}"
                     data-modelo="${m.id}" onclick="experimentarModelo('${m.id}')">
       <span class="modelo-tela" data-capa="${m.capaForma}" data-logo="${m.logoForma}"
             style="background:${fundo}">
@@ -14082,7 +14287,7 @@ function experimentarModelo(id){
     atalhos: lerAtalhos(Object.assign({ cores:{} }, m.atalhos)),
     botaoProdutos: m.botaoProdutos,
     fitaMetal: m.fita.metal, fitaBorda: m.fita.borda,
-    fitaBrilho: m.fita.brilho, fitaTempo: m.fita.tempo, fitaCor: '',
+    fitaBrilho: m.fita.brilho, fitaTempo: m.fita.tempo, fitaCor: m.fita.cor || '',
   });
   // A sombra do modelo é sob medida: acende "Suave" só se os números baterem.
   aparencia.atalhos.sombra.intensidade = intensidadeDa(aparencia.atalhos.sombra);

@@ -89,7 +89,7 @@ troca app.html \
 
 echo "7. a cor da fita de antes fica"
 troca app.html \
-  "    fitaBrilho: m.fita.brilho, fitaTempo: m.fita.tempo, fitaCor: ''," \
+  "    fitaBrilho: m.fita.brilho, fitaTempo: m.fita.tempo, fitaCor: m.fita.cor || ''," \
   "    fitaBrilho: m.fita.brilho, fitaTempo: m.fita.tempo," \
   && rodar "fita vermelha no modelo"
 

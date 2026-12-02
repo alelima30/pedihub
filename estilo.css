@@ -6252,3 +6252,9 @@ body.tem-fundo .pd-aviso{
 .pd-item.com-ops{ row-gap:8px }
 .pd-item.com-ops .pd-item-nome{ grid-column:1 / -1 }
 .pd-item-cada{ color:var(--txt2); font-size:13px; font-weight:400 }
+
+/* Os grupos dos modelos prontos ("Para lanchonete, restaurante, pizzaria e
+   delivery", "Outros estilos"): um título que ocupa a linha inteira da grade. */
+.modelos-grupo{ grid-column:1 / -1; margin:6px 0 0; font-size:12px; font-weight:800; letter-spacing:.05em;
+  text-transform:uppercase; color:var(--txt2) }
+.modelos-grupo:first-child{ margin-top:0 }
