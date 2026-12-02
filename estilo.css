@@ -559,11 +559,13 @@
 .faixa-suporte{
   position:sticky; top:60px; z-index:39;
   display:flex; align-items:center; gap:8px 10px; flex-wrap:wrap;
-  background:var(--ac-soft); color:var(--txt);
+  /* Fixa no alto enquanto a tela rola: a cor clarinha vai POR CIMA do
+     fundo do painel, senão o que rola por baixo aparece através dela. */
+  background:linear-gradient(var(--ac-soft), var(--ac-soft)), var(--painel); color:var(--txt);
   border-bottom:1px solid var(--ac-line); padding:8px 22px;
   font-size:13.5px; line-height:1.4;
 }
-.faixa-suporte.editando{ background:var(--er-soft); border-bottom-color:var(--er-500) }
+.faixa-suporte.editando{ background:linear-gradient(var(--er-soft), var(--er-soft)), var(--painel); border-bottom-color:var(--er-500) }
 .faixa-suporte .espaco{ flex:1 }
 .faixa-suporte .btn{ padding:6px 12px; font-size:13px }
 @media (max-width:700px){ .faixa-suporte{ padding:8px 14px } }
@@ -628,6 +630,14 @@
 @media (max-width:700px){
   .tb-sino{ width:44px; height:44px }
 }
+/* Celular estreito: o Suporte do topo fica só com o fone (o nome vai no
+   aria-label), e o título da tela não quebra em duas linhas. */
+@media (max-width:520px){
+  .tb-ajuda{ width:44px; height:44px; padding:0; justify-content:center }
+  .tb-ajuda .tb-ajuda-txt{ display:none }
+  .tb-ajuda .ic-svg{ width:19px; height:19px }
+}
+.trilha-topo h1{ white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0 }
 a.lat-acao{ text-decoration:none }
 .menu-botao{
   display:none; width:38px; height:38px; flex:none;

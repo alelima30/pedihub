@@ -229,6 +229,11 @@
 .p2-ver:hover{ border-color:var(--p2-laranja); color:var(--p2-laranja-txt) }
 .p2-acoes{ display:flex; flex-wrap:wrap; align-items:center; gap:8px }
 .p2-btn-passo{ flex:1 1 130px }
+.p2-card{ container-type:inline-size }
+@container (max-width:330px){
+  .p2-btn-passo{ flex-basis:100% }
+  .p2-ver{ flex:1; justify-content:center; margin-left:0 }
+}
 .p2-btn-icone{ width:38px; padding:0; flex:none }
 .p2-btn-icone .p2-ic{ color:var(--txt2) }
 .p2-card.p2-atrasado{ border-color:var(--p2-erro); box-shadow:0 0 0 1px var(--p2-erro) inset }

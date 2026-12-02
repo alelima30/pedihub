@@ -95,6 +95,10 @@ const D = {
   seta:       '<path d="M5 12h13M13 6.5 18.5 12 13 17.5"/>',
   externo:    '<path d="M13.5 4.5H19.5V10.5M19.5 4.5 11 13"/><path d="M18 14v4.5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4.5"/>',
   copiar:     '<rect x="8.5" y="8.5" width="12" height="12" rx="2.5"/><path d="M15.5 5.5v-1a1 1 0 0 0-1-1h-10a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h1"/>',
+  /* O SUPORTE do PediHub: um fone de ouvido. "Ajuda" com o balão do WhatsApp
+     dizia o canal, e não o que é: quem toca quer falar com o suporte. O
+     WhatsApp continua sendo por onde a conversa abre. */
+  suporte:    '<path d="M4.5 14v-2a7.5 7.5 0 0 1 15 0v2"/><rect x="3.5" y="13" width="4" height="6" rx="1.5"/><rect x="16.5" y="13" width="4" height="6" rx="1.5"/><path d="M18.5 19a3 3 0 0 1-3 3H13"/>',
   mao:        '<path d="M10 11V5.5a1.6 1.6 0 1 1 3.2 0V11"/><path d="M13.2 11V4.2a1.6 1.6 0 1 1 3.2 0V13"/><path d="M6.8 12.5V9.2a1.6 1.6 0 1 1 3.2 0V13"/><path d="M16.4 8.8a1.6 1.6 0 0 1 3.2 0v4.4a7.4 7.4 0 0 1-7.4 7.4h-.6a6.6 6.6 0 0 1-5.5-3l-2.4-3.6a1.6 1.6 0 0 1 2.5-2l1.4 1.5"/>',
   /* O balão do WhatsApp, redesenhado no traço desta família — 1,75 de
      espessura, grade de 24 — e não o logotipo oficial colado aqui. Marca de

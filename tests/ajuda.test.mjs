@@ -79,9 +79,10 @@ const bt = await p.evaluate(() => {
   if(!a) return null;
   const r = a.getBoundingClientRect();
   return { visivel: a.offsetParent !== null, alto: r.height, topo: r.top,
-           noTopo: !!a.closest('.topo'), txt: a.textContent.trim() };
+           noTopo: !!a.closest('.topo'), txt: a.textContent.trim(),
+           fone: !!a.querySelector('svg rect') && !a.querySelector('path[fill="currentColor"]') };
 });
-verdade('o botão "Ajuda" existe e aparece', bt && bt.visivel && /Ajuda/.test(bt.txt), JSON.stringify(bt));
+verdade('o botão "Suporte" existe e aparece, com o fone', bt && bt.visivel && /Suporte/.test(bt.txt) && bt.fone, JSON.stringify(bt));
 verdade('mora no topo da tela (não flutua por cima da agenda)', bt && bt.noTopo && bt.topo < 80, JSON.stringify(bt));
 verdade('com tamanho de dedo (44px)', bt && bt.alto >= 44, JSON.stringify(bt));
 
@@ -98,9 +99,9 @@ secao('3) Também no menu');
 await p.evaluate(() => alternarLateral()); await p.waitForTimeout(600);
 const lat = await p.evaluate(() => {
   const a = document.getElementById('latAjuda');
-  return a && { visivel: a.offsetParent !== null, txt: a.textContent.trim() };
+  return a && { visivel: a.offsetParent !== null, txt: a.textContent.trim(), fone: !!a.querySelector('svg rect') };
 });
-verdade('"Precisa de ajuda? Fale no WhatsApp" no menu', lat && lat.visivel && /ajuda/i.test(lat.txt), JSON.stringify(lat));
+verdade('"Suporte" no menu, com o fone', lat && lat.visivel && /Suporte/.test(lat.txt) && lat.fone, JSON.stringify(lat));
 u = await abrir('#latAjuda');
 verdade('e abre o mesmo número, com o restaurante', u.startsWith('https://wa.me/' + NUMERO) && texto(u).includes(NOME), u);
 

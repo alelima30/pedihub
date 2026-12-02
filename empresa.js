@@ -11,7 +11,7 @@
      email  → o e-mail de contato no domínio (contato@seudominio.com.br)
      cidade → a cidade e o estado da sede (ex.: São Paulo/SP)
 
-   O WhatsApp é o mesmo do botão "Ajuda" do painel (SUPORTE_WHATSAPP, no
+   O WhatsApp é o mesmo do botão "Suporte" do painel (SUPORTE_WHATSAPP, no
    app.html): só dígitos, com 55 e DDD. Trocando um, troque o outro.
    =========================================================================== */
 window.PEDIHUB_EMPRESA = {

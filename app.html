@@ -630,8 +630,8 @@ span.ajuda{display:block;margin-top:5px}
       </span>
     </div>
     <a class="lat-acao" id="latAjuda" href="#" target="_blank" rel="noopener"
-       onclick="return abrirAjuda(this)">
-      <span data-ico="whatsapp"></span>Precisa de ajuda? Fale no WhatsApp</a>
+       onclick="return abrirAjuda(this)" title="Fale com o suporte do PediHub pelo WhatsApp">
+      <span data-ico="suporte"></span>Suporte</a>
     <button class="lat-acao" id="btInstalar" onclick="instalarApp()">
       <span data-ico="baixo"></span>Instalar aplicativo</button>
     <button class="lat-acao" onclick="trocarTema()" id="btTema">
@@ -670,8 +670,9 @@ span.ajuda{display:block;margin-top:5px}
       <span data-ico="sino"></span><span class="sino-num" id="sinoNum" hidden></span></button>
     <div class="sino-painel" id="sinoPainel" role="dialog" aria-label="Notificações" hidden></div>
     <a class="tb-ajuda" id="btAjuda" href="#" target="_blank" rel="noopener"
-       onclick="return abrirAjuda(this)" aria-label="Precisa de ajuda? Fale no WhatsApp">
-      <span data-ico="whatsapp"></span><span>Ajuda</span></a>
+       onclick="return abrirAjuda(this)" aria-label="Suporte: fale com o PediHub pelo WhatsApp"
+       title="Fale com o suporte do PediHub pelo WhatsApp">
+      <span data-ico="suporte"></span><span class="tb-ajuda-txt">Suporte</span></a>
   </header>
   <!-- O MODO SUPORTE: a conta da plataforma dentro do painel de um cliente.
        Fica colada embaixo do topo, em toda tela, enquanto durar. -->
@@ -2344,7 +2345,7 @@ function ligarViradaDoDia(){
 
    Sobe a cada correção publicada. É o mesmo número do `sw.js`, e é de
    propósito: se os dois discordassem, o carimbo mentiria. */
-const VERSAO_APP = 'v9.6aa083';
+const VERSAO_APP = 'v9.12c13d';
 
 function recarregarDeVerdade(){
   /* Recarregar com F5 pode devolver a mesma página do cache. Isto derruba o
