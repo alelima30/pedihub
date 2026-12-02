@@ -1932,6 +1932,15 @@ with conferencia(ordem, item, veredito, detalhe) as (
                              where n.nspname = 'public' and p.proname = 'meu_pedido'), false)
               then '' else 'cole o 94_detalhe_para_o_cliente.sql' end
   union all
+  /* PediHub (95): o relatório pedido a pedido e o resumo de cada cliente. */
+  select 112, 'Relatório pedido a pedido e resumo dos clientes',
+         case when to_regprocedure('public.pedidos_do_periodo(uuid,date,date)') is null
+                or to_regprocedure('public.resumo_dos_clientes(uuid)') is null
+              then 'FALTA' else 'certo' end,
+         case when to_regprocedure('public.pedidos_do_periodo(uuid,date,date)') is null
+                or to_regprocedure('public.resumo_dos_clientes(uuid)') is null
+              then 'cole o 95_relatorio_pedido_a_pedido.sql' else '' end
+  union all
   /* OS ACENTOS. Colado com a codificação errada, o banco fica com "Ã£" no
      lugar de "ã" — no nome do plano que o dono vê e em todo texto das
      funções, inclusive o que vai para a cliente. O padrão ("Ã" seguido de um

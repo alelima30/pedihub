@@ -160,6 +160,7 @@ preparar() {
   carregar "$RAIZ/supabase/92_detalhe_dos_gratis.sql"
   carregar "$RAIZ/supabase/93_cancelamento.sql"
   carregar "$RAIZ/supabase/94_detalhe_para_o_cliente.sql"
+  carregar "$RAIZ/supabase/95_relatorio_pedido_a_pedido.sql"
   carregar "$AQUI/00_ajuda.sql"
 }
 
