@@ -6,7 +6,8 @@
 
    "Criar uma segunda tela de pedidos sem mexer na original." O que se cobra:
 
-     1. o menu: "Pedidos 2" logo abaixo de "Pedidos", com o selo dos novos;
+     1. o menu: escondida por enquanto (fora do menu, atalho cai em Pedidos);
+        ligada no aparelho, "Pedidos 2" logo abaixo de "Pedidos", com o selo;
      2. os mesmos pedidos do banco, nas três colunas, com os números do dia;
      3. cada botão faz o que o da tela original faz (aceitar, saiu, entregue,
         pronto, retirado, cancelar com motivo, item pronto, imprimir) e o
@@ -111,7 +112,7 @@ let respostaDoPrompt = '1h15';
 p.on('dialog', d => d.type() === 'prompt' ? d.accept(respostaDoPrompt) : d.accept());
 await p.addInitScript(([b, s]) => {
   window.PEDIHUB = { url:b, chave:'k', ambiente:'bancada' };
-  if(location.pathname.endsWith('app.html')) localStorage.setItem('pedihub.sessao', JSON.stringify(s));
+  if(location.pathname.endsWith('app.html')){ localStorage.setItem('pedihub.sessao', JSON.stringify(s)); localStorage.setItem('pedihub.pedidos2', 'sim'); }
 }, [BASE, A.sessao()]);
 await p.goto(BASE + '/app.html');
 await p.waitForFunction(() => typeof irPara === 'function' && bd && Array.isArray(bd.saloes), null, { timeout: 20000 });
@@ -127,6 +128,21 @@ await p.evaluate(() => {
 });
 
 secao('1. O menu');
+{ // Escondida por enquanto: sem a chave do aparelho, ninguém a vê nem chega nela.
+  const h = await (await nav.newContext({ viewport:{ width:1280, height:800 } })).newPage();
+  h.on('pageerror', e => erros.push('escondida: ' + e.message));
+  await h.addInitScript(([b, s]) => {
+    window.PEDIHUB = { url:b, chave:'k', ambiente:'bancada' };
+    if(location.pathname.endsWith('app.html')) localStorage.setItem('pedihub.sessao', JSON.stringify(s));
+  }, [BASE, A.sessao()]);
+  await h.goto(BASE + '/app.html');
+  await h.waitForFunction(() => typeof irPara === 'function' && bd && Array.isArray(bd.saloes), null, { timeout: 20000 });
+  const r = await h.evaluate(() => { const menu = [...document.querySelectorAll('#abas .aba')].map(a => a.dataset.chave);
+    irPara('pedidos2'); return { menu, tela: telaAtual, titulo: document.getElementById('tituloTela').textContent }; });
+  verdade('escondida: "Pedidos 2" fora do menu (e "Pedidos" no lugar de sempre)', !r.menu.includes('pedidos2') && r.menu[0] === 'pedidos', r.menu.join(','));
+  verdade('escondida: ir para ela por atalho cai em Pedidos', r.tela === 'pedidos' && r.titulo === 'Pedidos', JSON.stringify(r));
+  await h.context().close();
+}
 const abas = await p.evaluate(() => [...document.querySelectorAll('#abas .aba')].map(a => a.dataset.chave));
 igual('"Pedidos 2" logo abaixo de "Pedidos"', abas[abas.indexOf('pedidos') + 1], 'pedidos2');
 const originalAntes = await p.evaluate(() => ({
@@ -343,7 +359,7 @@ const pB = await (await nav.newContext({ viewport:{ width:1280, height:800 } }))
 pB.on('pageerror', e => erros.push('B: ' + e.message));
 await pB.addInitScript(([b, s]) => {
   window.PEDIHUB = { url:b, chave:'k', ambiente:'bancada' };
-  if(location.pathname.endsWith('app.html')) localStorage.setItem('pedihub.sessao', JSON.stringify(s));
+  if(location.pathname.endsWith('app.html')){ localStorage.setItem('pedihub.sessao', JSON.stringify(s)); localStorage.setItem('pedihub.pedidos2', 'sim'); }
 }, [BASE, B.sessao()]);
 await pB.goto(BASE + '/app.html');
 await pB.waitForFunction(() => typeof irPara === 'function' && bd && Array.isArray(bd.saloes), null, { timeout: 20000 });
@@ -363,7 +379,7 @@ async function tamanho(nome, w, h, mobile){
   q.on('dialog', d => d.accept());
   await q.addInitScript(([b, s]) => {
     window.PEDIHUB = { url:b, chave:'k', ambiente:'bancada' };
-    if(location.pathname.endsWith('app.html')) localStorage.setItem('pedihub.sessao', JSON.stringify(s));
+    if(location.pathname.endsWith('app.html')){ localStorage.setItem('pedihub.sessao', JSON.stringify(s)); localStorage.setItem('pedihub.pedidos2', 'sim'); }
   }, [BASE, A.sessao()]);
   await q.goto(BASE + '/app.html');
   await q.waitForFunction(() => typeof irPara === 'function' && bd && Array.isArray(bd.saloes), null, { timeout: 20000 });
