@@ -271,18 +271,21 @@ footer a{ color:var(--txt2) }
       <h2>Tudo o que o restaurante precisa, num lugar só</h2>
       <p class="intro">Feito para o dia a dia de quem vende comida: rápido no balcão, simples para a equipe.</p>
       <div class="recursos">
-        <div class="recurso"><div class="ic">🍔</div><div><b>Complementos e variações</b><span class="t">Tamanho, meio a meio, borda, adicionais, retirar ingrediente, com o preço calculado sozinho.</span></div></div>
+        <div class="recurso"><div class="ic">🍔</div><div><b>Complementos e variações</b><span class="t">Tamanho, meio a meio, borda, adicionais (até 2x o mesmo), retirar ingrediente, com o preço calculado sozinho.</span></div></div>
+        <div class="recurso"><div class="ic">🥤</div><div><b>Itens grátis, e o resto cobrado certo</b><span class="t">Açaí com 4 grátis? O link cobra do 5º em diante, e cliente e atendente veem o que foi grátis e o que foi pago.</span></div></div>
         <div class="recurso"><div class="ic">📲</div><div><b>Link e QR Code</b><span class="t">Para a bio do Instagram, o WhatsApp, a mesa e a embalagem.</span></div></div>
-        <div class="recurso"><div class="ic">🔊</div><div><b>Pedidos em tempo real</b><span class="t">Som e aviso no celular a cada pedido novo, com o andamento em colunas.</span></div></div>
+        <div class="recurso"><div class="ic">🔊</div><div><b>Pedidos em tempo real</b><span class="t">Som até aceitar, aviso no celular a cada pedido novo e a tela do balcão sempre acesa.</span></div></div>
         <div class="recurso"><div class="ic">☎️</div><div><b>Pedido por telefone e balcão</b><span class="t">Lance na hora o pedido de quem ligou ou pediu no caixa.</span></div></div>
         <div class="recurso"><div class="ic">🏷️</div><div><b>Cupons de desconto</b><span class="t">Primeira compra, data especial, cliente que sumiu: você cria em segundos.</span></div></div>
         <div class="recurso"><div class="ic">🚫</div><div><b>Esgotado com um toque</b><span class="t">Acabou a massa? Some do cardápio na hora, e volta com outro toque.</span></div></div>
-        <div class="recurso"><div class="ic">💰</div><div><b>Caixa e relatórios</b><span class="t">Pedido entregue já entra no caixa: faturamento, ticket médio e o que mais vende.</span></div></div>
-        <div class="recurso"><div class="ic">🖨️</div><div><b>Impressão do pedido</b><span class="t">A comanda da cozinha com itens, complementos, endereço e troco.</span></div></div>
+        <div class="recurso"><div class="ic">💰</div><div><b>Caixa e relatórios</b><span class="t">Pedido entregue já entra no caixa: faturamento, ticket médio, o que mais vende, os adicionais e os cancelamentos.</span></div></div>
+        <div class="recurso"><div class="ic">🖨️</div><div><b>Comanda que sai sozinha</b><span class="t">O pedido chega e a comanda vai para a impressora, com cada adicional marcado como grátis ou pago.</span></div></div>
         <div class="recurso"><div class="ic">💬</div><div><b>Pedido confirmado no WhatsApp</b><span class="t">Um toque manda ao cliente o pedido, o total, o Pix e o link para acompanhar a entrega.</span></div></div>
         <div class="recurso"><div class="ic">💳</div><div><b>Pix no link</b><span class="t">O cliente paga na hora do pedido, o dinheiro cai na sua conta do Mercado Pago e a confirmação chega sozinha.</span></div></div>
         <div class="recurso"><div class="ic">🍽️</div><div><b>Mesas e garçom</b><span class="t">QR Code em cada mesa, o garçom lança pelo celular e a conta da mesa sai pronta.</span></div></div>
         <div class="recurso"><div class="ic">🛵</div><div><b>Entregadores</b><span class="t">Cada entregador com o próprio link das entregas, e o acerto do dinheiro no fim do dia.</span></div></div>
+        <div class="recurso"><div class="ic">🔒</div><div><b>Cancelamento com senha do gerente</b><span class="t">Pedido já aceito só é cancelado com a senha do gerente, e o relatório mostra quem cancelou e por quê.</span></div></div>
+        <div class="recurso"><div class="ic">🎨</div><div><b>A cara da sua casa</b><span class="t">Modelos de cores prontos para lanchonete, pizzaria, açaí e restaurante, ou as suas cores, com logo e fotos.</span></div></div>
       </div>
     </div>
   </section>
@@ -356,7 +359,8 @@ footer a{ color:var(--txt2) }
         <ul>
           <li>Pedidos pelo link, telefone, balcão e mesa</li>
           <li>Entrega por bairro, retirada e Pix no link</li>
-          <li>Garçom, entregadores e a equipe com o próprio login</li>
+          <li>Garçom, entregadores e a equipe com o próprio login (o caixa não vê faturamento nem mexe em preço)</li>
+          <li>Itens grátis por produto, cancelamento com senha do gerente e comanda que sai sozinha</li>
           <li>Caixa, relatórios, cupons e fidelidade</li>
           <li>Link com as suas cores e fotos</li>
           <li>Passou da faixa? Nada trava. Passou dois meses seguidos, a renovação vem na faixa certa, com aviso antes.</li>
@@ -387,6 +391,19 @@ footer a{ color:var(--txt2) }
       <details><summary>Dá para fazer pizza meio a meio?</summary>
         <p>Sim. No item você cria o grupo "Sabores" com até 2 (ou mais) escolhas e decide se cobra o sabor mais
           caro ou a média. Borda, tamanho e adicionais funcionam do mesmo jeito.</p></details>
+      <details><summary>Dá para dar itens grátis, como no açaí, e cobrar o que passar?</summary>
+        <p>Sim. No item você diz quantos saem grátis (por exemplo, 4 no açaí de 300 ml) e quais grupos entram na
+          conta: adicionais, calda, frutas. Do próximo em diante, o link cobra sozinho o preço de cada um, e o
+          cliente pode pedir 2x o mesmo adicional. Antes de pedir, o cliente vê o que é grátis e o que é pago; o
+          atendente vê o mesmo no pedido e na comanda, e o relatório soma quantos saíram de cada.</p></details>
+      <details><summary>E se alguém da equipe cancelar um pedido sem motivo?</summary>
+        <p>Todo cancelamento pede o motivo. Pedido ainda não aceito, qualquer um da equipe cancela. Depois de aceito,
+          só você, quem administra, ou quem tiver a senha do gerente. O pedido guarda quem cancelou e com a senha de
+          quem, você recebe um aviso no celular, e o relatório mostra tudo.</p></details>
+      <details><summary>A comanda sai sozinha na impressora?</summary>
+        <p>Sim, no computador do balcão com a impressora térmica: o pedido chega e a comanda sai, depois de um ajuste
+          de um minuto no navegador (o painel mostra o passo a passo). No celular ou tablet, a impressão abre na tela e
+          você confirma com um toque.</p></details>
       <details><summary>Posso usar junto com o iFood?</summary>
         <p>Pode. Muita casa usa o aplicativo para ser achada e o PediHub para os clientes de sempre pedirem
           direto, sem comissão e com o contato ficando com você.</p></details>
