@@ -28,7 +28,7 @@ const TELAS = ['app.html', 'cardapio.html', 'criar.html', 'entrar.html',
                'admin.html', 'index.html', 'nova-senha.html'];
 const AVULSOS = ['dados.js', 'demo.js', 'imagens.js', 'icones.js',
                  'endereco.js', 'funcionamento.js', 'opcoes.js', 'config.js', 'sw.js', 'empresa.js',
-                 'exportar.js'];
+                 'exportar.js', 'pedidos2.js'];
 
 let ok = 0, falhas = 0;
 const dizer = (bom, msg, extra) => {

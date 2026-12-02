@@ -35,7 +35,8 @@ cd "$(dirname "${BASH_SOURCE[0]}")"
 # num ciclo — muda o carimbo, muda o hash, que muda o carimbo.
 ARQUIVOS=(app.html cardapio.html criar.html entrar.html index.html
           nova-senha.html estilo.css dados.js demo.js icones.js
-          imagens.js endereco.js funcionamento.js exportar.js)
+          imagens.js endereco.js funcionamento.js exportar.js
+          pedidos2.js pedidos2.css)
 
 RELEASE="${1:-}"
 if [ -z "$RELEASE" ]; then

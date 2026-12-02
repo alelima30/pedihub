@@ -587,6 +587,7 @@ span.ajuda{display:block;margin-top:5px}
 }
 </style>
 <link rel="stylesheet" href="estilo.css" />
+<link rel="stylesheet" href="pedidos2.css" />
 </head>
 <body>
 
@@ -875,6 +876,12 @@ span.ajuda{display:block;margin-top:5px}
          para a cliente no link. (pintarTempoEntrega) -->
     <div class="tempo-entrega-barra" id="pdTempoBarra"></div>
     <div id="listaPedidos"></div>
+  </section>
+
+  <!-- PEDIDOS 2: a mesma lista, em quadro. Tudo dela mora em pedidos2.js e
+       pedidos2.css, com o prefixo p2-; esta seção é só o lugar. -->
+  <section class="tela" id="tela-pedidos2">
+    <div id="p2Raiz" class="p2"></div>
   </section>
 
   <section class="tela" id="tela-pacotes">
@@ -1215,6 +1222,7 @@ span.ajuda{display:block;margin-top:5px}
 <script src="config.js"></script>
 <script src="dados.js"></script>
 <script src="exportar.js"></script>
+<script src="pedidos2.js"></script>
 <script>
 /* ===========================================================================
    PediHub — lógica
@@ -2015,6 +2023,9 @@ const TELAS = [
      primeiro da lista — é a tela que ele deixa aberta o dia inteiro. A
      equipe toda vê, como a agenda: quem atende o balcão é quem aceita. */
   ['pedidos',  'Pedidos',          'carrinho',   'Dia a dia', EQUIPE],
+  /* Pedidos 2: os mesmos pedidos, em quadro (pedidos2.js). Tela nova ao lado
+     da original, que continua igual; quem vê uma vê a outra. */
+  ['pedidos2', 'Pedidos 2',        'carrinho',   'Dia a dia', EQUIPE],
   /* Mesas (73): o mapa das mesas por praça, a conta de cada uma e o lançar
      do garçom. Só aparece quando a casa tem mesas (Entrega e pagamento). */
   ['mesas',    'Mesas',            'casa',       'Dia a dia', EQUIPE],
@@ -2333,7 +2344,7 @@ function ligarViradaDoDia(){
 
    Sobe a cada correção publicada. É o mesmo número do `sw.js`, e é de
    propósito: se os dois discordassem, o carimbo mentiria. */
-const VERSAO_APP = 'v9.435f09';
+const VERSAO_APP = 'v9.6aa083';
 
 function recarregarDeVerdade(){
   /* Recarregar com F5 pode devolver a mesma página do cache. Isto derruba o
@@ -11828,6 +11839,9 @@ function pintar(){
   aplicarTravaDaTela(telaAtual);
   if(telaAtual === 'agenda')   pintarAgenda();
   if(telaAtual === 'pedidos')  pintarPedidos();
+  // Pedidos 2 (pedidos2.js): a classe no body só existe com ela aberta.
+  document.body.classList.toggle('p2-ativo', telaAtual === 'pedidos2');
+  if(telaAtual === 'pedidos2' && window.P2) P2.pintar();
   if(telaAtual === 'mesas')    pintarMesas();
   if(telaAtual === 'pedidosloja') pintarPedidosLoja();
   if(telaAtual === 'clientes') pintarClientes();
@@ -18670,7 +18684,7 @@ function moduloLiberado(chave){
 const MODULO_DA_TELA = { relatorios:'relatorios', ranking:'relatorios', produtos:'loja',
                          pacotes:'pacotes', cupons:'cupons',
                          // Sem a loja no plano não há cardápio no link, e o banco recusa o pedido.
-                         pedidos:'loja' };
+                         pedidos:'loja', pedidos2:'loja' };
 const NOME_DO_MODULO = {
   relatorios: ['Relatórios', 'o faturamento do período, por item do cardápio e por forma de pagamento'],
   loja:       ['Cardápio', 'o cardápio no seu link, os pedidos e o estoque'],
@@ -25257,6 +25271,8 @@ async function carregarPedidos(){
   pintarSeloDePedidos();
   conferirAlarme();
   if(telaAtual === 'pedidos') desenharPedidos();
+  // A mesma lista alimenta a Pedidos 2: o selo dela e, se aberta, o quadro.
+  if(window.P2) P2.aposCarregar();
 }
 
 /* ── IMPRIMIR SOZINHO ──────────────────────────────────────────────────────

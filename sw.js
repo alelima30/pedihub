@@ -16,7 +16,7 @@
 /* Sobe a cada correção publicada, e tem que andar junto com o VERSAO_APP do
    app.html: o carimbo na lateral mostra aquele, e dois números divergentes
    fariam a tela afirmar uma versão que não é a que está servindo. */
-const VERSAO = 'pedihub-v9.435f09';
+const VERSAO = 'pedihub-v9.6aa083';
 
 const ESSENCIAIS = [
   './',
@@ -45,6 +45,8 @@ const ESSENCIAIS = [
   './dados.js',
   // PDF, Excel e CSV dos Relatórios e de Clientes, montados no aparelho.
   './exportar.js',
+  './pedidos2.js',
+  './pedidos2.css',
   './manifest.webmanifest',
   './icones/marca.svg',
   './icones/icone-192.png',

@@ -292,7 +292,7 @@ const dentroDeEvento = (linha, pos) => {
 };
 
 let crus = 0;
-for(const arq of ['app.html', 'cardapio.html']){
+for(const arq of ['app.html', 'cardapio.html', 'pedidos2.js']){
   const linhas = fs.readFileSync(path.join(RAIZ, arq), 'utf8').split('\n');
   linhas.forEach((l, i) => {
     if(LINHA_PODE_CRU.some(r => r.vale(l))) return;
@@ -325,7 +325,7 @@ verdade('nenhuma interpolação de nome, observação ou endereço saiu crua',
    lê `this.dataset`. Lê o arquivo inteiro, e não linha a linha: atributo que
    quebra linha também conta. */
 let emEvento = 0;
-for(const arq of ['app.html', 'cardapio.html', 'admin.html']){
+for(const arq of ['app.html', 'cardapio.html', 'admin.html', 'pedidos2.js']){
   const txt = fs.readFileSync(path.join(RAIZ, arq), 'utf8');
   for(const a of txt.matchAll(/\son[a-z]+="[^"]*"/gi)){
     for(const m of a[0].matchAll(/\$\{[^{}]*\}/g)){
