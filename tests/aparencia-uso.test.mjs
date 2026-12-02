@@ -176,7 +176,12 @@ await porCfg({ cor:'#1D4ED8' });
       fechar: !!document.querySelector('.ap-previa-topo button').offsetParent }; });
   igual('Ver prévia abre o celular por cima, com Fechar', aberta, { classe:true, naTela:true, fechar:true });
   await p.locator('#previaFone [data-cfg="bemVindo"]').click();
-  await p.waitForTimeout(1000);
+  /* A rolagem é suave, e com os modelos prontos a tela ficou comprida: na
+     máquina lenta do CI, 1 s não bastava. Espera a cor chegar (até 5 s). */
+  await p.waitForFunction(() => { const l = document.querySelector('.cor-linha[data-chave="bemVindo"]');
+    const r = l && l.getBoundingClientRect(); return r && r.top >= 0 && r.bottom <= innerHeight; },
+    null, { timeout: 5000 }).catch(() => {});
+  await p.waitForTimeout(200);
   const toque = await p.evaluate(() => { const l = document.querySelector('.cor-linha[data-chave="bemVindo"]');
     const r = l.getBoundingClientRect();
     return { fechou: !document.body.classList.contains('ap-previa-aberta'), dobra: document.getElementById('frasesDetalhe').open,

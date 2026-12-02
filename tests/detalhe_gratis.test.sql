@@ -6,7 +6,8 @@
 -- cobrava R$ 4 a mais, certo, mas o pedido não dizia QUAIS eram os pagos.
 --   1. o preço vem com cada escolha: quantidade, preço, grátis e cobrado — as
 --      5 primeiras na ordem do cardápio grátis, Neston e Sucrilhos cobrados;
---   2. o pedido grava o detalhe, e o painel (pedidos_da_loja) recebe;
+--   2. o pedido grava o detalhe (pelo link e pelo balcão), e o painel
+--      (pedidos_da_loja) recebe;
 --   3. o relatório de adicionais soma, pela venda (pedido entregue);
 --   4. só a gestão vê o relatório.
 -- ===========================================================================
@@ -101,6 +102,15 @@ select t_texto('o painel (a atendente) recebe a lista no item',
        $q$select public.pedidos_da_loja('59200000-0000-0000-0000-00000000000a', 24)$q$)) p,
           jsonb_array_elements(p -> 'itens') it limit 1),
   'Neston');
+select t_como('a9200000-0000-0000-0000-00000000000a', format('select public.lancar_pedido(%L, %L::jsonb)',
+  '59200000-0000-0000-0000-00000000000a',
+  json_build_object('origem', 'balcao', 'nome', 'Balcão', 'telefone', '11963659621', 'entrega', 'retirada',
+    'pagamento', 'dinheiro', 'itens', json_build_array(json_build_object('produto', '59210000-0000-0000-0000-0000000000b1',
+      'quantidade', 1, 'opcoes', t_ids('c6', 'c6', 'c6', 'c6', 'c6', 'c6'))))::text));
+select t_texto('o pedido lançado no balcão também (todo caminho passa pelo mesmo preço): 6x Sucrilhos, 5 grátis e 1 cobrado',
+  t_resumo((select i.opcoes from public.pedido_itens i join public.pedidos p on p.id = i.pedido_id
+             where p.salao_id = '59200000-0000-0000-0000-00000000000a' and p.origem = 'balcao' limit 1)),
+  'Sucrilhos 6x grátis 5 cobrado 2.00');
 
 \echo ''
 \echo '3. O relatório de adicionais'
