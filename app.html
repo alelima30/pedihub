@@ -841,6 +841,9 @@ span.ajuda{display:block;margin-top:5px}
       <label class="check pedido-chave" title="Cada etapa com a sua cor: novos, em preparo, a caminho e concluídos. Vale só neste aparelho.">
         <input type="checkbox" id="pdCores" onchange="alternarCoresEtapa(this.checked)">
         <span>Cores por etapa</span></label>
+      <label class="check pedido-chave" id="pdTelaAcesaRot" title="O celular ou tablet não apaga a tela enquanto o PediHub estiver aberto. Vale só NESTE aparelho.">
+        <input type="checkbox" id="pdTelaAcesa" onchange="alternarTelaAcesa(this.checked)">
+        <span>Manter a tela acesa</span></label>
       <button class="btn" onclick="carregarPedidos()">Atualizar</button>
       <button class="btn" onclick="abrirAcertoEntregadores('hoje')">Entregadores</button>
       <button class="btn" onclick="abrirConfigPedidos()">Entrega e pagamento</button>
@@ -2268,7 +2271,7 @@ function ligarViradaDoDia(){
 
    Sobe a cada correção publicada. É o mesmo número do `sw.js`, e é de
    propósito: se os dois discordassem, o carimbo mentiria. */
-const VERSAO_APP = 'v9.3e7739';
+const VERSAO_APP = 'v9.66f912';
 
 function recarregarDeVerdade(){
   /* Recarregar com F5 pode devolver a mesma página do cache. Isto derruba o
@@ -24629,6 +24632,55 @@ function alternarCoresEtapa(ligar){
 function alarmeLigado(){
   try{ return localStorage.getItem(CHAVE_ALARME) !== '0'; }catch(e){ return true; }
 }
+/* ── A TELA ACESA ──────────────────────────────────────────────────────────
+   "Faz o botão manter a tela acesa." O aparelho do balcão apagava a tela
+   sozinho, e com a tela apagada o celular congela a página: o pedido não
+   aparece e o som não toca. Com o botão ligado, o navegador segura a tela
+   acesa (Wake Lock) enquanto o PediHub está à vista.
+   O navegador SOLTA a trava sozinho quando a página some (outro app, aba
+   trocada, bloqueio): ao voltar, ela é pedida de novo. Vale só neste aparelho,
+   como o som. Navegador que não sabe fazer isso (iPhone antigo) explica o
+   caminho pelas configurações do celular. */
+const CHAVE_TELA_ACESA = 'pedihub.telaAcesa';
+let travaDaTela = null;
+const telaAcesaPossivel = () => !!(navigator.wakeLock && navigator.wakeLock.request);
+function telaAcesaLigada(){
+  try{ return localStorage.getItem(CHAVE_TELA_ACESA) === '1'; }catch(e){ return false; }
+}
+async function segurarTela(){
+  if(!telaAcesaLigada() || !telaAcesaPossivel() || document.visibilityState !== 'visible') return;
+  if(travaDaTela && !travaDaTela.released) return;
+  try{
+    const trava = await navigator.wakeLock.request('screen');
+    travaDaTela = trava;
+    trava.addEventListener('release', () => { if(travaDaTela === trava) travaDaTela = null; });
+  }catch(e){
+    // Recusada (bateria fraca, economia de energia): tenta de novo no próximo toque.
+    travaDaTela = null;
+    console.info('[PediHub] o navegador não segurou a tela acesa:', e && e.message);
+  }
+}
+function soltarTela(){
+  const t = travaDaTela; travaDaTela = null;
+  if(t) t.release().catch(() => {});
+}
+function alternarTelaAcesa(ligar){
+  if(ligar && !telaAcesaPossivel()){
+    alert('Este navegador não deixa o PediHub segurar a tela acesa.\n\n'
+      + 'Faça pelo celular: Configurações → Tela → Tempo limite da tela (ou "Bloqueio automático", '
+      + 'no iPhone) e escolha o maior tempo. Deixe o aparelho carregando.');
+    const ch = document.getElementById('pdTelaAcesa'); if(ch) ch.checked = false;
+    return;
+  }
+  try{ localStorage.setItem(CHAVE_TELA_ACESA, ligar ? '1' : '0'); }catch(e){}
+  if(ligar) segurarTela(); else soltarTela();
+}
+document.addEventListener('visibilitychange', () => {
+  if(document.visibilityState === 'visible') segurarTela();
+});
+// Navegador que só segura a tela depois de um toque: qualquer toque serve.
+document.addEventListener('pointerdown', () => { if(!travaDaTela) segurarTela(); }, { passive: true });
+
 function alternarAlarme(ligar){
   try{ localStorage.setItem(CHAVE_ALARME, ligar ? '1' : '0'); }catch(e){}
   if(ligar){ tocarSomDePedido(); }
@@ -25012,6 +25064,9 @@ function desenharPedidos(){
   if(auto) auto.checked = autoImprimirLigado();
   const alarme = document.getElementById('pdAlarme');
   if(alarme) alarme.checked = alarmeLigado();
+  const acesa = document.getElementById('pdTelaAcesa');
+  if(acesa) acesa.checked = telaAcesaLigada() && telaAcesaPossivel();
+  segurarTela();
   const rot = document.getElementById('pdRecebendoTxt');
   if(rot) rot.textContent = c.aceitando ? 'Recebendo pedidos' : 'Pedidos pausados';
   const cores = document.getElementById('pdCores');
@@ -25051,8 +25106,9 @@ function desenharPedidos(){
           <button class="btn btn-peq" onclick="abrirConfigPedidos()">Entrega e pagamento</button></li>
         <li><b>Cadastre o horário de funcionamento.</b> Fora dele o link não aceita pedido.
           <button class="btn btn-peq" onclick="irPara('salao'); trocarAbaSalao('dados')">Abrir Meu negócio</button></li>
-        <li><b>Prepare o aparelho que recebe os pedidos.</b> Deixe esta tela aberta, toque nela uma vez
-          para liberar o som e ligue os avisos no celular, para não perder pedido com a tela apagada.
+        <li><b>Prepare o aparelho que recebe os pedidos.</b> Deixe esta tela aberta, ligue
+          <b>Manter a tela acesa</b> (aqui em cima), toque na tela uma vez para liberar o som e ligue os
+          avisos no celular, para não perder pedido.
           <button class="btn btn-peq" onclick="abrirAvisosCelular()">Avisos no celular</button></li>
       </ol>
       <p class="secao-sub" style="margin-bottom:0">Depois, mande o link para os clientes. Ele está em
