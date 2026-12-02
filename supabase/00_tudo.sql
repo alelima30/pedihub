@@ -31145,7 +31145,8 @@ begin
                                 'Equipe (sem registro)') end as quem,
              (select nullif(btrim(x.nome), '') from public.perfis x
                where x.id = p.cancelado_autorizou and p.cancelado_autorizou is distinct from p.cancelado_perfil) as autorizou,
-             coalesce(nullif(btrim(split_part(coalesce(p.motivo, ''), ':', 1)), ''), 'Sem motivo') as grupo,
+             case when p.cancelado_por = 'cliente' then 'O cliente cancelou pelo link'
+                  else coalesce(nullif(btrim(split_part(coalesce(p.motivo, ''), ':', 1)), ''), 'Sem motivo') end as grupo,
              coalesce(p.cancelado_etapa, 'recebido') <> 'recebido' as depois
         from public.pedidos p
        where p.salao_id = p_salao and p.status = 'cancelado'
@@ -31158,10 +31159,10 @@ begin
       'valorDepoisDoAceite', (select coalesce(sum(total), 0) from c where depois),
       'peloCliente', (select count(*) from c where cancelado_por = 'cliente'),
       'pixDevolver', (select count(*) from c where coalesce(pago_online, false) and pago_em is not null),
-      'porMotivo', coalesce((select jsonb_agg(jsonb_build_object('motivo', grupo, 'qtd', n, 'valor', v) order by n desc, grupo)
+      'porMotivo', coalesce((select jsonb_agg(jsonb_build_object('motivo', grupo, 'qtd', n, 'valor', v) order by n desc, lower(grupo))
                                from (select grupo, count(*) n, sum(total) v from c group by grupo) m), '[]'::jsonb),
       'porPessoa', coalesce((select jsonb_agg(jsonb_build_object('nome', quem, 'qtd', n, 'depois', d, 'valor', v)
-                                              order by n desc, quem)
+                                              order by n desc, lower(quem))
                                from (select quem, count(*) n, count(*) filter (where depois) d, sum(total) v
                                        from c group by quem) m), '[]'::jsonb),
       'lista', coalesce((select jsonb_agg(jsonb_build_object(
