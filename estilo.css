@@ -6323,6 +6323,12 @@ body.tem-fundo .pd-aviso{
   font:12.5px/1.4 ui-monospace,Menlo,Consolas,monospace; word-break:break-all; overflow:hidden }
 .imp-ajuda{ min-width:40px; min-height:40px; padding-left:0; padding-right:0; font-weight:800 }
 
+/* Link do cliente: o que falta para mandar o pedido, marcado no lugar. */
+.falta-aqui input, .falta-aqui select, input.falta-aqui, select.falta-aqui{ border-color:var(--erro) !important;
+  box-shadow:0 0 0 3px color-mix(in srgb, var(--erro) 18%, transparent) }
+.pd-ops.falta-aqui{ outline:2px solid var(--erro); outline-offset:4px; border-radius:12px }
+.falta-msg{ margin:6px 0 12px; color:var(--erro); font-size:14px; font-weight:700 }
+
 /* Os grupos dos modelos prontos ("Para lanchonete, restaurante, pizzaria e
    delivery", "Outros estilos"): um título que ocupa a linha inteira da grade. */
 .modelos-grupo{ grid-column:1 / -1; margin:6px 0 0; font-size:12px; font-weight:800; letter-spacing:.05em;

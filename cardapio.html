@@ -6915,7 +6915,7 @@ function desenharPedido(){
     </div>
 
     <div class="cat">Como vai receber</div>
-    <div class="pd-ops">${modos.map(([v, r]) => opcao('entrega', v, r)).join('')}</div>
+    <div class="pd-ops" id="pdOpsEntrega">${modos.map(([v, r]) => opcao('entrega', v, r)).join('')}</div>
     ${c.tempo && (f.entrega === 'entrega' || f.entrega === 'retirada') ? `<p class="pista tempo-pista">🛵 ${
       f.entrega === 'entrega' ? 'A entrega leva' : 'Fica pronto em'} cerca de <b>${escapar(c.tempo)}</b>.</p>` : ''}
     ${f.entrega === 'entrega' ? `
@@ -6951,7 +6951,7 @@ function desenharPedido(){
       <a href="privacidade.html" target="_blank" rel="noopener" style="display:inline-block;padding:13px 4px;margin:-13px 0">Privacidade</a></p>
 
     <div class="cat">Pagamento</div>
-    <div class="pd-ops">${pags.map(v => opcao('pagamento', v, PAGAMENTOS_PEDIDO[v] || v)).join('')}</div>
+    <div class="pd-ops" id="pdOpsPagamento">${pags.map(v => opcao('pagamento', v, PAGAMENTOS_PEDIDO[v] || v)).join('')}</div>
     ${f.pagamento === 'dinheiro' ? campo('pdTroco', 'Troco para quanto?', 'troco', 'inputmode="decimal" placeholder="Deixe em branco se não precisar"') : ''}
     ${f.pagamento === 'pix' ? `<p class="pista">${Casa('o')} passa a chave Pix quando confirmar.</p>` : ''}
     ${f.pagamento === 'pix_online' ? '<p class="pista">Na próxima tela aparece o Pix para pagar. Pagou, o pedido vai direto para a cozinha.</p>' : ''}
@@ -6966,7 +6966,7 @@ function desenharPedido(){
     <div class="pd-bloco" id="pedidoConta">${contaDoPedidoHtml()}</div>
     ${c.fidelidade && c.fidelidade.ligado ? `<p class="pista">⭐ Fidelidade: a cada ${Number(c.fidelidade.pedidos)} pedidos
       entregues, o próximo sai com ${Number(c.fidelidade.desconto)}% de desconto, sozinho, pelo seu WhatsApp.</p>` : ''}
-    ${pedidoErro ? `<div class="recado erro" role="alert">${escapar(pedidoErro)}</div>` : ''}`;
+    ${pedidoErro ? `<div class="recado erro" id="pdErro" role="alert">${escapar(pedidoErro)}</div>` : ''}`;
   const pn = document.getElementById('pdNasc');
   if(pn && window.Documento) Documento.dataDigitavel(pn);
 }
@@ -6987,36 +6987,66 @@ function nascDoPedido(){
 
 /* A conferência daqui é só para poupar uma ida e volta: quem recusa de
    verdade é o banco, com a mensagem que aparece no mesmo lugar. */
-function faltaNoPedido(){
+/* O que falta para mandar o pedido, e ONDE: { msg, campo } (campo = o id
+   do que o cliente precisa preencher ou escolher). */
+function conferirPedido(){
   const f = formDoPedido();
-  if(!f.entrega) return 'Escolha entre entrega e retirada.';
+  const falta = (msg, campo) => ({ msg, campo });
+  if(!f.entrega) return falta('Escolha entre entrega e retirada.', 'pdOpsEntrega');
   if(f.entrega === 'entrega' && (!f.rua.trim() || !f.numero.trim() || !f.bairro.trim()))
-    return 'Para entregar, preencha a rua, o número e o bairro.';
-  if(!f.nome.trim()) return 'Diga o seu nome para o pedido.';
+    return falta('Para entregar, preencha a rua, o número e o bairro.',
+      !f.rua.trim() ? 'pdRua' : !f.numero.trim() ? 'pdNumero' : 'pdBairro');
+  if(!f.nome.trim()) return falta('Diga o seu nome para o pedido.', 'pdNome');
   const d = (f.tel || '').replace(/\D/g, '');
-  if((f.entrega !== 'mesa' || d) && (d.length < 10 || d.length > 11)) return 'Confira o WhatsApp: precisa do DDD.';
-  if(f.entrega === 'mesa' && !f.pagamento) return 'Escolha como vai pagar.';
+  if((f.entrega !== 'mesa' || d) && (d.length < 10 || d.length > 11)) return falta('Confira o WhatsApp: precisa do DDD.', 'pdTel');
+  if(f.entrega === 'mesa' && !f.pagamento) return falta('Escolha como vai pagar.', 'pdOpsPagamento');
   // O aniversário é opcional; escrito pela metade, ou impossível, avisa.
   const pn = document.getElementById('pdNasc');
   if(pn && !pn.value && window.Documento && Documento.dataIncompleta(pn))
-    return 'Confira a data do aniversário: dia, mês e ano, como 04/10/1990. Ou deixe em branco.';
+    return falta('Confira a data do aniversário: dia, mês e ano, como 04/10/1990. Ou deixe em branco.', 'pdNasc');
   const nasc = nascDoPedido();
-  if(nasc && (nasc > hoje() || nasc < '1900-01-01')) return 'Confira o ano do aniversário. Ou deixe em branco.';
-  if(!f.pagamento) return 'Escolha como vai pagar.';
+  if(nasc && (nasc > hoje() || nasc < '1900-01-01')) return falta('Confira o ano do aniversário. Ou deixe em branco.', 'pdNasc');
+  if(!f.pagamento) return falta('Escolha como vai pagar.', 'pdOpsPagamento');
   /* O mínimo também, com a mesma conta do aviso da conta logo acima: sem
      isto o botão ia ao banco só para voltar com a recusa — que o banco
      continua dando, se alguém pular esta tela. */
   const minimo = Number((pedidosCasa || {}).minimo) || 0, sub = totalDoCarrinho();
   if(minimo && sub < minimo && f.entrega !== 'mesa')
-    return `O pedido mínimo é de ${real(minimo)}. Faltam ${real(minimo - sub)}, `
-         + 'adicione mais itens.';
-  return '';
+    return falta(`O pedido mínimo é de ${real(minimo)}. Faltam ${real(minimo - sub)}, `
+         + 'adicione mais itens.', 'pedidoConta');
+  return null;
+}
+const faltaNoPedido = () => (conferirPedido() || {}).msg || '';
+
+/* "Quando falta o endereço e eu não rolei até o fim, fico perdido: a
+   mensagem aparece no fim da tela." Agora a tela VAI até o que falta: rola
+   até o campo, pinta de vermelho, escreve o aviso logo embaixo dele e põe o
+   cursor lá (no celular, o teclado já abre para digitar). Ao mexer no campo,
+   o vermelho sai. O aviso lá embaixo, perto do botão, continua. */
+function mostrarOQueFalta(campo, msg){
+  document.querySelectorAll('.falta-aqui').forEach(e => e.classList.remove('falta-aqui'));
+  document.querySelectorAll('.falta-msg').forEach(e => e.remove());
+  const el = campo && document.getElementById(campo);
+  const alvo = el ? (el.closest('.campo') || el) : document.getElementById('pdErro');
+  if(!alvo) return;
+  if(el){
+    alvo.classList.add('falta-aqui');
+    const p = document.createElement('p');
+    p.className = 'falta-msg';
+    p.textContent = msg;
+    alvo.insertAdjacentElement('afterend', p);
+    const limpar = () => { alvo.classList.remove('falta-aqui'); p.remove(); };
+    el.addEventListener('input', limpar, { once: true });
+    el.addEventListener('change', limpar, { once: true });
+  }
+  alvo.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  if(el && /^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName)) setTimeout(() => { try{ el.focus({ preventScroll: true }); }catch(e){} }, 350);
 }
 
 async function confirmarPedido(){
   if(pedidoEnviando || !itensDoPedido().length) return;
-  const falta = faltaNoPedido();
-  if(falta){ pedidoErro = falta; desenhar(); return; }
+  const falta = conferirPedido();
+  if(falta){ pedidoErro = falta.msg; desenhar(); mostrarOQueFalta(falta.campo, falta.msg); return; }
   const f = formDoPedido();
   pedidoEnviando = true; pedidoErro = ''; desenhar();
   let r;
@@ -7034,6 +7064,7 @@ async function confirmarPedido(){
     pedidoEnviando = false;
     pedidoErro = e.message || 'Não consegui mandar o pedido. Tente de novo.';
     desenhar();
+    mostrarOQueFalta(null, pedidoErro);
     return;
   }
   pedidoEnviando = false;
