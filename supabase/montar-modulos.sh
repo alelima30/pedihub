@@ -191,6 +191,7 @@ partes.append(limpar(open('supabase/90_gratis_no_total.sql', encoding='utf-8').r
 partes.append(limpar(open('supabase/91_gratis_e_quantidade.sql', encoding='utf-8').read()))
 partes.append(limpar(open('supabase/92_detalhe_dos_gratis.sql', encoding='utf-8').read()))
 partes.append(limpar(open('supabase/93_cancelamento.sql', encoding='utf-8').read()))
+partes.append(limpar(open('supabase/94_detalhe_para_o_cliente.sql', encoding='utf-8').read()))
 
 # ⚠ E O 09_cliente.sql POR ÚLTIMO, porque é dele o `agendar()` que vale.
 #

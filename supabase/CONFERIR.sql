@@ -1921,6 +1921,17 @@ with conferencia(ordem, item, veredito, detalhe) as (
                 or to_regprocedure('public.mudar_status_pedido(uuid,text,text,text)') is null
               then 'cole o 93_cancelamento.sql' else '' end
   union all
+  /* PediHub (94): o acompanhamento do cliente traz o grátis e o cobrado. */
+  select 111, 'Grátis e cobrado para o cliente',
+         case when coalesce((select bool_or(p.prosrc like '%i.opcoes%') from pg_proc p
+                              join pg_namespace n on n.oid = p.pronamespace
+                             where n.nspname = 'public' and p.proname = 'meu_pedido'), false)
+              then 'certo' else 'FALTA' end,
+         case when coalesce((select bool_or(p.prosrc like '%i.opcoes%') from pg_proc p
+                              join pg_namespace n on n.oid = p.pronamespace
+                             where n.nspname = 'public' and p.proname = 'meu_pedido'), false)
+              then '' else 'cole o 94_detalhe_para_o_cliente.sql' end
+  union all
   /* OS ACENTOS. Colado com a codificação errada, o banco fica com "Ã£" no
      lugar de "ã" — no nome do plano que o dono vê e em todo texto das
      funções, inclusive o que vai para a cliente. O padrão ("Ã" seguido de um

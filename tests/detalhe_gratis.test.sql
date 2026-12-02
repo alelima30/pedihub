@@ -7,7 +7,7 @@
 --   1. o preço vem com cada escolha: quantidade, preço, grátis e cobrado — as
 --      5 primeiras na ordem do cardápio grátis, Neston e Sucrilhos cobrados;
 --   2. o pedido grava o detalhe (pelo link e pelo balcão), e o painel
---      (pedidos_da_loja) recebe;
+--      (pedidos_da_loja) e o cliente (meu_pedido, 94) recebem;
 --   3. o relatório de adicionais soma, pela venda (pedido entregue);
 --   4. só a gestão vê o relatório.
 -- ===========================================================================
@@ -102,6 +102,13 @@ select t_texto('o painel (a atendente) recebe a lista no item',
        $q$select public.pedidos_da_loja('59200000-0000-0000-0000-00000000000a', 24)$q$)) p,
           jsonb_array_elements(p -> 'itens') it limit 1),
   'Neston');
+select t_texto('e o cliente, no acompanhamento (meu_pedido, sem login), também (94)',
+  t_resumo((select t_como(null, format('select public.meu_pedido(%L::uuid)', p.token)) -> 'itens' -> 0 -> 'opcoes'
+              from public.pedidos p where p.salao_id = '59200000-0000-0000-0000-00000000000a'
+               and coalesce(p.origem, 'link') = 'link' limit 1)),
+  'Leite condensado 1x grátis 1 cobrado 0.00; Farinha láctea 1x grátis 1 cobrado 0.00; Paçoca 2x grátis 2 cobrado 0.00; '
+  || 'Aveia 1x grátis 1 cobrado 0.00; Neston 1x grátis 0 cobrado 2.00; Sucrilhos 1x grátis 0 cobrado 2.00; '
+  || 'Nutella 1x grátis 0 cobrado 8.00');
 select t_como('a9200000-0000-0000-0000-00000000000a', format('select public.lancar_pedido(%L, %L::jsonb)',
   '59200000-0000-0000-0000-00000000000a',
   json_build_object('origem', 'balcao', 'nome', 'Balcão', 'telefone', '11963659621', 'entrega', 'retirada',

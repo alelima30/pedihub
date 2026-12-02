@@ -273,8 +273,68 @@
     return { produto: d.produto, linhas, conta: contaDoItem(d, real) };
   }
 
+  /* A MESMA conta do banco (preco_com_opcoes, 92), feita na escolha: cada
+     opção com quantas unidades saíram de graça e quanto foi cobrado. É o que o
+     carrinho do cliente mostra antes de mandar o pedido, no mesmo formato do
+     detalheDoPedido. A ordem dos grátis é a do banco: as de R$ 0 primeiro,
+     depois as mais caras, e no empate o grupo, a opção e o nome. */
+  function detalheDaEscolha(grupos, sel, base, produto){
+    const t = teto(grupos);
+    const lista = [];
+    (grupos || []).forEach((g, gi) => {
+      if(!t || !contaGratis(g)) return;
+      unidades(g, sel).forEach(u => {
+        if(u.o.ativo === false || !contaOpcao(grupos, g, u.o)) return;
+        const oi = (g.opcoes || []).indexOf(u.o);
+        for(let i = 0; i < u.qtd; i++)
+          lista.push({ id: u.o.id, gi, oi, nome: String(u.o.nome || ''), preco: num(u.o.preco) });
+      });
+    });
+    lista.sort((a, b) => (b.preco === 0) - (a.preco === 0) || b.preco - a.preco
+      || a.gi - b.gi || a.oi - b.oi || a.nome.localeCompare(b.nome));
+    const livres = {};
+    lista.slice(0, t || 0).forEach(x => { livres[x.id] = (livres[x.id] || 0) + 1; });
+    const gs = [];
+    for(const g of grupos || []){
+      const us = unidades(g, sel).filter(u => u.o.ativo !== false);
+      if(!us.length) continue;
+      const soma = (g.regra || 'soma') === 'soma';
+      gs.push({ grupo: String(g.nome || ''), teto: t && contaGratis(g) ? t : null,
+        itens: us.map(u => {
+          const gr = Math.min(livres[u.o.id] || 0, u.qtd);
+          return { nome: String(u.o.nome || ''), qtd: u.qtd, preco: num(u.o.preco), gratis: gr,
+                   cobrado: soma ? Math.round(num(u.o.preco) * (u.qtd - gr) * 100) / 100 : null };
+        }) });
+    }
+    if(!gs.length) return null;
+    const todos = gs.flatMap(g => g.itens);
+    return { produto: String(produto || ''), grupos: gs, teto: t,
+             cobrado: Math.round(somaDe(todos.map(i => i.cobrado || 0)) * 100) / 100,
+             base: todos.every(i => i.cobrado != null) ? num(base) : null };
+  }
+  /* O detalhe em HTML: o produto, cada grupo com a conta ("4 grátis, 1
+     cobrado") e cada escolha com a etiqueta "grátis" ou "+ R$ 2,00", e
+     embaixo de onde sai o preço. O mesmo desenho no cartão do atendente, no
+     carrinho e no acompanhamento do cliente. `esc` escapa (todo texto passa
+     por ele) e `real` formata o dinheiro. */
+  function htmlDoDetalhe(d, esc, real, qtd){
+    const etiqueta = o => {
+      const r = rotuloDoCusto(o, real), tipo = tipoDoCusto(o);
+      return '<span class="it-op' + (tipo ? ' it-' + tipo : '') + '">' + (o.qtd > 1 ? '<b>' + o.qtd + 'x</b> ' : '')
+        + esc(o.nome) + (r ? ' <i class="it-custo">' + esc(r) + '</i>' : '') + '</span>';
+    };
+    const conta = contaDoItem(d, real);
+    return esc(d.produto) + '<span class="it-ops">' + d.grupos.map(g => {
+      const c = contaDoGrupo(g);
+      return '<span class="it-op-grupo"><em>' + esc(g.grupo)
+        + (c ? ' <span class="it-conta-grupo">· ' + esc(c) + '</span>' : '') + '</em>'
+        + g.itens.map(etiqueta).join('') + '</span>';
+    }).join('') + (conta ? '<span class="it-conta">' + (qtd > 1 ? 'Cada: ' : '') + esc(conta) + '</span>' : '')
+      + '</span>';
+  }
+
   window.Opcoes = { teto, contaGratis, repete, qtd, unidadesNoGrupo, gratis, calcular,
                     alternar, somar, parada, grupoCheio, custoAoLado, gruposDaConta, direito,
                     separar, linhasDoNome, detalheDoPedido, rotuloDoCusto, tipoDoCusto, contaDoGrupo,
-                    contaDoItem, linhasDoPedido };
+                    contaDoItem, linhasDoPedido, detalheDaEscolha, htmlDoDetalhe };
 })();

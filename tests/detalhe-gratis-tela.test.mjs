@@ -14,7 +14,8 @@
         a escolha que saiu metade de graça diz "1 grátis, 1 a R$ 2,00";
      2. a notinha da cozinha e o resumo do WhatsApp dizem o mesmo;
      3. o pedido de antes do 92 (sem o detalhe) continua organizado;
-     4. o relatório tem a parte dos adicionais: quantos, grátis, cobrados, R$.
+     4. o relatório tem a parte dos adicionais: quantos, grátis, cobrados, R$;
+     5. o cliente vê o mesmo no acompanhamento (94) e no carrinho, antes de pedir.
    =========================================================================== */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -212,6 +213,61 @@ igual('a tabela: cada adicional com qtd, grátis, cobrados e R$ (o mais pedido p
 if(process.env.SAIDA){
   await p.evaluate(() => document.getElementById('relAdicionais').scrollIntoView({ block: 'start' }));
   await p.screenshot({ path: process.env.SAIDA + '/detalhe-gratis-relatorio.png' });
+}
+
+secao('5. O cliente vê o mesmo (94): no acompanhamento e no carrinho');
+const c = await (await nav.newContext({ viewport:{ width:412, height:900 }, isMobile:true, hasTouch:true })).newPage();
+c.on('pageerror', e => erros.push('link: ' + e.message));
+await c.addInitScript(b => { window.PEDIHUB = { url:b, chave:'k', ambiente:'bancada' }; }, BASE);
+const token1 = (await banco.query('select token from public.pedidos where id = $1', [p1.id])).rows[0].token;
+await c.goto(BASE + '/cardapio.html?salao=' + SLUG + '&pedido=' + token1);
+await c.waitForFunction(() => typeof tela !== 'undefined' && tela === 'acompanhar'
+  && document.querySelector('#acompanharCorpo .it-op'), null, { timeout: 20000 });
+const doCliente = await c.evaluate(() => {
+  const t = e => e ? e.textContent.replace(/[\s\u00a0]+/g, ' ').trim() : null;
+  const corpo = document.getElementById('acompanharCorpo');
+  return { grupos: [...corpo.querySelectorAll('.it-op-grupo > em')].map(t),
+           etiquetas: [...corpo.querySelectorAll('.it-op')].map(e => [t(e), (e.className.match(/it-(gratis|pago|misto)/) || [])[1] || '']),
+           conta: t(corpo.querySelector('.it-conta')) };
+});
+igual('no acompanhamento: o grupo com a conta', doCliente.grupos, ['Adicionais · 5 grátis, 2 cobrados', 'Premium']);
+igual('cada adicional com "grátis" ou "+ R$ 2,00", como o atendente vê', doCliente.etiquetas, [
+  ['Leite condensado grátis', 'gratis'], ['Farinha láctea grátis', 'gratis'], ['2x Paçoca grátis', 'gratis'],
+  ['Aveia grátis', 'gratis'], ['Neston + R$ 2,00', 'pago'], ['Sucrilhos + R$ 2,00', 'pago'],
+  ['Nutella + R$ 8,00', 'pago']]);
+igual('e de onde sai o preço', doCliente.conta, 'AÇAÍ 500 ML R$ 24,00 + adicionais R$ 12,00');
+if(process.env.SAIDA){
+  await c.evaluate(() => document.querySelector('#acompanharCorpo .it-ops').scrollIntoView({ block: 'center' }));
+  await c.screenshot({ path: process.env.SAIDA + '/detalhe-gratis-cliente.png' });
+}
+// O carrinho: a mesma escolha do Bia (4x leite condensado e 2x sucrilhos), antes de pedir.
+await c.evaluate(([pid, nomes]) => {
+  abrirEscolhaDeOpcoes(pid);
+  const grupos = gruposDoItem(pid), sel = {};
+  for(const g of grupos) sel[g.id] = [];
+  for(const n of nomes){
+    const g = grupos.find(x => (x.opcoes || []).some(o => o.nome === n));
+    sel[g.id].push(g.opcoes.find(o => o.nome === n).id);
+  }
+  escolhaOpcoes.sel = sel;
+  confirmarOpcoes();
+  irPara('pedido');
+}, [acai, ['Leite condensado', 'Leite condensado', 'Leite condensado', 'Leite condensado', 'Sucrilhos', 'Sucrilhos']]);
+await c.waitForSelector('.pd-item .it-op', { timeout: 10000 });
+const noCarrinho = await c.evaluate(() => {
+  const t = e => e ? e.textContent.replace(/[\s\u00a0]+/g, ' ').trim() : null;
+  const item = document.querySelector('.pd-item.com-ops');
+  return { grupos: [...item.querySelectorAll('.it-op-grupo > em')].map(t),
+           etiquetas: [...item.querySelectorAll('.it-op')].map(e => [t(e), (e.className.match(/it-(gratis|pago|misto)/) || [])[1] || '']),
+           conta: t(item.querySelector('.it-conta')), total: t(item.querySelector('.pd-item-total')) };
+});
+igual('no carrinho, antes de pedir: a mesma conta que o banco vai fazer', noCarrinho, {
+  grupos: ['Adicionais · 5 grátis, 1 cobrado'],
+  etiquetas: [['4x Leite condensado grátis', 'gratis'], ['2x Sucrilhos 1 grátis, 1 a R$ 2,00', 'misto']],
+  conta: 'AÇAÍ 500 ML R$ 24,00 + adicionais R$ 2,00', total: 'R$ 26,00' });
+if(process.env.SAIDA){
+  await c.evaluate(() => document.querySelector('.pd-item.com-ops').scrollIntoView({ block: 'center' }));
+  await c.screenshot({ path: process.env.SAIDA + '/detalhe-gratis-carrinho.png' });
 }
 
 igual('nenhum erro de JavaScript', erros, []);

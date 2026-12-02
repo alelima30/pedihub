@@ -5077,6 +5077,34 @@ function nomeOrganizado(nome){
     `<span class="it-op-grupo">${g.grupo ? '<em>' + escapar(g.grupo) + '</em>' : ''}${g.itens.map(etiqueta).join('')}</span>`).join('')
     + '</span>';
 }
+/* O que o cliente paga a mais, como o atendente vê (92, 94): cada adicional
+   com "grátis" ou "+ R$ 2,00", o grupo com a conta ("4 grátis, 1 cobrado") e
+   de onde sai o preço ("AÇAÍ 300 ML R$ 16,00 + adicionais R$ 2,00"). O
+   desenho é o do opcoes.js, o mesmo do painel; tudo escapado lá dentro.
+   No acompanhamento, vem do pedido gravado; pedido de antes do 92, sem o
+   detalhe, sai organizado como antes. */
+function itemDoAcompanhar(i){
+  const d = Opcoes.detalheDoPedido(i);
+  return d ? Opcoes.htmlDoDetalhe(d, escapar, real, i.quantidade) : nomeOrganizado(i.nome);
+}
+// No carrinho, a mesma conta feita na escolha (o banco confere de novo no pedido).
+function itemDoCarrinho(p){
+  return p.detalhe ? Opcoes.htmlDoDetalhe(p.detalhe, escapar, real, 1) : nomeOrganizado(p.nome);
+}
+/* A escolha do carrinho de volta no formato da tela ({ grupo: [ids] }), a
+   partir dos ids guardados: o detalhe sai sempre com os grupos e preços de
+   agora, e vale também para o que já estava no carrinho. */
+function detalheDoCarrinho(pid, ids, produto){
+  const grupos = gruposDoItem(pid);
+  if(!grupos.length || !Array.isArray(ids) || !ids.length) return null;
+  const sel = {};
+  for(const g of grupos){
+    const dele = new Set((g.opcoes || []).map(o => o.id));
+    sel[g.id] = ids.filter(id => dele.has(id));
+  }
+  const p = (bd.produtos || []).find(q => q.id === pid) || {};
+  return Opcoes.detalheDaEscolha(grupos, sel, p.preco, produto);
+}
 
 /* As linhas com complemento que ainda valem: o item continua no cardápio. */
 function linhasComOpcoes(){
@@ -5086,7 +5114,8 @@ function linhasComOpcoes(){
       const x = carrinhoOpcoes[k];
       const p = loja.find(q => q.id === x.pid);
       return p ? { id: k, produtoId: p.id, nome: p.nome + (x.texto ? ' · ' + x.texto : ''),
-                   preco: Number(x.preco || 0), opcoes: x.opcoes || [], foto: p.foto } : null;
+                   preco: Number(x.preco || 0), opcoes: x.opcoes || [], foto: p.foto,
+                   detalhe: detalheDoCarrinho(p.id, x.opcoes, p.nome) } : null;
     }).filter(Boolean);
 }
 
@@ -6873,7 +6902,7 @@ function desenharPedido(){
     ${pedidosAbertos() ? '' : `<div class="recado erro"><b>Fechado agora.</b> Os pedidos voltam quando abrir.</div>`}
     <div class="pd-bloco">
       ${itens.map(p => { const ops = Opcoes.separar(p.nome).grupos.length > 0; return `<div class="pd-item${ops ? ' com-ops' : ''}">
-        <span class="pd-item-nome">${nomeOrganizado(p.nome)}${ops ? '' : `<small>${real(Number(p.preco))} cada</small>`}</span>
+        <span class="pd-item-nome">${itemDoCarrinho(p)}${ops ? '' : `<small>${real(Number(p.preco))} cada</small>`}</span>
         ${ops ? `<small class="pd-item-cada">${real(Number(p.preco))} cada</small>` : ''}
         <span class="pd-qtd">
           <button type="button" onclick="mudarNoCarrinho('${p.id}', -1)" aria-label="Tirar um ${escapar(p.nome)}">−</button>
@@ -7174,7 +7203,7 @@ function desenharAcompanhar(){
                   : 'Previsão: ' + escapar(d.tempo)) + '.</small>' : ''}</span>
         </li>`).join('')}</ol>`}
     <div class="pd-bloco">
-      ${(d.itens || []).map(i => `<div class="pd-linha"><span>${i.quantidade}× ${nomeOrganizado(i.nome)}${
+      ${(d.itens || []).map(i => `<div class="pd-linha"><span>${i.quantidade}× ${itemDoAcompanhar(i)}${
         i.observacao ? `<small>${escapar(i.observacao)}</small>` : ''}</span>
         <b>${real(Number(i.preco) * i.quantidade)}</b></div>`).join('')}
       ${Number(d.desconto) ? `<div class="pd-linha pd-desconto"><span>${d.cupom === 'FIDELIDADE' ? 'Desconto fidelidade'

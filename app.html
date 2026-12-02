@@ -2275,7 +2275,7 @@ function ligarViradaDoDia(){
 
    Sobe a cada correção publicada. É o mesmo número do `sw.js`, e é de
    propósito: se os dois discordassem, o carimbo mentiria. */
-const VERSAO_APP = 'v9.b35860';
+const VERSAO_APP = 'v9.221483';
 
 function recarregarDeVerdade(){
   /* Recarregar com F5 pode devolver a mesma página do cache. Isto derruba o
@@ -24349,18 +24349,7 @@ function nomeOrganizado(nome){
    Tudo escapado aqui dentro. */
 function itemDetalhado(i, qtd){
   const d = Opcoes.detalheDoPedido(i);
-  if(!d) return nomeOrganizado(i && i.nome);
-  const etiqueta = o => {
-    const r = Opcoes.rotuloDoCusto(o, real), tipo = Opcoes.tipoDoCusto(o);
-    return `<span class="it-op${tipo ? ' it-' + tipo : ''}">${o.qtd > 1 ? '<b>' + o.qtd + 'x</b> ' : ''}${escapar(o.nome)}${
-      r ? ` <i class="it-custo">${escapar(r)}</i>` : ''}</span>`;
-  };
-  const conta = Opcoes.contaDoItem(d, real);
-  return escapar(d.produto) + '<span class="it-ops">' + d.grupos.map(g => {
-    const c = Opcoes.contaDoGrupo(g);
-    return `<span class="it-op-grupo"><em>${escapar(g.grupo)}${c ? ` <span class="it-conta-grupo">· ${escapar(c)}</span>` : ''}</em>${
-      g.itens.map(etiqueta).join('')}</span>`;
-  }).join('') + (conta ? `<span class="it-conta">${qtd > 1 ? 'Cada: ' : ''}${escapar(conta)}</span>` : '') + '</span>';
+  return d ? Opcoes.htmlDoDetalhe(d, escapar, real, qtd) : nomeOrganizado(i && i.nome);
 }
 /* O item em linhas de texto, para a notinha e o WhatsApp: o produto, um grupo
    por linha (com "grátis" e "+ R$ 2,00" em cada escolha, quando o pedido tem
