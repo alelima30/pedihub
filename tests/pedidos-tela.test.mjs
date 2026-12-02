@@ -220,9 +220,14 @@ igual('Saiu e Entregue: no banco, o da Bruna está entregue',
 verdade('e ele vai para os concluídos, com o faturado das 24 horas',
   /1 entregue\(s\), R\$ 110,00/.test(limpo(await p.textContent('.pedido-fim summary'))), limpo(await p.textContent('.pedido-fim summary')));
 await cartao(carlos.id).locator('button', { hasText: 'Cancelar' }).click();
+// (93) O motivo numa janela, com opções rápidas e o detalhe.
+await p.waitForSelector('#fundo.on .cn-motivos');
+await p.locator('.cn-motivo', { hasText: 'Acabou um item' }).click();
+await p.fill('#cnDetalhe', 'massa');
+await p.locator('#modalPe button', { hasText: 'Cancelar o pedido' }).click();
 await p.waitForTimeout(1500);
 const canc = (await zé.chamar('pedidos_da_loja', { p_salao: zé.salao })).find(x => x.id === carlos.id);
-igual('Cancelar pede o motivo e grava', [canc.status, canc.motivo], ['cancelado', 'acabou a massa']);
+igual('Cancelar pede o motivo e grava', [canc.status, canc.motivo], ['cancelado', 'Acabou um item: massa']);
 
 secao('5. O pedido novo chega sozinho');
 await fazer({ nome:'Dani Rocha', telefone:'11944443333' });

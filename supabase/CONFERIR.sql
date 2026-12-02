@@ -1912,6 +1912,15 @@ with conferencia(ordem, item, veredito, detalhe) as (
          case when to_regprocedure('public.relatorio_adicionais(uuid,date,date)') is null
               then 'cole o 92_detalhe_dos_gratis.sql' else '' end
   union all
+  /* PediHub (93): cancelar com motivo, senha do gerente e quem cancelou. */
+  select 110, 'Cancelamento com senha do gerente',
+         case when to_regprocedure('public.relatorio_cancelamentos(uuid,date,date)') is null
+                or to_regprocedure('public.mudar_status_pedido(uuid,text,text,text)') is null
+              then 'FALTA' else 'certo' end,
+         case when to_regprocedure('public.relatorio_cancelamentos(uuid,date,date)') is null
+                or to_regprocedure('public.mudar_status_pedido(uuid,text,text,text)') is null
+              then 'cole o 93_cancelamento.sql' else '' end
+  union all
   /* OS ACENTOS. Colado com a codificação errada, o banco fica com "Ã£" no
      lugar de "ã" — no nome do plano que o dono vê e em todo texto das
      funções, inclusive o que vai para a cliente. O padrão ("Ã" seguido de um

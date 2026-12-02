@@ -144,7 +144,11 @@ await espera(13000);
 verdade('sem conseguir conferir, continua tocando', (await toques(A)) >= a2 + 2, `${a2} → ${await toques(A)}`);
 await A.unroute(/rpc\/pedidos_da_loja/);
 const idP3 = await A.evaluate(() => (pedidosLista || []).find(p => p.status === 'recebido').id);
-await A.evaluate(id => mudarPedido(id, 'cancelado'), idP3);
+// (93) O motivo numa janela: o cancelar espera a resposta, então não se espera por ele aqui.
+await A.evaluate(id => { mudarPedido(id, 'cancelado'); }, idP3);
+await A.waitForSelector('#fundo.on .cn-motivos');
+await A.locator('.cn-motivo', { hasText: 'Cliente desistiu' }).click();
+await A.locator('#modalPe button', { hasText: 'Cancelar o pedido' }).click();
 await espera(1500);
 igual('cancelado (com o motivo), o alarme também para', await tocando(A), false);
 

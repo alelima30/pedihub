@@ -109,7 +109,9 @@ select t_texto('o cartão da entrega entra como crédito',
 
 \echo ''
 \echo '3. Cancelado não é venda; e não se vende duas vezes'
-select t_status('56530000-0000-0000-0000-0000000000e3', 'cancelado');
+-- (93) Cancelar pede o motivo.
+select t_como('d6500000-0000-0000-0000-00000000000d',
+  format('select public.mudar_status_pedido(%L::uuid, %L, %L)', '56530000-0000-0000-0000-0000000000e3', 'cancelado', 'Cliente desistiu'));
 select t_verdade('o cancelado não tem comanda',
   (select comanda_id is null from public.pedidos where id = '56530000-0000-0000-0000-0000000000e3'));
 select public.pedido_vira_venda('56530000-0000-0000-0000-0000000000e1');

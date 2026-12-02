@@ -901,6 +901,8 @@ span.ajuda{display:block;margin-top:5px}
          numa lista só faria o dono achar que cadastrar alguém já dá acesso —
          ou pior, que tirar o acesso apaga o histórico dos atendimentos. -->
     <div class="card" id="cartaoAcessos" style="margin-top:20px"></div>
+    <!-- A senha do gerente (93): para cancelar pedido já aceito. -->
+    <div class="card" id="cartaoSenhaGerente" style="margin-top:20px;display:none"></div>
   </section>
 
   <!-- ══════════ HOJE ══════════ -->
@@ -2271,7 +2273,7 @@ function ligarViradaDoDia(){
 
    Sobe a cada correção publicada. É o mesmo número do `sw.js`, e é de
    propósito: se os dois discordassem, o carimbo mentiria. */
-const VERSAO_APP = 'v9.0d1b96';
+const VERSAO_APP = 'v9.cde98b';
 
 function recarregarDeVerdade(){
   /* Recarregar com F5 pode devolver a mesma página do cache. Isto derruba o
@@ -5085,6 +5087,7 @@ function pintarEquipe(){
       </div></div>`;
   }).join('');
   pintarAcessos();
+  pintarSenhaGerente();
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════
@@ -5200,6 +5203,50 @@ const NOME_PAPEL = { dono:'Proprietário', admin:'Administra',
                      recepcao:'Caixa e balcão', profissional:'Atendente / garçom' };
 
 let acessosDoSalao = null;   // cache do que o banco devolveu
+
+/* A SENHA DO GERENTE (93). Pedido já aceito só é cancelado pelo dono, por
+   quem administra, ou por quem atende com esta senha digitada na hora. Cada
+   dono ou administrador cria a sua; o pedido cancelado guarda de quem era.
+   O banco guarda só o resumo (sal e sha256), e a tela nunca recebe a senha. */
+async function pintarSenhaGerente(){
+  const alvo = document.getElementById('cartaoSenhaGerente');
+  if(!alvo) return;
+  let st = null;
+  if(NA_NUVEM && souGestor()) try{
+    st = await Dados.chamar('senha_gerente_status', { p_salao: salaoAtual });
+    if(Array.isArray(st)) st = st[0];
+  }catch(e){ st = null; }        // banco sem o 93: o cartão não aparece
+  if(!st){ alvo.style.display = 'none'; alvo.innerHTML = ''; return; }
+  alvo.style.display = '';
+  alvo.innerHTML = `
+    <h3 class="secao">Senha do gerente</h3>
+    <p class="secao-sub">Pedido já aceito (na cozinha, pronto ou saiu para entrega) só é cancelado por
+      você, por quem administra, ou por quem atende com esta senha digitada na hora. O pedido guarda
+      quem cancelou e de quem era a senha, e você recebe um aviso no celular. Cada dono ou administrador
+      tem a sua: não conte para quem atende, digite você.</p>
+    <p class="sg-estado${st.minha ? ' ok' : ''}">${st.minha ? '✓ Você já tem a sua senha.'
+      : 'Você ainda não tem senha.' + (st.alguma ? '' : ' Sem nenhuma, quem atende não cancela pedido aceito: só a gestão.')}</p>
+    <div class="sg-linha">
+      <input id="sgSenha" type="password" inputmode="numeric" autocomplete="new-password" maxlength="8"
+        placeholder="4 a 8 números" aria-label="Senha do gerente">
+      <button class="btn btn-p" onclick="gravarSenhaGerente()">${st.minha ? 'Trocar a senha' : 'Criar a senha'}</button>
+      ${st.minha ? '<button class="btn" onclick="tirarSenhaGerente()">Tirar</button>' : ''}
+    </div>`;
+}
+async function gravarSenhaGerente(){
+  const v = (document.getElementById('sgSenha').value || '').trim();
+  if(!/^\d{4,8}$/.test(v)){ alert('A senha do gerente tem de 4 a 8 números.'); return; }
+  try{ await Dados.chamar('definir_senha_gerente', { p_salao: salaoAtual, p_senha: v }); }
+  catch(e){ alert(limparRecusa(e.message || '')); return; }
+  alert('Senha do gerente guardada.');
+  pintarSenhaGerente();
+}
+async function tirarSenhaGerente(){
+  if(!confirm('Tirar a sua senha de gerente? Quem atende não vai mais conseguir cancelar com ela.')) return;
+  try{ await Dados.chamar('definir_senha_gerente', { p_salao: salaoAtual, p_senha: '' }); }
+  catch(e){ alert(limparRecusa(e.message || '')); return; }
+  pintarSenhaGerente();
+}
 
 async function pintarAcessos(){
   const alvo = document.getElementById('cartaoAcessos');
@@ -6897,7 +6944,7 @@ async function carregarRelatorio(){
   try{
     let r;
     if(NA_NUVEM){
-      const [rr, vv, aa] = await Promise.all([
+      const [rr, vv, aa, cc] = await Promise.all([
         Dados.chamar('relatorio', { p_salao: salaoAtual, p_de: relDe, p_ate: relAte }),
         /* A loja pelo link e os pacotes (55_relatorio_vendas). Banco sem ele
            (o SQL não foi colado): os dois blocos só não aparecem. */
@@ -6906,12 +6953,17 @@ async function carregarRelatorio(){
         // Os adicionais, grátis e cobrados (92). Banco sem o 92: o bloco não aparece.
         Dados.chamar('relatorio_adicionais', { p_salao: salaoAtual, p_de: relDe, p_ate: relAte })
           .catch(e => { console.info('[PediHub] relatório de adicionais:', e.message); return null; }),
+        // Os cancelamentos (93). Banco sem o 93: o bloco não aparece.
+        Dados.chamar('relatorio_cancelamentos', { p_salao: salaoAtual, p_de: relDe, p_ate: relAte })
+          .catch(e => { console.info('[PediHub] relatório de cancelamentos:', e.message); return null; }),
       ]);
       // Função que devolve escalar vem crua; a de conjunto vem em lista.
       r = Array.isArray(rr) ? rr[0] : rr;
       const vendas = Array.isArray(vv) ? vv[0] : vv;
       if(r && vendas) r = Object.assign({}, r, { vendas });
       if(r && Array.isArray(aa)) r = Object.assign({}, r, { adicionais: aa });
+      const canc = Array.isArray(cc) ? cc[0] : cc;
+      if(r && canc && typeof canc === 'object') r = Object.assign({}, r, { cancelamentos: canc });
     } else {
       r = relatorioLocal(relDe, relAte);
     }
@@ -7073,7 +7125,7 @@ function relatorioDosAdicionais(lista){
       <div class="kpi"><div class="v">${soma('cobrados')}</div><div class="r">cobrados</div></div>
       <div class="kpi"><div class="v">${real(soma('valor'))}</div><div class="r">rendeu nos adicionais</div></div>
     </div>
-    <div class="tabela-rola"><table class="tabela rel-adicionais"><thead><tr>
+    <div class="tabela-rola"><table class="tabela rel-adicionais rel-compacta"><thead><tr>
         <th>Adicional</th><th style="text-align:right">Qtd</th><th style="text-align:right">Grátis</th>
         <th style="text-align:right">Cobr.</th><th style="text-align:right">Rendeu</th>
       </tr></thead><tbody>
@@ -7085,6 +7137,51 @@ function relatorioDosAdicionais(lista){
         <td style="text-align:right"><b>${real(n(x.valor))}</b></td>
       </tr>`).join('')}
       </tbody></table></div>`;
+}
+
+/* OS CANCELAMENTOS (93): "a lanchonete perde com isso?". Quantos, quanto
+   deixou de entrar, quantos foram DEPOIS de aceitos (a cozinha já tinha
+   começado: é onde a casa perde, e onde vale olhar quem cancelou), por
+   motivo, por pessoa, e os últimos com a senha de quem. */
+function relatorioDosCancelamentos(c){
+  if(!c || typeof c !== 'object') return '';
+  const n = v => Number(v) || 0;
+  const titulo = `<h2 class="rel-secao" id="relCancelamentos">Os cancelamentos
+      <small>Pedido cancelado não entra no faturamento. Depois de aceito, a cozinha já tinha
+             começado: é onde a casa perde, e onde vale olhar quem cancelou.</small></h2>`;
+  if(!n(c.qtd)) return titulo + '<div class="vazio">Nenhum pedido cancelado no período.</div>';
+  const quando = x => new Date(x).toLocaleString('pt-BR', { day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit' });
+  const motivos = c.porMotivo || [], pessoas = c.porPessoa || [], lista = c.lista || [];
+  return titulo + `
+    <div class="kpis">
+      <div class="kpi"><div class="v">${n(c.qtd)}</div><div class="r">pedidos cancelados</div></div>
+      <div class="kpi"><div class="v">${real(n(c.valor))}</div><div class="r">deixaram de entrar</div></div>
+      <div class="kpi${n(c.depoisDoAceite) ? ' kpi-alerta' : ''}"><div class="v">${n(c.depoisDoAceite)}</div>
+        <div class="r">depois de aceitos (${real(n(c.valorDepoisDoAceite))})</div></div>
+      <div class="kpi"><div class="v">${n(c.peloCliente)}</div><div class="r">pelo cliente, no link</div></div>
+    </div>
+    ${n(c.pixDevolver) ? `<div class="aviso atencao">${n(c.pixDevolver)} pedido(s) pago(s) pelo Pix online
+      foram cancelados: confira se o dinheiro foi devolvido pelo Mercado Pago.</div>` : ''}
+    <div class="tabela-rola"><table class="tabela rel-compacta rel-canc-motivo"><thead><tr>
+        <th>Motivo</th><th style="text-align:right">Pedidos</th><th style="text-align:right">Valor</th>
+      </tr></thead><tbody>
+      ${motivos.map(m => `<tr><td>${escapar(m.motivo)}</td><td style="text-align:right">${n(m.qtd)}</td>
+        <td style="text-align:right">${real(n(m.valor))}</td></tr>`).join('')}
+      </tbody></table></div>
+    <div class="tabela-rola"><table class="tabela rel-compacta rel-canc-pessoa"><thead><tr>
+        <th>Quem cancelou</th><th style="text-align:right">Pedidos</th>
+        <th style="text-align:right">Depois de aceito</th><th style="text-align:right">Valor</th>
+      </tr></thead><tbody>
+      ${pessoas.map(m => `<tr><td>${escapar(m.nome)}</td><td style="text-align:right">${n(m.qtd)}</td>
+        <td style="text-align:right">${n(m.depois)}</td><td style="text-align:right">${real(n(m.valor))}</td></tr>`).join('')}
+      </tbody></table></div>
+    <details class="rel-canc-lista"><summary>Ver os últimos cancelamentos (${lista.length})</summary>
+      <ul class="canc-lista">${lista.map(x => `<li>
+        <b>#${escapar(String(x.numero))}</b> · ${escapar(quando(x.quando))} · ${real(n(x.total))}
+        · ${escapar(ETAPA_CANCELADA[x.etapa] || x.etapa)}${x.pixDevolver ? ' · <b class="cn-pix-lembrete">Pix a devolver</b>' : ''}
+        <small>${escapar(x.motivo || 'sem motivo')} · ${escapar(x.quem)}${x.autorizou ? ' com a senha de ' + escapar(x.autorizou) : ''}</small>
+      </li>`).join('')}</ul>
+    </details>`;
 }
 
 function desenharRelatorio(r){
@@ -7108,7 +7205,9 @@ function desenharRelatorio(r){
   if(!at && !n(ag.marcados)){
     alvo.innerHTML = `<div class="vazio"><b>Nenhuma venda neste período</b>
       O pedido entra no faturamento quando é marcado como Entregue, na tela de
-      Pedidos.${comanda ? ' A venda do balcão entra quando a comanda é fechada, no Caixa.' : ''}</div>`;
+      Pedidos.${comanda ? ' A venda do balcão entra quando a comanda é fechada, no Caixa.' : ''}</div>`
+      // Sem venda, o cancelamento é justamente o que o dono precisa ver.
+      + relatorioDosCancelamentos(r.cancelamentos && Number(r.cancelamentos.qtd) ? r.cancelamentos : null);
     return;
   }
 
@@ -7209,6 +7308,7 @@ function desenharRelatorio(r){
       : '<div class="vazio">Nenhum item lançado no período.</div>'}
 
     ${relatorioDosAdicionais(r.adicionais)}
+    ${relatorioDosCancelamentos(r.cancelamentos)}
     ${relatorioDaLoja(r.vendas && r.vendas.loja)}
     ${relatorioDosPacotes(r.vendas && r.vendas.pacotes)}
 
@@ -7484,6 +7584,11 @@ function abrirModal(titulo, corpo, botoes){
   rotularTabelas(document.getElementById('modalCorpo'), true);
 }
 function fecharModal(){
+  /* Uma pergunta esperando resposta (cancelar, a pergunta rápida) e a janela
+     fechada pelo Esc: responde "desisti". Sem isso a pergunta ficava pendurada
+     e o botão daquele pedido não respondia mais. */
+  if(typeof _respostaCancelar === 'function' && _respostaCancelar){ _respostaCancelar(null); return; }
+  if(typeof _respostaRapida === 'function' && _respostaRapida){ _respostaRapida(null); return; }
   document.getElementById('fundo').classList.remove('on'); pdVoltarDaJanela();
   // A folha dos adicionais (Novo pedido, garçom) mora fora da janela: sai junto.
   const f = document.getElementById('npFolha'); if(f) f.remove();
@@ -24937,8 +25042,7 @@ function cartaoDePedido(p){
       Number(p.taxa) ? 'taxa ' + real(Number(p.taxa)) + ' · ' : ''}<b>Total ${real(Number(p.total))}</b></p>
     ${p.vendaErro ? `<p class="pedido-obs" style="color:var(--alerta)">${escapar(p.vendaErro)}</p>` : ''}
     ${caixaZapDoPedido(p)}
-    ${p.status === 'cancelado' ? `<p class="pedido-obs">${p.cancelado_por === 'cliente'
-      ? 'Cancelado por quem pediu.' : 'Motivo: ' + escapar(p.motivo || 'não informado')}</p>` : ''}
+    ${p.status === 'cancelado' ? `<p class="pedido-obs">${textoDoCancelamento(p)}</p>` : ''}
     <div class="card-acoes">
       ${prox.map(([st, rot, cls]) => `<button class="btn ${cls}" ${pedidoMexendo === p.id ? 'disabled' : ''}
         onclick="mudarPedido('${p.id}', '${st}')">${rot}</button>`).join('')}
@@ -25210,6 +25314,124 @@ function pintarPedidos(){
 function mudarPedido(id, status){
   return umaVez('pedido:' + id, null, () => mudarPedidoAgora(id, status));
 }
+/* ── CANCELAR COM REGRA (93) ───────────────────────────────────────────────
+   "Normalmente os estabelecimentos não têm o botão cancelar? A lanchonete
+   perde com isso?" O botão fica (o cliente desistiu, acabou o item, trote),
+   mas com regra: o motivo é obrigatório (vai para o cliente e para o
+   relatório) e o pedido JÁ ACEITO só é cancelado pelo dono, por quem
+   administra, ou por quem atende digitando a SENHA DO GERENTE. O banco
+   confere tudo de novo (mudar_status_pedido) e guarda quem cancelou e de
+   quem era a senha. Banco sem o 93: a janela pede só o motivo, como antes. */
+const MOTIVOS_CANCELAR = ['Cliente desistiu', 'Acabou um item', 'Fora da área de entrega',
+                          'Trote', 'Pedido duplicado', 'Outro'];
+const ETAPA_CANCELADA = { recebido:'antes de aceitar', em_preparo:'na cozinha', pronto:'pronto', saiu:'saiu para entrega' };
+let _respostaCancelar = null;
+function pedirCancelamento(ped, o){
+  const st = o.st, antes = o.escolha || {};
+  const aceito = ped.status !== 'recebido';
+  const precisaSenha = !!st && aceito && !souGestor();
+  const semSenha = precisaSenha && !st.alguma;
+  const dicaDetalhe = antes.escolha === 'Outro' ? 'Escreva o motivo' : 'Detalhe (opcional): ex.: acabou o pão';
+  const html = `
+    ${ped.pagoOnline && ped.pagoEm ? `<div class="aviso atencao cn-pix">Este pedido já foi <b>pago pelo Pix online</b>
+      (${real(Number(ped.total))}). Cancelar aqui não devolve o dinheiro: devolva pelo Mercado Pago, na venda deste pedido.</div>` : ''}
+    <p class="secao-sub">Por que cancelar? O motivo vai para o cliente e fica no relatório.</p>
+    <div class="cn-motivos" role="radiogroup" aria-label="Motivo">${MOTIVOS_CANCELAR.map(m =>
+      `<button type="button" class="cn-motivo${antes.escolha === m ? ' on' : ''}" role="radio"
+         aria-checked="${antes.escolha === m}" data-m="${escapar(m)}" onclick="escolherMotivoCancelar(this)">${escapar(m)}</button>`).join('')}</div>
+    <input id="cnDetalhe" class="cn-detalhe" maxlength="150" value="${escapar(antes.detalhe || '')}"
+      placeholder="${dicaDetalhe}">
+    ${semSenha ? `<div class="aviso info cn-sem-senha">Este pedido já foi aceito: a cozinha começou. Para cancelar,
+        chame o dono ou quem administra, que cancela no aparelho dele. (Ainda não há senha do gerente:
+        o dono cria a dele em Equipe.)</div>`
+      : precisaSenha ? `<div class="cn-senha"><label for="cnSenha">Senha do gerente</label>
+        <p class="secao-sub">Este pedido já foi aceito: a cozinha começou. Peça para o gerente digitar a senha dele.</p>
+        <input id="cnSenha" type="password" inputmode="numeric" autocomplete="off" maxlength="8" placeholder="Senha do gerente"></div>` : ''}
+    ${o.aviso ? `<p class="cn-erro" role="alert">${escapar(o.aviso)}</p>` : ''}`;
+  return new Promise(ok => {
+    _respostaCancelar = v => { _respostaCancelar = null; fecharModal(); ok(v); };
+    abrirModal('Cancelar o pedido #' + ped.numero, html, [
+      ['Voltar', '_respostaCancelar && _respostaCancelar(null)', ''],
+      ...(semSenha ? [] : [['Cancelar o pedido', 'confirmarCancelamento()', 'btn-perigo']])]);
+    setTimeout(() => { const s = document.getElementById('cnSenha'); if(s && antes.escolha) s.focus(); }, 50);
+  });
+}
+function escolherMotivoCancelar(b){
+  document.querySelectorAll('.cn-motivo').forEach(x => {
+    x.classList.toggle('on', x === b); x.setAttribute('aria-checked', String(x === b));
+  });
+  const d = document.getElementById('cnDetalhe');
+  d.placeholder = b.dataset.m === 'Outro' ? 'Escreva o motivo' : 'Detalhe (opcional): ex.: acabou o pão';
+  if(b.dataset.m === 'Outro') d.focus();
+}
+function confirmarCancelamento(){
+  const b = document.querySelector('.cn-motivo.on');
+  const detalhe = (document.getElementById('cnDetalhe').value || '').trim();
+  const s = document.getElementById('cnSenha');
+  if(!b){ alert('Escolha o motivo do cancelamento.'); return; }
+  const escolha = b.dataset.m;
+  if(escolha === 'Outro' && detalhe.length < 3){ alert('Escreva o motivo do cancelamento.'); return; }
+  if(s && !/^\d{4,8}$/.test(s.value.trim())){ alert('Digite a senha do gerente (de 4 a 8 números).'); return; }
+  if(_respostaCancelar) _respostaCancelar({ escolha, detalhe, senha: s ? s.value.trim() : null,
+    motivo: escolha === 'Outro' ? detalhe : (detalhe ? escolha + ': ' + detalhe : escolha) });
+}
+/* Pergunta, manda, e repete a pergunta quando a senha não passou. Devolve
+   true (cancelou), false (o banco recusou) ou null (a pessoa desistiu). */
+async function cancelarPedidoComRegra(ped){
+  let st = null;
+  if(NA_NUVEM) try{
+    st = await Dados.chamar('senha_gerente_status', { p_salao: salaoAtual });
+    if(Array.isArray(st)) st = st[0];
+  }catch(e){ st = null; }        // banco sem o 93: só o motivo
+  let aviso = '', escolha = null;
+  for(;;){
+    const r = await pedirCancelamento(ped, { st, aviso, escolha });
+    if(!r) return null;
+    escolha = r;
+    pedidoMexendo = ped.id;
+    desenharPedidos();
+    let resp;
+    try{
+      resp = await Dados.chamar('mudar_status_pedido', Object.assign(
+        { p_pedido: ped.id, p_status: 'cancelado', p_motivo: r.motivo }, r.senha ? { p_senha: r.senha } : {}));
+      if(Array.isArray(resp)) resp = resp[0];
+    }catch(e){
+      pedidoMexendo = null;
+      alert('Não deu para cancelar o pedido.\n\n' + limparRecusa(e.message || ''));
+      return false;
+    }
+    pedidoMexendo = null;
+    if(resp && resp.ok === false){
+      if(resp.travado){
+        alert('A senha do gerente errou 5 vezes. Por segurança, ela fica travada neste aparelho por 15 minutos: '
+          + 'chame o gerente para cancelar no aparelho dele.');
+        desenharPedidos();
+        return null;
+      }
+      aviso = resp.erro === 'senha'
+        ? 'Senha do gerente errada. ' + (resp.restam === 1 ? 'Mais 1 erro' : 'Mais ' + resp.restam + ' erros')
+          + ' e ela trava por 15 minutos.'
+        : 'Este pedido já foi aceito: precisa da senha do gerente.';
+      if(resp.precisa && st) st = Object.assign({}, st, { alguma: true });
+      desenharPedidos();
+      continue;
+    }
+    if(resp && resp.devolverPix)
+      alert('Pedido cancelado. Ele tinha sido pago pelo Pix online: devolva o dinheiro ao cliente pelo Mercado Pago.');
+    return true;
+  }
+}
+// O que o cartão do pedido cancelado diz: quem cancelou, com a senha de quem, e o motivo.
+function textoDoCancelamento(p){
+  if(p.cancelado_por === 'cliente') return 'Cancelado por quem pediu, pelo link.';
+  const quem = p.canceladoPorNome ? 'Cancelado por <b>' + escapar(p.canceladoPorNome) + '</b>'
+    + (p.autorizadoPorNome ? ' com a senha de <b>' + escapar(p.autorizadoPorNome) + '</b>' : '')
+    + (p.canceladoEtapa && p.canceladoEtapa !== 'recebido' ? ' (' + escapar(ETAPA_CANCELADA[p.canceladoEtapa] || p.canceladoEtapa) + ')' : '')
+    + '. ' : '';
+  return quem + 'Motivo: ' + escapar(p.motivo || 'não informado')
+    + (p.pagoOnline && p.pagoEm ? ' <b class="cn-pix-lembrete">Pago pelo Pix online: devolva pelo Mercado Pago.</b>' : '');
+}
+
 /* Uma pergunta rápida, numa janela com um botão por resposta. Devolve a
    escolha, ou null se a pessoa fechou. */
 let _respostaRapida = null;
@@ -25245,19 +25467,19 @@ async function mudarPedidoAgora(id, status){
     try{ await Dados.chamar('pagamento_da_mesa', { p_pedido: id, p_forma: forma }); }
     catch(e){ alert('Não deu para guardar o pagamento: ' + limparRecusa(e.message)); return; }
   }
-  let motivo = null;
-  if(status === 'cancelado'){
-    motivo = prompt('Cancelar este pedido?\n\nEscreva o motivo, ele vai para o cliente (ex.: acabou a massa).');
-    if(motivo === null) return;
-  }
-  pedidoMexendo = id;
-  desenharPedidos();
   let mudou = false;
-  try{
-    await Dados.chamar('mudar_status_pedido', { p_pedido: id, p_status: status, p_motivo: motivo });
-    mudou = true;
-  }catch(e){
-    alert('Não deu para mudar o pedido.\n\n' + (e.message || ''));
+  if(status === 'cancelado'){
+    mudou = await cancelarPedidoComRegra(ped);
+    if(mudou === null) return;
+  } else {
+    pedidoMexendo = id;
+    desenharPedidos();
+    try{
+      await Dados.chamar('mudar_status_pedido', { p_pedido: id, p_status: status });
+      mudou = true;
+    }catch(e){
+      alert('Não deu para mudar o pedido.\n\n' + (e.message || ''));
+    }
   }
   pedidoMexendo = null;
   pedidosNovos.delete(id);

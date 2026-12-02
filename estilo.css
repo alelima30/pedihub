@@ -6266,26 +6266,53 @@ body.tem-fundo .pd-aviso{
 .pedido-itens .it-ops span{ margin-left:0; white-space:normal }
 .pedido-itens .it-ops .it-op{ color:var(--txt) }
 .pedido-itens .it-ops .it-conta-grupo, .pedido-itens .it-ops .it-conta{ color:var(--txt2) }
-/* O relatório dos adicionais continua tabela no celular: são muitas linhas
+/* As tabelas curtas do relatório (adicionais, cancelamentos) continuam tabela no celular: são muitas linhas
    curtas (nome e quatro números), e cartão por adicional vira um rolo. */
 @media (max-width:720px){
-  .tabela.rel-adicionais{ display:table; width:100%; border-collapse:collapse;
+  .tabela.rel-compacta{ display:table; width:100%; border-collapse:collapse;
     background:var(--painel); border:1px solid var(--borda); border-radius:var(--r) }
-  .tabela.rel-adicionais thead{ display:table-header-group }
-  .tabela.rel-adicionais tbody{ display:table-row-group }
-  .tabela.rel-adicionais tr, .tabela.rel-adicionais tbody tr{ display:table-row; padding:0; margin:0;
+  .tabela.rel-compacta thead{ display:table-header-group }
+  .tabela.rel-compacta tbody{ display:table-row-group }
+  .tabela.rel-compacta tr, .tabela.rel-compacta tbody tr{ display:table-row; padding:0; margin:0;
     border:0; border-radius:0; box-shadow:none; background:none }
-  .tabela.rel-adicionais th, .tabela.rel-adicionais tbody td, .tabela.rel-adicionais tbody td:first-child,
-  .tabela.rel-adicionais tbody td:last-child{ display:table-cell; padding:8px 6px; font-size:13px;
+  .tabela.rel-compacta th, .tabela.rel-compacta tbody td, .tabela.rel-compacta tbody td:first-child,
+  .tabela.rel-compacta tbody td:last-child{ display:table-cell; padding:8px 6px; font-size:13px;
     border-bottom:1px solid var(--borda); vertical-align:top }
-  .tabela.rel-adicionais th{ font-size:11.5px }
-  .tabela.rel-adicionais tbody td::before{ content:none }
-  .tabela.rel-adicionais tbody td:first-child{ text-align:left; padding-left:10px }
-  .tabela.rel-adicionais tbody td:last-child{ padding-right:10px }
+  .tabela.rel-compacta th{ font-size:11.5px }
+  .tabela.rel-compacta tbody td::before{ content:none }
+  .tabela.rel-compacta tbody td:first-child{ text-align:left; padding-left:10px }
+  .tabela.rel-compacta tbody td:last-child{ padding-right:10px }
 }
 .pd-item.com-ops{ row-gap:8px }
 .pd-item.com-ops .pd-item-nome{ grid-column:1 / -1 }
 .pd-item-cada{ color:var(--txt2); font-size:13px; font-weight:400 }
+
+/* ── Cancelar com regra (93): o motivo em botões, o detalhe, a senha do
+   gerente; e a senha do gerente na tela da Equipe. ── */
+.cn-motivos{ display:flex; flex-wrap:wrap; gap:8px; margin:4px 0 10px }
+.cn-motivo{ min-height:42px; padding:8px 14px; border-radius:999px; border:1.5px solid var(--borda);
+  background:var(--painel); color:var(--txt); font:inherit; font-size:14px; font-weight:600; cursor:pointer }
+.cn-motivo.on{ border-color:var(--erro); background:color-mix(in srgb, var(--erro) 10%, var(--painel)); color:var(--txt) }
+.cn-detalhe, .cn-senha input, .sg-linha input{ width:100%; min-height:44px; box-sizing:border-box; padding:10px 12px;
+  border:1px solid var(--borda); border-radius:var(--r); background:var(--painel); color:var(--txt); font:inherit; font-size:16px }
+.cn-senha{ margin-top:14px }
+.cn-senha label{ display:block; font-weight:800; margin-bottom:2px }
+.cn-senha input{ letter-spacing:.3em; max-width:220px }
+.cn-erro{ margin:10px 0 0; color:var(--erro); font-weight:700 }
+.cn-pix{ margin-bottom:12px }
+.cn-sem-senha{ margin-top:12px }
+.cn-pix-lembrete{ color:var(--alerta) }
+.sg-estado{ font-weight:700; color:var(--txt2); margin:6px 0 10px }
+.sg-estado.ok{ color:var(--ok) }
+.sg-linha{ display:flex; flex-wrap:wrap; gap:8px; align-items:center }
+.sg-linha input{ flex:1 1 160px; max-width:240px; letter-spacing:.3em }
+.kpi.kpi-alerta .v{ color:var(--alerta) }
+.rel-canc-motivo, .rel-canc-pessoa{ margin-bottom:12px }
+.rel-canc-lista{ margin:6px 0 18px }
+.rel-canc-lista summary{ cursor:pointer; font-weight:700; padding:8px 0 }
+.canc-lista{ list-style:none; padding:0; margin:0 }
+.canc-lista li{ padding:9px 0; border-bottom:1px solid var(--borda); font-size:14px }
+.canc-lista li small{ display:block; color:var(--txt2); margin-top:2px }
 
 /* Os grupos dos modelos prontos ("Para lanchonete, restaurante, pizzaria e
    delivery", "Outros estilos"): um título que ocupa a linha inteira da grade. */

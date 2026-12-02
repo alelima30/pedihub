@@ -13393,3 +13393,2450 @@ comment on function public.pacote_fora_do_dia(uuid, uuid[], timestamptz) is
   'Frase de recusa quando o pacote tem so_nos_dias e o dia está fora da lista. NULL quando não há nada a barrar. Só o link usa: a recepção marca por fora.';
 comment on table public.pacotes is
   'Pacotes que o restaurante vende. `dias` no padrão do Postgres: 0=domingo. `so_nos_dias` faz o link recusar fora dos dias; o painel marca assim mesmo.';
+
+-- ###########################################################################
+-- ## 28_sem_comanda.sql
+-- ###########################################################################
+
+-- ===========================================================================
+-- PediHub — 28: o restaurante que não quer comanda nem caixa
+--
+-- "Não quero trabalhar com comanda e nem caixa. Abre, coloca os serviços e já
+--  começa a trabalhar."
+--
+-- É um pedido comum, e é legítimo: manicure sozinha, barbeiro de cadeira
+-- única, quem atende em casa. Para essa gente a comanda é papelada de um
+-- movimento que ela já sabe de cor, e o caixa é conferir uma gaveta que só ela
+-- abre.
+--
+-- ── ⚠ O QUE ESTAVA POR BAIXO DO PEDIDO ────────────────────────────────────
+-- Comanda e caixa JÁ eram opcionais: nada obriga a abrir nenhum dos dois, e um
+-- pagamento sem caixa aberto simplesmente fica sem gaveta (ver
+-- `tg_pagamento_caixa` no 17). O pedido parecia ser só de tela.
+--
+-- Não era. TODO o dinheiro deste sistema nasce da comanda: o `relatorio()` do
+-- 12 soma `comandas_totais` de comanda FECHADA, a comissão do 16 mora em
+-- `comanda_itens`, e a baixa de estoque do 26 sai do item. Um restaurante que nunca
+-- abrisse comanda teria o mês inteiro zerado — sem erro nenhum na tela, só o
+-- número errado, que é a pior forma de errar.
+--
+-- ── A DECISÃO: UM CAMINHO DE DINHEIRO, DUAS TELAS ─────────────────────────
+-- A saída NÃO foi fazer o relatório somar agendamento quando não há comanda.
+-- Isso criaria duas verdades sobre faturamento — duas contas para manter
+-- iguais para sempre, e a segunda nasceria errada no primeiro recurso que
+-- alguém acrescentasse só de um lado.
+--
+-- Em vez disso, quando o interruptor está DESLIGADO o atendimento concluído
+-- vira comanda sozinho: com os serviços do próprio agendamento, o pagamento
+-- pelo total, e fechada na hora. Relatório, comissão e estoque continuam
+-- lendo exatamente o que sempre leram. A palavra "comanda" é que some da
+-- tela — a contabilidade não some.
+--
+-- ── E POR QUE NO GATILHO, E NÃO NO PAINEL ─────────────────────────────────
+-- Porque "o que não está no gatilho não vale" — a lição que o 15 já tinha
+-- pago. Concluir um atendimento acontece em mais de um lugar: a agenda da
+-- recepção, a tela de quem atende, e um dia uma automação. Regra de dinheiro
+-- escrita na tela é regra que o outro caminho não chama.
+-- ===========================================================================
+
+-- ---------------------------------------------------------------------------
+-- 1) O INTERRUPTOR
+--
+-- ⚠ O PADRÃO É LIGADO, e isso não é detalhe: a chave não existe em nenhum
+-- restaurante de hoje, e se a ausência valesse "desligado" todos eles passariam a
+-- gerar comanda automática amanhã, por cima das comandas de verdade que eles
+-- abrem à mão.
+--
+-- ⚠ E A PENEIRA É DE TEXTO, não `::boolean`. `'abacaxi'::boolean` LEVANTA no
+-- Postgres — não devolve nulo — e um `cfg` com lixo derrubaria a conclusão de
+-- todo atendimento do restaurante. É a mesma armadilha que o `antecedenciaMin` do
+-- 14 já tinha custado, com `'abc'::int`.
+--
+-- Só desliga quem escreveu exatamente que quer desligar. Qualquer outra coisa
+-- — chave ausente, vazia, escrita errada — deixa ligado, que é o lado seguro:
+-- um erro de digitação nunca apaga a comanda de ninguém.
+-- ---------------------------------------------------------------------------
+/* ⚠ E O PLANO MANDA ANTES DO INTERRUPTOR: no Grátis não há caixa nem
+   comanda (22_cotas), e o restaurante trabalha como o "sem comanda" daqui — o
+   atendimento concluído vira comanda sozinho, e o dinheiro do dia não se
+   perde. Ligar o interruptor no Grátis não liga nada. */
+create or replace function public.usa_comanda(p_salao uuid)
+returns boolean language sql stable set search_path = public as $$
+  select coalesce(
+    (select lower(btrim(coalesce(sa.cfg->>'usaComanda', 'true')))
+              not in ('false', 'f', '0', 'no', 'nao', 'não')
+       from public.saloes sa where sa.id = p_salao),
+    true)
+    and coalesce(public.recurso_bool(p_salao, 'caixa'), false)
+$$;
+
+comment on function public.usa_comanda(uuid) is
+  'O restaurante trabalha com comanda e caixa? cfg.usaComanda, padrão LIGADO. Desligado, o atendimento concluído vira comanda sozinho.';
+
+-- ---------------------------------------------------------------------------
+-- 2) "NÃO INFORMADO": A FORMA DE PAGAMENTO QUE FALTAVA
+--
+-- A comanda só fecha paga por inteiro — `tg_fechar_comanda` no 15 recusa com
+-- "Ainda faltam R$ x". Então a comanda automática precisa de um pagamento, e
+-- nenhuma das formas existentes servia.
+--
+-- Pôr 'dinheiro' seria mentira com consequência: no dia em que esse restaurante
+-- resolvesse abrir o caixa, a gaveta passaria a esperar um dinheiro que nunca
+-- entrou nela. 'cortesia' seria pior ainda — diria que o atendimento foi de
+-- graça, e o faturamento sumiria.
+--
+-- `nao_informado` diz a verdade inteira: a cliente pagou, e o restaurante escolheu
+-- não controlar por onde. É um fato sobre o RESTAURANTE, não sobre a venda.
+--
+-- ⚠ A restrição é derrubada PELO NOME QUE ELA TEM, descoberto na hora. O
+-- `01_schema.sql` a cria embutida na coluna, e o nome gerado pelo Postgres não
+-- é promessa de ninguém. Acrescentar uma segunda restrição sem tirar a
+-- primeira deixaria a antiga barrando 'nao_informado' — e o sintoma seria a
+-- conclusão do atendimento falhando, longe daqui.
+-- ---------------------------------------------------------------------------
+do $$
+declare v_nome text;
+begin
+  select con.conname into v_nome
+    from pg_constraint con
+   where con.conrelid = 'public.pagamentos'::regclass
+     and con.contype = 'c'
+     and con.conkey = array[(select a.attnum from pg_attribute a
+                              where a.attrelid = 'public.pagamentos'::regclass
+                                and a.attname = 'forma')]
+   limit 1;
+  if v_nome is not null then
+    execute format('alter table public.pagamentos drop constraint %I', v_nome);
+  end if;
+end $$;
+
+alter table public.pagamentos
+  add constraint pagamentos_forma_check
+  check (forma in ('dinheiro','pix','debito','credito',
+                   'transferencia','cortesia','pacote','nao_informado',
+                   -- O fiado parcelado (47_crediario): só nasce pela venda no
+                   -- crediário, nunca digitado na comanda.
+                   'crediario'));
+
+-- ---------------------------------------------------------------------------
+-- 3) QUEM FOI O SISTEMA, E QUEM FOI GENTE
+--
+-- Sem esta coluna não há como desfazer: apagar "a comanda deste agendamento"
+-- apagaria também a que a recepção montou à mão antes de o interruptor ser
+-- desligado — com desconto, com itens acrescentados, com pagamento em duas
+-- formas. Ninguém saberia por que sumiu.
+--
+-- Serve também para a tela: uma comanda automática não tem por que ser
+-- editada, porque ela é o espelho do atendimento.
+-- ---------------------------------------------------------------------------
+alter table public.comandas
+  add column if not exists automatica boolean not null default false;
+
+comment on column public.comandas.automatica is
+  'Nasceu sozinha ao concluir o atendimento, num restaurante sem comanda. Desmarcar o atendimento a apaga.';
+
+-- ---------------------------------------------------------------------------
+-- 4) ⚠ O GATILHO: CONCLUIR VIRA DINHEIRO
+--
+-- Cinco recusas antes de criar qualquer coisa, e nenhuma é dispensável:
+--
+--   · o restaurante usa comanda  → a tela dele faz isso, e melhor: com desconto,
+--                            produto, forma de pagamento
+--   · já existe comanda    → a recepção montou à mão. Uma segunda cobraria o
+--                            atendimento duas vezes, e o índice único do 15
+--                            derrubaria a conclusão inteira
+--   · sem ficha de cliente → comanda sem cliente não existe no schema
+--   · total zero           → ⚠ NÃO É CASO RARO: é o pacote. Uma manutenção
+--                            coberta pelo pacote vale R$ 0,00, e
+--                            `tg_fechar_comanda` recusa comanda sem itens com
+--                            "Comanda sem itens não pode ser fechada" — a
+--                            conclusão do atendimento morreria com essa frase,
+--                            que não tem nada a ver com o que a pessoa fez.
+--                            E está certo não criar: não houve dinheiro
+--                            nenhum, a sessão do pacote é que foi gasta
+--   · o serviço sumiu      → `left join`, para um serviço apagado do cadastro
+--                            não levar o atendimento junto
+--
+-- A comissão NÃO é copiada daqui: o `tg_item_comissao` do 16 resolve a taxa
+-- pelo cadastro, com a escada do profissional e do serviço. Mandar a de
+-- `agendamento_servicos` seria congelar a taxa do dia da MARCAÇÃO, e o 16
+-- existe justamente para isso não acontecer.
+--
+-- `aberta_por` fica nulo de propósito. Não foi ninguém: foi o sistema. Pôr o
+-- nome de quem clicou seria dizer que aquela pessoa abriu uma comanda que ela
+-- nunca viu.
+-- ---------------------------------------------------------------------------
+create or replace function public.tg_agendamento_sem_comanda()
+returns trigger language plpgsql security definer set search_path = public as $$
+declare
+  v_comanda uuid;
+  v_total   numeric(10,2);
+begin
+  /* ── DESFAZER ────────────────────────────────────────────────────────────
+     Vem primeiro porque é o caso que mais dói se faltar: a recepção conclui
+     por engano, corrige, e o dinheiro de um atendimento que não houve fica no
+     relatório do mês. Só apaga o que o sistema criou. */
+  if coalesce(old.status, '') = 'concluido' and new.status <> 'concluido' then
+    delete from public.comandas c
+     where c.agendamento_id = new.id and c.automatica;
+    return new;
+  end if;
+
+  if new.status <> 'concluido' or coalesce(old.status, '') = 'concluido' then
+    return new;
+  end if;
+
+  if public.usa_comanda(new.salao_id) then return new; end if;
+  if new.cliente_id is null then return new; end if;
+  /* Sessão de PACOTE não é dinheiro de hoje: a cliente pagou adiantado, e o
+     `agendar()` já gravou o valor zero. Mas a linha do serviço guarda o preço
+     cheio (é sobre ele que a escada de preço e a comissão olham), e somar
+     essas linhas fazia a sessão virar uma comanda fechada de preço cheio —
+     faturamento em dobro e comissão de um serviço que não entrou no caixa. */
+  if new.pacote_cliente_id is not null then return new; end if;
+  if exists (select 1 from public.comandas c
+              where c.agendamento_id = new.id) then return new; end if;
+
+  select round(coalesce(sum(s.preco), 0), 2) into v_total
+    from public.agendamento_servicos s
+   where s.agendamento_id = new.id;
+
+  /* O cupom (34_cupons.sql): o item fica com o preço cheio — é sobre ele que
+     a comissão sai —, e a comanda leva o desconto, como a recepção faria. */
+  v_total := v_total - least(coalesce(new.desconto, 0), coalesce(v_total, 0));
+
+  if v_total is null or v_total <= 0 then return new; end if;
+
+  insert into public.comandas (salao_id, agendamento_id, cliente_id, automatica,
+                               desconto, desconto_motivo)
+       values (new.salao_id, new.id, new.cliente_id, true, coalesce(new.desconto, 0),
+               (select 'Cupom ' || cp.codigo from public.cupons cp where cp.id = new.cupom_id))
+    returning id into v_comanda;
+
+  insert into public.comanda_itens (comanda_id, tipo, servico_id, descricao,
+                                    qtd, preco_unit, profissional_id)
+  select v_comanda, 'servico', s.servico_id,
+         coalesce(sv.nome, 'Serviço'), 1, s.preco, new.profissional_id
+    from public.agendamento_servicos s
+    left join public.servicos sv on sv.id = s.servico_id
+   where s.agendamento_id = new.id
+   order by s.ordem;
+
+  insert into public.pagamentos (comanda_id, forma, valor)
+       values (v_comanda, 'nao_informado', v_total);
+
+  update public.comandas
+     set status = 'fechada', fechada_em = now()
+   where id = v_comanda;
+
+  return new;
+end $$;
+
+/* ⚠ AFTER, e não BEFORE.
+
+   Os itens são lidos de `agendamento_servicos`, que aponta para o
+   agendamento. Num BEFORE a linha ainda não está gravada no estado que o
+   resto do gatilho enxerga, e o `insert` da comanda referenciaria um
+   agendamento que, para ele, ainda não terminou de existir. */
+drop trigger if exists tg_agend_sem_comanda on public.agendamentos;
+create trigger tg_agend_sem_comanda
+  after update of status on public.agendamentos
+  for each row execute function public.tg_agendamento_sem_comanda();
+
+-- ---------------------------------------------------------------------------
+-- 5) Quem pode perguntar
+--
+-- `usa_comanda()` responde sobre CONFIGURAÇÃO — e sobre o PLANO, desde que
+-- o Grátis ficou sem caixa: aberta a quem tem conta, dizia de qualquer restaurante
+-- se ele paga ou não. A tela não a chama (ela faz a mesma peneira com o que
+-- já carregou); quem chama é o gatilho da comanda automática e a vitrine,
+-- os dois `security definer`. Fechada a todos. Ver o 57_plano_fechado.sql.
+-- ---------------------------------------------------------------------------
+revoke all on function public.usa_comanda(uuid) from public, anon, authenticated;
+grant execute on function public.usa_comanda(uuid) to service_role;
+
+-- ###########################################################################
+-- ## 29_confirmacao.sql
+-- ###########################################################################
+
+-- ===========================================================================
+-- PediHub — 29: o restaurante confirma, ou o link confirma sozinho
+--
+-- "O cliente receberá uma mensagem de confirmação. Isso é configurável: ou o
+--  dono confirma, ou a confirmação é automática assim que o cliente marca."
+--
+-- ── COMO ERA ──────────────────────────────────────────────────────────────
+-- O `agendar()` gravava `'confirmado'` escrito à mão. O status `'pendente'`
+-- existia no schema desde o começo e era tratado em todo lugar — `ha_choque`
+-- conta ele, o `porque_nao_agenda` conta ele, a cota conta ele — mas NADA
+-- NESTE SISTEMA CRIAVA UM. Era uma porta pronta que ninguém abria.
+--
+-- ── ⚠ E POR QUE NÃO BASTAVA TROCAR A PALAVRA ──────────────────────────────
+-- Trocar `'confirmado'` por `'pendente'` no `agendar()` mandaria, no mesmo
+-- instante, um WhatsApp dizendo "Seu horário está confirmado" — de um horário
+-- que o dono ainda não olhou.
+--
+-- O `tg_notificar_agendamento()` do 21 dispara no INSERT e aceita os dois
+-- status. Então a mudança de verdade é nas duas pontas ao mesmo tempo:
+--
+--   · o 21 passa a exigir `confirmado` para a confirmação E para o lembrete
+--   · este módulo acrescenta o gatilho que falta: quando o horário VIRA
+--     confirmado, a mensagem sai naquele momento
+--
+-- Sem o segundo, o restaurante confirmaria e a cliente nunca saberia.
+--
+-- ── O QUE CONTINUA SAINDO NA HORA ─────────────────────────────────────────
+-- O aviso para quem vai atender (`tipo = 'novo'`). É ele que avisa o dono de
+-- que tem coisa esperando resposta — segurá-lo até a confirmação seria pedir
+-- que ele confirmasse algo que ninguém contou que existe.
+--
+-- ── O HORÁRIO FICA SEGURO ENQUANTO ESPERA ─────────────────────────────────
+-- `ha_choque()` no 14 já conta `'pendente'`, então a cadeira fica reservada
+-- enquanto o dono decide. Se não contasse, duas pessoas marcariam o mesmo
+-- horário durante a espera — e uma delas ouviria "não" depois de já ter
+-- combinado o dia.
+-- ===========================================================================
+
+-- ---------------------------------------------------------------------------
+-- 1) O INTERRUPTOR
+--
+-- ⚠ O PADRÃO É AUTOMÁTICO, que é como o sistema sempre funcionou. Se a
+-- ausência da chave valesse "o dono confirma", todo restaurante que já usa o link
+-- acordaria amanhã com a agenda cheia de pendências que ninguém pediu — e
+-- clientes esperando uma resposta que o dono não sabe que deve dar.
+--
+-- A peneira é de texto pelo mesmo motivo do 28: `'abacaxi'::boolean` LEVANTA
+-- no Postgres, e um cast desprotegido aqui derrubaria TODA marcação do restaurante.
+-- ---------------------------------------------------------------------------
+/* ⚠ `security definer`, e a falta dele reprovou a seção 7 do teste.
+
+   A função lê `public.saloes`, e a RLS dessa tabela é para gente com vínculo.
+   Rodando como quem chama, `anon` levava `permission denied for table saloes`
+   — e quem abre o link da cliente é exatamente `anon`.
+
+   O efeito na tela seria mudo: a chamada falha, o `catch` da página engole, e
+   ela cai no padrão "confirma sozinho". A cliente de um restaurante que confirma à
+   mão leria "Pronto, está confirmado" de um horário pendente.
+
+   Não abre nada: a resposta é um sim ou não sobre a política de um restaurante cujo
+   link é público de propósito, e o `p_salao` é o mesmo id que está na URL. */
+create or replace function public.confirma_automatico(p_salao uuid)
+returns boolean language sql stable security definer set search_path = public as $$
+  select coalesce(
+    (select lower(btrim(coalesce(sa.cfg->>'confirmaAuto', 'true')))
+              not in ('false', 'f', '0', 'no', 'nao', 'não')
+       from public.saloes sa where sa.id = p_salao),
+    true)
+$$;
+
+comment on function public.confirma_automatico(uuid) is
+  'O link confirma sozinho? cfg.confirmaAuto, padrão SIM. Desligado, o agendamento nasce pendente e espera o restaurante.';
+
+-- ---------------------------------------------------------------------------
+-- 2) ⚠ A MENSAGEM QUE ESPERAVA O DONO
+--
+-- Reaproveita a MESMA função do 21, e isso não é economia de linhas: é a
+-- garantia de que a confirmação que sai depois é idêntica à que sai na hora.
+-- Uma segunda função escrita aqui divergiria da primeira no dia em que alguém
+-- mexesse em só uma delas — e ninguém perceberia, porque as duas "funcionam".
+--
+-- Os três `insert` de lá terminam em `on conflict (salao_id, chave) do
+-- nothing`, então rodar de novo não duplica nada. Confirmar duas vezes, ou
+-- confirmar um horário que já tinha saído confirmado, não manda dois
+-- WhatsApps.
+--
+-- O `when` faz o trabalho de decidir: só na TRANSIÇÃO para confirmado. Posto
+-- na condição do gatilho, e não dentro da função, porque a função é do 21 e
+-- não deve saber que este módulo existe.
+-- ---------------------------------------------------------------------------
+drop trigger if exists tg_notif_agend_confirmado on public.agendamentos;
+create trigger tg_notif_agend_confirmado
+  after update of status on public.agendamentos
+  for each row
+  when (new.status = 'confirmado' and old.status is distinct from 'confirmado')
+  execute function public.tg_notificar_agendamento();
+
+-- ---------------------------------------------------------------------------
+-- 3) Quem pode perguntar
+--
+-- ⚠ `anon` TAMBÉM, e aqui é diferente do 28. A página da cliente precisa saber
+-- ANTES de ela confirmar se o horário vai ficar pendente — é o que decide
+-- entre "Pronto, está confirmado" e "Você receberá uma mensagem de
+-- confirmação". E quem abre o link não tem conta.
+--
+-- Não vaza nada: a resposta é um sim ou não sobre a política de um restaurante cujo
+-- link é público de propósito.
+-- ---------------------------------------------------------------------------
+revoke all on function public.confirma_automatico(uuid) from public;
+grant execute on function public.confirma_automatico(uuid) to anon, authenticated;
+
+-- ###########################################################################
+-- ## 30_painel.sql
+-- ###########################################################################
+
+-- ===========================================================================
+-- PediHub — 30: os números do dashboard
+--
+-- Uma chamada só devolve tudo o que os cartões do dashboard desenham. A tela
+-- não soma nada: escolhe o que mostrar e desenha o que veio.
+--
+-- ── POR QUE ISTO É UMA FUNÇÃO E NÃO DOZE CHAMADAS DE `relatorio()` ────────
+-- O cartão do faturamento anual precisa de doze meses. Pelo `relatorio()`
+-- seriam doze idas ao banco para abrir uma tela — num celular em rede de
+-- restaurante, é a tela que demora tanto que ninguém abre duas vezes.
+--
+-- ── ⚠ E POR QUE O FATURAMENTO É CONTADO EXATAMENTE COMO LÁ ───────────────
+-- Comanda FECHADA, pelo `fechada_em`, somada pela vista `comandas_totais`.
+-- É a mesma definição do `relatorio()` e do Caixa, e isso não é detalhe: este
+-- projeto já teve dois faturamentos discordando na mesma tela, e a conclusão
+-- do dono — com razão — é parar de confiar no sistema inteiro.
+--
+-- Vale nos dois modos do restaurante. Com comanda, é a comanda que a recepção
+-- fecha; sem comanda, o gatilho `tg_agend_sem_comanda` cria uma comanda
+-- fechada quando o atendimento vira "concluído". Os dois caminhos terminam
+-- na mesma linha, então uma consulta só serve para os dois.
+--
+-- ── ⚠ O FUSO É O DO RESTAURANTE, NUNCA O DE QUEM OLHA ──────────────────────────
+-- Um dono viajando leria o mês começando às 20h do dia 31. Já custou caro
+-- neste projeto mais de uma vez: toda data que o banco compara está no fuso
+-- do restaurante.
+-- ===========================================================================
+
+create or replace function public.painel_grafico(p_salao uuid)
+returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare
+  v_fuso  text;
+  v_hoje  date;
+begin
+  /* Mesma linha do `relatorio()`: faturamento da casa inteira é assunto de
+     GESTÃO, não da recepção nem de quem atende. E é ela que impede o dono do
+     restaurante B de ler o ano do restaurante A trocando o uuid na chamada. */
+  if not public.e_gestor(p_salao) then
+    raise exception 'Sem permissão neste restaurante.'
+      using errcode = 'insufficient_privilege';
+  end if;
+
+  select fuso into v_fuso from public.saloes where id = p_salao;
+  v_fuso := coalesce(v_fuso, 'America/Sao_Paulo');
+  v_hoje := (now() at time zone v_fuso)::date;
+
+  return jsonb_build_object(
+
+    /* ── DOZE MESES, INCLUSIVE OS VAZIOS ──────────────────────────────────
+       O `generate_series` existe para isto: um mês sem faturamento tem que
+       aparecer como zero, e não sumir. Vindo só os meses com venda, a linha
+       do gráfico ligaria março a setembro como se fossem vizinhos — e o
+       restaurante pareceria ter crescido quando na verdade ficou parado. */
+    'ano', coalesce((
+      select jsonb_agg(jsonb_build_object(
+               'mes', to_char(m.ini, 'YYYY-MM'),
+               'valor', coalesce((
+                 select round(sum(t.total), 2)
+                   from public.comandas_totais t
+                  where t.salao_id = p_salao and t.status = 'fechada'
+                    and (t.fechada_em at time zone v_fuso)::date >= m.ini::date
+                    and (t.fechada_em at time zone v_fuso)::date
+                        < (m.ini + interval '1 month')::date), 0))
+             order by m.ini)
+        from generate_series(
+               date_trunc('month', v_hoje::timestamp) - interval '11 months',
+               date_trunc('month', v_hoje::timestamp),
+               interval '1 month') as m(ini)), '[]'::jsonb),
+
+    -- Sete dias terminando HOJE. É a semana móvel, e não a semana do
+    -- calendário: quem abre o dashboard numa terça quer os últimos sete
+    -- dias, não dois dias de semana e cinco quadradinhos vazios.
+    'semana', coalesce((
+      select jsonb_agg(jsonb_build_object(
+               'dia', d.dia::date,
+               'valor', coalesce((
+                 select round(sum(t.total), 2)
+                   from public.comandas_totais t
+                  where t.salao_id = p_salao and t.status = 'fechada'
+                    and (t.fechada_em at time zone v_fuso)::date = d.dia::date), 0))
+             order by d.dia)
+        from generate_series(v_hoje - 6, v_hoje, interval '1 day') as d(dia)),
+      '[]'::jsonb),
+
+    /* ── O QUE ESTÁ ESPERANDO O DONO ──────────────────────────────────────
+       Agendamento pendente é cliente que pediu horário e ainda não teve
+       resposta. É o número mais urgente do dashboard: cada unidade aqui é
+       alguém esperando, e esperando é como se perde a marcação para o restaurante
+       da esquina.
+
+       Só do dia de hoje para a frente: pendente de semana passada já não é
+       tarefa, é histórico, e misturar os dois faria o número nunca zerar. */
+    'pendentes', (
+      select count(*) from public.agendamentos a
+       where a.salao_id = p_salao and a.status = 'pendente'
+         and (a.inicio at time zone v_fuso)::date >= v_hoje),
+
+    -- Quem vem hoje e ainda não foi atendido. O número que responde "posso
+    -- sair para almoçar?".
+    'hojeRestam', (
+      select count(*) from public.agendamentos a
+       where a.salao_id = p_salao
+         and a.status in ('pendente','confirmado','em_atendimento')
+         and (a.inicio at time zone v_fuso)::date = v_hoje),
+
+    /* ── O QUE MAIS VENDE, NOS ÚLTIMOS 90 DIAS ────────────────────────────
+       Noventa e não trinta: restaurante tem serviço de intervalo longo — luzes,
+       progressiva — que em trinta dias aparece uma vez e some do ranking,
+       embora seja o que paga o mês.
+
+       Sai do ITEM, e não da comanda: uma cliente que fez corte e escova
+       conta para os dois. */
+    'topServicos', coalesce((
+      select jsonb_agg(jsonb_build_object(
+               'nome', x.nome, 'qtd', x.qtd, 'valor', x.valor)
+             order by x.valor desc)
+        from (select coalesce(s.nome, i.descricao, 'Serviço') as nome,
+                     count(*) as qtd,
+                     round(sum(i.total), 2) as valor
+                from public.comanda_itens i
+                join public.comandas c on c.id = i.comanda_id
+                left join public.servicos s on s.id = i.servico_id
+               where c.salao_id = p_salao and c.status = 'fechada'
+                 and i.tipo = 'servico'
+                 and (c.fechada_em at time zone v_fuso)::date >= v_hoje - 90
+               group by 1
+               order by 3 desc
+               limit 5) x), '[]'::jsonb),
+
+    -- As clientes que mais gastaram no mesmo período. É com quem o restaurante
+    -- fala primeiro quando abre uma agenda ou lança um pacote.
+    'topClientes', coalesce((
+      select jsonb_agg(jsonb_build_object(
+               'nome', x.nome, 'visitas', x.visitas, 'valor', x.valor)
+             order by x.valor desc)
+        from (select cl.nome,
+                     count(distinct t.id) as visitas,
+                     round(sum(t.total), 2) as valor
+                from public.comandas_totais t
+                join public.clientes cl on cl.id = t.cliente_id
+               where t.salao_id = p_salao and t.status = 'fechada'
+                 and (t.fechada_em at time zone v_fuso)::date >= v_hoje - 90
+               group by cl.id, cl.nome
+               order by 3 desc
+               limit 5) x), '[]'::jsonb),
+
+    /* ── QUEM SUMIU ───────────────────────────────────────────────────────
+       Cliente que já veio e não volta há mais de 60 dias. É a lista mais
+       rentável que um restaurante tem e a que ninguém faz: trazer de volta quem já
+       conhece a casa custa uma mensagem, e conquistar uma nova custa
+       anúncio.
+
+       ⚠ QUEM NUNCA VEIO NÃO ENTRA. Ficha cadastrada e nunca atendida não é
+       "sumida", é cadastro — e misturá-las faria o número crescer com o
+       cadastro em vez de com o problema. */
+    'sumidas', (
+      select count(*) from (
+        select t.cliente_id, max((t.fechada_em at time zone v_fuso)::date) as ultima
+          from public.comandas_totais t
+         where t.salao_id = p_salao and t.status = 'fechada'
+         group by t.cliente_id) u
+       where u.ultima < v_hoje - 60),
+
+    'dia', v_hoje
+  );
+end $$;
+
+/* A mesma porta do `relatorio()`: só quem está logado, e a própria função
+   confere se é gestão. `anon` não entra — a página pública nunca precisa
+   disto, e faturamento do restaurante não é assunto de visitante. */
+revoke all on function public.painel_grafico(uuid) from public, anon;
+grant execute on function public.painel_grafico(uuid) to authenticated;
+
+-- ###########################################################################
+-- ## 31_dias_servico.sql
+-- ###########################################################################
+
+-- ===========================================================================
+-- PediHub — 31: o serviço que só é feito em certos dias
+--
+-- "Escova só de quinta a sábado." Pedido de quem tem serviço longo que só cabe
+-- em dia de movimento fraco, e de quem tem profissional que vem dois dias por
+-- semana fazer uma coisa específica.
+--
+-- ── O QUE JÁ EXISTIA, E POR QUE NÃO SERVIA ────────────────────────────────
+-- A restrição de dia só existia DENTRO do pacote (`pacotes.so_nos_dias`, no
+-- 27). Aquela é outra pergunta: ela diz em que dias a SESSÃO DO PACOTE pode
+-- ser usada, vale só para quem tem o pacote, e o restaurante continua vendendo o
+-- mesmo serviço a preço cheio nos outros dias. Esta aqui é sobre o serviço em
+-- si, para todo mundo.
+--
+-- ── ⚠ ONDE A REGRA MORA, E POR QUE ─────────────────────────────────────────
+-- No `porque_nao_agenda()`, que é a ÚNICA porta da política da agenda online.
+-- Três coisas saem de graça por morar ali:
+--
+--   · o `horarios_livres()` a respeita sozinho — ele começa perguntando a esta
+--     função e desiste quando ela responde. Então o dia deixa de oferecer
+--     horário sem nenhuma linha a mais;
+--   · o `agendar()` também pergunta antes de gravar, então a recusa é do
+--     BANCO. Ninguém marca a segunda-feira mexendo no navegador;
+--   · e a RECEPÇÃO continua livre. O painel grava na tabela direto, sem passar
+--     por aqui. É a mesma divisão de sempre neste projeto: o link é uma
+--     peneira de política, a recepção é a dona da agenda. Se a cliente ligar
+--     pedindo escova na segunda e a dona quiser fazer, ela marca.
+--
+-- ── ⚠ NULO E VAZIO QUEREM DIZER A MESMA COISA AQUI, DE PROPÓSITO ──────────
+-- Em quase todo o resto deste projeto ausente e vazio são estados diferentes,
+-- e confundi-los já causou defeito três vezes. Aqui eles são o MESMO estado —
+-- "todos os dias" — e é decisão, não descuido:
+--
+--   · nulo é o serviço que nunca foi tocado. Todo serviço que já existe nasce
+--     assim no dia em que esta coluna aparece, e nenhum deles pode mudar de
+--     comportamento;
+--   · vazio seria "nenhum dia". Um serviço que não pode ser marcado em dia
+--     nenhum não é uma configuração, é um serviço DESLIGADO — e para isso já
+--     existe o `ativo`, que diz a mesma coisa num lugar onde o dono procura.
+--
+-- Lido como "nenhum dia", o vazio faria o serviço sumir do link sem aviso, e o
+-- dono passaria a tarde procurando o defeito numa tela que está funcionando.
+-- A tela do painel também se recusa a salvar zero dias; esta linha é a
+-- segunda tranca, para o caso de o valor chegar por outro caminho.
+-- ===========================================================================
+
+-- ---------------------------------------------------------------------------
+-- 1) A coluna — ⚠ DECLARADA NO 25_loja.sql, e não aqui
+--
+-- `servicos.dias` é `smallint[]` no padrão do Postgres: 0 = domingo. O mesmo
+-- formato de `pacotes.dias`, de propósito — duas grafias para a mesma ideia
+-- dentro do mesmo banco é convite para erro de fuso disfarçado de erro de
+-- índice.
+--
+-- Ela é desta funcionalidade, mas a linha `alter table` está no 25_loja.sql,
+-- logo acima da `vitrine()`. Motivo do Postgres, não de arquitetura: a
+-- `vitrine()` é função SQL, o `create or replace` COMPILA o corpo na hora, e
+-- ela lê `v.dias`. Nas duas montagens o 25 roda antes do 31, então declarar
+-- aqui faria o install inteiro parar com "column v.dias does not exist".
+-- Aconteceu, e é o tipo de erro que só aparece na instalação do zero.
+--
+-- Aqui fica só o `comment`, que é onde um DBA vai procurar o significado.
+-- ---------------------------------------------------------------------------
+comment on column public.servicos.dias is
+  'Dias da semana em que o LINK oferece este serviço (0=domingo). NULL ou vazio = todos os dias. A recepção nunca é limitada por isto.';
+
+-- ---------------------------------------------------------------------------
+-- 2) Qual serviço do pedido não cabe neste dia?
+--
+-- Devolve a frase pronta, ou NULL quando não há nada a barrar. Texto e não
+-- booleano pelo mesmo motivo do `pacote_fora_do_dia()`: recusa sem motivo
+-- escrito é igual a horário que some. A cliente abre a segunda-feira, não vê
+-- nada, e conclui que o restaurante fechou.
+--
+-- ⚠ BASTA UM SERVIÇO DO PEDIDO ESTAR FORA. Ela escolheu corte + escova para o
+-- mesmo horário; se a escova não é feita na segunda, o par não cabe na
+-- segunda. Barrar só quando TODOS estão fora deixaria passar a marcação de um
+-- combinado que o restaurante não consegue cumprir — e o problema só apareceria com
+-- a cliente sentada na cadeira.
+--
+-- A frase nomeia o serviço porque ela pode ter escolhido três: sem o nome, a
+-- pessoa não sabe qual tirar do carrinho para resolver.
+-- ---------------------------------------------------------------------------
+create or replace function public.servico_fora_do_dia(
+  p_servicos uuid[], p_data date)
+returns text language plpgsql stable security definer set search_path = public as $$
+declare
+  v_dia   smallint;
+  v_nome  text;
+  v_dias  smallint[];
+begin
+  if p_servicos is null or cardinality(p_servicos) = 0 or p_data is null then
+    return null;
+  end if;
+
+  /* ⚠ O DIA SAI DA DATA, E NÃO DE `now()`. Quem chama já converteu o instante
+     para a data DO RESTAURANTE — é o `porque_nao_agenda()` e o `agendar()`, os dois
+     pelo fuso do restaurante. Recalcular aqui com o fuso do servidor poria a
+     quinta-feira de alguém na quarta, e seria um daqueles defeitos que só
+     aparecem depois das 21h. */
+  v_dia := extract(dow from p_data)::smallint;
+
+  select s.nome, s.dias into v_nome, v_dias
+    from public.servicos s
+   where s.id = any(p_servicos)
+     and s.dias is not null
+     and cardinality(s.dias) > 0        -- vazio é "todos", ver o cabeçalho
+     and not (v_dia = any(s.dias))
+   order by s.nome
+   limit 1;
+
+  if v_nome is null then return null; end if;
+
+  /* A frase diz as três coisas que resolvem sozinhas: o que não cabe, quando
+     cabe, e o que fazer agora. Sem a última ela fica sabendo que não pode e
+     não sabe o que fazer — que é o mesmo que não ter resposta. */
+  /* ⚠ SEM CONCORDÂNCIA DE GÊNERO NA FRASE. Aqui estava "%s é feito só %s", e
+     saía "Escova é feito só quinta" — o nome do serviço é texto livre do dono,
+     e metade deles é feminino. Não dá para adivinhar o gênero, e errar a
+     concordância numa recusa é o tipo de detalhe que faz a página parecer
+     descuidada exatamente no momento em que ela está negando alguma coisa.
+
+     Dois-pontos resolvem sem adivinhar nada. */
+  return format(
+    '%s: só %s. Escolha um desses dias, tire este serviço do pedido, '
+    || 'ou chame o restaurante no WhatsApp.',
+    v_nome, public.dias_por_extenso(v_dias));
+end $$;
+
+comment on function public.servico_fora_do_dia(uuid[], date) is
+  'Frase de recusa quando algum serviço do pedido não é feito no dia da semana pedido. NULL quando não há nada a barrar. Só o link usa: a recepção marca por fora.';
+
+/* ⚠ SEM GRANT NENHUM, e não `to anon, authenticated`.
+
+   Eu tinha liberado as duas para o anon por reflexo — "é o link que usa, o
+   link é anônimo". Errado: quem o link chama é a `porque_nao_agenda()` e o
+   `entrar_na_fila()`, e as duas são `security definer`. Enquanto elas rodam,
+   quem executa é o DONO da função, não a cliente — então a ajudante não
+   precisa estar aberta a ninguém.
+
+   Quem apontou foi o `portas.test.sql`, que cobra justificativa de toda
+   `security definer` aberta ao anon. E ele só chegou a rodar porque o
+   `tests/rodar.sh` passou a instalar o módulo 31 — antes ele parava no 29, e
+   estas duas funções nunca existiram no banco de teste. Um guarda que não
+   enxerga metade da casa não é um guarda.
+
+   Aberta ao anon, `servico_fora_do_dia` é uma consulta sobre serviços de
+   QUALQUER restaurante, com o id no parâmetro: um id adivinhado devolve o nome do
+   serviço na frase de recusa. Pouco, mas é mais do que zero, e de graça. */
+revoke all on function public.servico_fora_do_dia(uuid[], date) from public;
+
+-- ---------------------------------------------------------------------------
+-- 2b) A MESMA PERGUNTA, PARA UM PERÍODO INTEIRO
+--
+-- A lista de espera não pede um dia: pede uma JANELA ("de 27 a 30, qualquer
+-- turno"). A pergunta certa ali é outra — existe ALGUM dia dessa janela em
+-- que o restaurante faz tudo o que ela pediu?
+--
+-- ── ⚠ POR QUE ISTO PRECISOU EXISTIR ───────────────────────────────────────
+-- Sem ela, o mesmo link RECUSAVA marcar escova na segunda, com a frase certa,
+-- e ACEITAVA a cliente na fila de espera de domingo a quarta — uma janela em
+-- que a escova não é feita em dia nenhum.
+--
+-- É a pior forma de falhar que este projeto conhece: nada dá erro, a cliente
+-- recebe um "pronto, a gente te avisa", e espera um telefonema que não pode
+-- acontecer. Do lado do restaurante também não aparece nada — a fila tem um pedido
+-- impossível no meio dos possíveis.
+--
+-- ⚠ E BASTA UM DIA PARA ACEITAR. Se a janela pega uma quinta, a fila é
+-- legítima: o restaurante vai oferecer a quinta. Recusar uma janela por ela conter
+-- dias ruins seria recusar quase todas — quase toda janela de uma semana tem
+-- pelo menos um dia de fora.
+-- ---------------------------------------------------------------------------
+create or replace function public.servico_fora_do_periodo(
+  p_servicos uuid[], p_de date, p_ate date)
+returns text language plpgsql stable security definer set search_path = public as $$
+declare v_dia date;
+begin
+  if p_servicos is null or cardinality(p_servicos) = 0
+     or p_de is null or p_ate is null or p_ate < p_de then
+    return null;
+  end if;
+
+  /* Sai no primeiro dia que serve. A janela é limitada pelo `dias_liberados`
+     de quem chama, então isto roda dezenas de vezes, não milhares — e para na
+     primeira quinta-feira que aparecer. */
+  for v_dia in select d::date from generate_series(p_de, p_ate, interval '1 day') d
+  loop
+    if public.servico_fora_do_dia(p_servicos, v_dia) is null then
+      return null;
+    end if;
+  end loop;
+
+  -- Nenhum dia serve: a frase é a mesma da recusa de marcar, para a cliente
+  -- não receber duas explicações diferentes do mesmo motivo.
+  return public.servico_fora_do_dia(p_servicos, p_de);
+end $$;
+
+comment on function public.servico_fora_do_periodo(uuid[], date, date) is
+  'Frase de recusa quando NENHUM dia do período serve para os serviços pedidos. NULL quando pelo menos um serve. Usada pela lista de espera.';
+
+-- Sem grant, pelo mesmo motivo da irmã: quem a chama é o `entrar_na_fila()`,
+-- que é `security definer` e roda como dono.
+revoke all on function public.servico_fora_do_periodo(uuid[], date, date) from public;
+
+-- ---------------------------------------------------------------------------
+-- 3) A POLÍTICA DA AGENDA ONLINE, COM O DIA DO SERVIÇO NO MEIO
+--
+-- ⚠ VAI INTEIRA, E NÃO UM REMENDO. `create or replace function` não sabe
+-- acrescentar linha: o corpo que estiver aqui é o corpo que vale. Esta é cópia
+-- fiel da versão do 19_teto_online.sql com UM bloco a mais — e, como este
+-- arquivo tem número maior, é esta que passa a valer.
+--
+-- ⚠ E É POR ISSO QUE REINSTALAR UM MÓDULO SOZINHO NUM BANCO JÁ MONTADO
+-- ESTRAGA COISA. Rodar o 19 por cima de um banco com o 31 devolve a versão
+-- sem esta regra, sem erro nenhum, porque é tudo `create or replace`. Para
+-- mexer no SQL, monte do zero. Está escrito no `tests/bancada/subir.sh` com o
+-- caso concreto que custou uma hora.
+--
+-- ── ONDE O BLOCO NOVO ENTRA, E POR QUE AÍ ─────────────────────────────────
+-- Depois das duas conferências de data e antes dos dois limites do fim.
+--
+--   · depois de "essa data já passou" e de "a agenda está liberada até": uma
+--     data de ontem é problema maior, e dizer "escova é feita só às quintas"
+--     sobre uma quinta-feira do mês passado seria uma resposta certa para a
+--     pergunta errada;
+--   · antes dos limites do balcão e da rajada, que são os únicos que a pessoa
+--     NÃO tem como resolver. Mandá-la ao WhatsApp antes de avisar que bastava
+--     trocar de dia é mandá-la embora à toa.
+-- ---------------------------------------------------------------------------
+create or replace function public.porque_nao_agenda(
+  p_profissional uuid, p_data date, p_servicos uuid[])
+returns text language plpgsql stable security definer set search_path = public as $$
+declare
+  v_salao   uuid;
+  v_hoje    date;
+  v_jornada int;
+  v_online  int;
+  v_pedido  int;
+  v_motivo  text;
+begin
+  if p_servicos is null or cardinality(p_servicos) = 0 then
+    return 'Escolha pelo menos um serviço.';
+  end if;
+
+  select p.salao_id into v_salao
+    from public.profissionais p
+    join public.saloes sa on sa.id = p.salao_id
+   where p.id = p_profissional
+     and p.ativo and p.aceita_online
+     and sa.status = 'ativo';
+
+  if v_salao is null then
+    return 'Este profissional não está atendendo pela agenda online.';
+  end if;
+
+  if not public.profissional_na_cota(p_profissional) then
+    return 'Este profissional não está atendendo pela agenda online.';
+  end if;
+
+  if not public.recurso_bool(v_salao, 'agenda_online') then
+    return 'Este restaurante não está aceitando marcação pela internet.';
+  end if;
+
+  if exists (
+    select 1 from unnest(p_servicos) as pedido(id)
+     where not exists (
+       select 1 from public.servicos s
+        where s.id = pedido.id and s.salao_id = v_salao
+          and s.ativo and s.aceita_online))
+  then
+    return 'Um dos serviços escolhidos não está disponível.';
+  end if;
+
+  if not public.profissional_faz(p_profissional, p_servicos) then
+    return 'Este profissional não faz todos os serviços escolhidos.';
+  end if;
+
+  v_hoje := public.hoje_no_salao(v_salao);
+
+  if p_data < v_hoje then
+    return 'Essa data já passou.';
+  end if;
+
+  if p_data > v_hoje + public.dias_liberados(v_salao) then
+    return format('A agenda está liberada até %s.',
+                  to_char(v_hoje + public.dias_liberados(v_salao), 'DD/MM/YYYY'));
+  end if;
+
+  -- ── O DIA DA SEMANA DO SERVIÇO ─────────────────────────────────────────
+  -- Serviço sem dias marcados não passa por aqui: a função devolve NULL e
+  -- nada muda para ele. É o caso de todo serviço que já existe.
+  v_motivo := public.servico_fora_do_dia(p_servicos, p_data);
+  if v_motivo is not null then
+    return v_motivo;
+  end if;
+
+  /* ── A RESERVA DO BALCÃO ───────────────────────────────────────────────
+     A conta é em minutos e inclui o que está sendo pedido AGORA: sem isso a
+     última marcação sempre passaria, e a reserva vazaria um atendimento
+     inteiro — logo o maior deles, porque é o que mais demora a caber. */
+  v_jornada := public.minutos_de_jornada(p_profissional, p_data);
+  if v_jornada > 0 then
+    v_online := public.minutos_online_no_dia(p_profissional, p_data);
+    v_pedido := public.duracao_dos_servicos(p_profissional, p_servicos);
+    if (v_online + v_pedido) * 100 > v_jornada * public.teto_online_pct(v_salao) then
+      return 'Este dia já está quase todo marcado. '
+          || 'Chame o restaurante no WhatsApp que a gente encaixa você.';
+    end if;
+  end if;
+
+  /* ── O FREIO DE RAJADA ─────────────────────────────────────────────────
+     Nenhuma das duas frases fala em limite, cota ou teto, e é decisão: quem
+     lê isto na esmagadora maioria das vezes é uma cliente de verdade num
+     restaurante movimentado, e ela precisa de um caminho, não da explicação de um
+     mecanismo. O caminho é o WhatsApp, onde tem gente.
+
+     E para quem está do outro lado tentando encher a agenda, a frase também
+     não entrega nada: não diz qual é o número nem quanto falta. */
+  if public.rajada_online(v_salao) >= public.teto_online_rajada(v_salao) then
+    return 'A marcação pela internet está congestionada agora. '
+        || 'Tente daqui a pouco, ou chame o restaurante no WhatsApp.';
+  end if;
+
+  return null;
+end $$;
+
+-- ###########################################################################
+-- ## 32_produto_cadastro.sql
+-- ###########################################################################
+
+-- ===========================================================================
+-- PediHub — 32: o que faltava no cadastro de produto
+--
+-- Três coisas, vindas da comparação com os prints que o dono mandou:
+--
+--   1. o PREÇO pode ficar escondido da cliente sem esconder o produto;
+--   2. cada PROFISSIONAL pode ter comissão própria naquele produto;
+--   3. o estoque passa a ter HISTÓRICO — quem mexeu, quando, e por quê.
+--
+-- A coluna `preco_visivel` é declarada no 25_loja.sql, junto com
+-- `servicos.dias` e pelo mesmo motivo do Postgres: a `vitrine()` é função SQL,
+-- o `create or replace` compila o corpo na hora, e nas duas montagens o 25
+-- roda antes deste arquivo. O comentário completo está lá.
+-- ===========================================================================
+
+-- ---------------------------------------------------------------------------
+-- 1) O PREÇO ESCONDIDO — e por que não é o mesmo que esconder o produto
+--
+-- `venda_online` já decide se o produto APARECE na loja. Este é outro eixo: o
+-- produto aparece, com foto e nome, e o valor sai por WhatsApp.
+--
+-- Não é firula de vitrine. Produto de revenda com preço tabelado pelo
+-- fabricante, produto que o restaurante vende mais caro que a farmácia da esquina,
+-- e produto cujo preço muda toda semana — nos três casos o dono quer mostrar
+-- que tem, e não quer publicar quanto custa.
+--
+-- ⚠ PADRÃO `true`, e é o que faz esta linha não mudar nada. Todo produto que
+-- já existe passa a ter `preco_visivel = true`, que é exatamente o que a loja
+-- faz hoje. Ninguém acorda com a loja diferente.
+-- ---------------------------------------------------------------------------
+comment on column public.produtos.preco_visivel is
+  'O preço aparece na loja do link? Padrão true — o que a loja sempre fez. False mostra o produto sem o valor, e a cliente pergunta no WhatsApp.';
+
+-- ---------------------------------------------------------------------------
+-- 2) COMISSÃO DO PRODUTO POR PROFISSIONAL
+--
+-- Espelho de `servicos_profissionais`, e de propósito: a mesma ideia com duas
+-- formas diferentes dentro do mesmo banco é convite para erro.
+--
+-- ⚠ `id` PRÓPRIO, E NÃO SÓ A CHAVE DO PAR. É a mesma lição que
+-- `servicos_profissionais` aprendeu doendo: o `Dados.subir()` compara os
+-- retratos por `id`, e linha sem ele vira a chave `undefined` — duas viram a
+-- mesma, a segunda sobrescreve a primeira, e sobe UMA. Sem erro nenhum. O
+-- dono cadastraria a comissão de cinco pessoas e o banco ficaria com uma.
+-- ---------------------------------------------------------------------------
+create table if not exists public.produtos_profissionais (
+  id             uuid primary key default gen_random_uuid(),
+  produto_id     uuid not null references public.produtos(id) on delete cascade,
+  profissional_id uuid not null references public.profissionais(id) on delete cascade,
+  /* Anuláveis, e é o ponto: nulo quer dizer "este degrau não fala em
+     comissão, herda de baixo". Zero quer dizer "fala, e é zero". A diferença
+     é o que permite escrever "a Ana ganha 20% em tudo, menos neste produto,
+     onde não ganha nada". */
+  comissao_pct   numeric(5,2) check (comissao_pct between 0 and 100),
+  comissao_fixa  numeric(10,2) check (comissao_fixa >= 0),
+  unique (produto_id, profissional_id)
+);
+
+comment on table public.produtos_profissionais is
+  'Exceção de comissão de um produto para um profissional. Linha ausente = usa a comissão do produto. Espelho de servicos_profissionais.';
+
+alter table public.produtos_profissionais enable row level security;
+
+/* As mesmas duas policies de `servicos_profissionais`, pelo mesmo desenho:
+   quem tem acesso ao restaurante LÊ, quem é gestão ESCREVE.
+
+   ⚠ E separadas por verbo, nunca `for all` numa só. Policy `for all` vale
+   também para SELECT, e o Postgres soma as permissivas com OU: uma policy de
+   escrita da gestão ao lado de uma de leitura restrita anula a restrição. É
+   um dos dois defeitos que os testes deste projeto pegaram antes de existir
+   tela, e está no README. */
+drop policy if exists pp_ler on public.produtos_profissionais;
+create policy pp_ler on public.produtos_profissionais for select to authenticated
+  using ( exists (select 1 from public.produtos p
+                   where p.id = produto_id and e_equipe(p.salao_id)) );
+drop policy if exists pp_gerir on public.produtos_profissionais;
+create policy pp_gerir on public.produtos_profissionais for all to authenticated
+  using ( exists (select 1 from public.produtos p
+                   where p.id = produto_id and e_gestor(p.salao_id)) )
+  with check ( exists (select 1 from public.produtos p
+                        where p.id = produto_id and e_gestor(p.salao_id)) );
+
+grant select, insert, update, delete on public.produtos_profissionais to authenticated;
+
+-- ---------------------------------------------------------------------------
+-- 2b) A ESCADA DA COMISSÃO, COM O DEGRAU DO PRODUTO NO PAR
+--
+-- ⚠ VAI INTEIRA. `create or replace function` não acrescenta linha: o corpo
+-- que estiver aqui é o que vale. Esta é cópia fiel da versão do
+-- 16_comissao.sql com o ramo do produto no degrau 1.
+--
+-- ⚠ E ESTA FUNÇÃO DECIDE DINHEIRO. O que ela devolve é congelado dentro da
+-- comanda pelo gatilho — quer dizer que um erro aqui não aparece na tela: ele
+-- aparece no acerto do mês, semanas depois, quando a profissional conferir o
+-- que recebeu. Por isso o degrau novo é o PRIMEIRO e não muda mais nada:
+-- produto sem linha no par cai exatamente onde caía antes.
+--
+-- A ordem dos quatro degraus continua a mesma, e ela é a regra do negócio:
+--   1. o par     — "a Ana ganha 30% nesta pomada"
+--   2. o catálogo— "esta pomada paga 15% para quem vender"
+--   3. a pessoa  — "a Ana ganha 20% em tudo"
+--   4. zero      — ninguém disse nada
+-- ---------------------------------------------------------------------------
+create or replace function public.comissao_de(
+  p_tipo text, p_servico uuid, p_produto uuid, p_profissional uuid,
+  out pct numeric, out fixa numeric)
+language plpgsql stable security definer set search_path = public as $$
+begin
+  -- 1) o par
+  if p_tipo = 'servico' and p_servico is not null and p_profissional is not null then
+    select sp.comissao_pct, sp.comissao_fixa into pct, fixa
+      from public.servicos_profissionais sp
+     where sp.servico_id = p_servico and sp.profissional_id = p_profissional
+       and (sp.comissao_pct is not null or sp.comissao_fixa is not null);
+    if found then
+      return;
+    end if;
+  elsif p_tipo = 'produto' and p_produto is not null and p_profissional is not null then
+    /* O degrau novo. A mesma exigência do ramo do serviço: a linha só vale se
+       DISSER alguma coisa. Uma linha com os dois campos nulos existe para
+       nada — e, se valesse, pararia a escada aqui e devolveria nulo, que é
+       zero por outro caminho. A pessoa perderia a comissão do produto e
+       ninguém saberia por quê. */
+    select pp.comissao_pct, pp.comissao_fixa into pct, fixa
+      from public.produtos_profissionais pp
+     where pp.produto_id = p_produto and pp.profissional_id = p_profissional
+       and (pp.comissao_pct is not null or pp.comissao_fixa is not null);
+    if found then
+      return;
+    end if;
+  end if;
+
+  -- 2) o catálogo
+  if p_tipo = 'servico' and p_servico is not null then
+    select sv.comissao_pct, sv.comissao_fixa into pct, fixa
+      from public.servicos sv
+     where sv.id = p_servico
+       and (sv.comissao_pct is not null or sv.comissao_fixa is not null);
+    if found then
+      return;
+    end if;
+  elsif p_tipo = 'produto' and p_produto is not null then
+    -- Produto sempre diz alguma coisa: `comissao_pct` é not null aqui.
+    select pd.comissao_pct, pd.comissao_fixa into pct, fixa
+      from public.produtos pd
+     where pd.id = p_produto;
+    if found then
+      return;
+    end if;
+  end if;
+
+  -- 3) a pessoa
+  if p_profissional is not null then
+    select pr.comissao_pct, pr.comissao_fixa into pct, fixa
+      from public.profissionais pr
+     where pr.id = p_profissional;
+    if found then
+      return;
+    end if;
+  end if;
+
+  -- 4) ninguém disse nada
+  pct := 0; fixa := 0;
+end $$;
+
+comment on function public.comissao_de(text, uuid, uuid, uuid) is
+  'A escada: par, catálogo, pessoa, zero. Vale para serviço e para produto. Não aceita taxa por parâmetro.';
+
+revoke all on function public.comissao_de(text, uuid, uuid, uuid)
+  from public, anon, authenticated;
+
+-- ---------------------------------------------------------------------------
+-- 3) O HISTÓRICO DO ESTOQUE
+--
+-- `produtos.estoque` diz quanto TEM. Não diz como chegou ali, e é a segunda
+-- pergunta que todo dono faz quando o número não bate com a prateleira:
+-- "quem mexeu nisso?".
+--
+-- ── ⚠ UM LUGAR SÓ ESCREVE, E É O QUE EVITA CONTAR DUAS VEZES ──────────────
+-- O estoque muda por dois caminhos: a comanda fechando (o 26_estoque) e o
+-- dono digitando outro número no cadastro. A tentação é registrar nos dois
+-- lugares — e aí a baixa da comanda vira DUAS linhas no histórico, porque o
+-- 26 mexe na mesma coluna que o gatilho do cadastro observa.
+--
+-- Então quem escreve é um gatilho só, na própria `produtos`, que vê toda
+-- mudança da coluna venha de onde vier. O MOTIVO é que viaja: o 26 avisa,
+-- antes de baixar, que aquela mudança é uma venda. Quem não avisar é ajuste.
+--
+-- ⚠ O aviso é `set_config(..., true)` — LOCAL À TRANSAÇÃO. Sem o `true` ele
+-- valeria para a conexão inteira, e a conexão é reaproveitada: o próximo
+-- ajuste à mão de qualquer restaurante sairia rotulado como venda daquela comanda.
+-- ---------------------------------------------------------------------------
+create table if not exists public.estoque_mov (
+  id         uuid primary key default gen_random_uuid(),
+  produto_id uuid not null references public.produtos(id) on delete cascade,
+  de         numeric(10,2) not null,
+  para       numeric(10,2) not null,
+  motivo     text not null default 'ajuste',
+  comanda_id uuid references public.comandas(id) on delete set null,
+  quem       uuid references public.perfis(id) on delete set null,
+  criado_em  timestamptz not null default now()
+);
+
+create index if not exists ix_estoque_mov_produto
+  on public.estoque_mov (produto_id, criado_em desc);
+
+comment on table public.estoque_mov is
+  'Toda mudança de produtos.estoque, com de/para e o motivo. Escrita só pelo gatilho tg_produto_estoque_mov.';
+
+alter table public.estoque_mov enable row level security;
+
+/* ⚠ SÓ LEITURA, E SÓ PARA QUEM TEM ACESSO AO RESTAURANTE. Não existe policy de
+   escrita de propósito: quem grava é o gatilho, que é `security definer` e
+   não passa por RLS. Histórico que a tela pode escrever não é histórico — é
+   um campo de texto com outro nome. */
+drop policy if exists em_ler on public.estoque_mov;
+create policy em_ler on public.estoque_mov for select to authenticated
+  using ( exists (select 1 from public.produtos p
+                   where p.id = produto_id and e_equipe(p.salao_id)) );
+
+grant select on public.estoque_mov to authenticated;
+
+create or replace function public.tg_produto_estoque_mov()
+returns trigger language plpgsql security definer set search_path = public as $$
+declare
+  v_motivo  text;
+  v_comanda uuid;
+begin
+  -- Gravar o mesmo número por cima não é movimento. O painel salva o produto
+  -- inteiro a cada edição, então isto acontece o tempo todo.
+  if new.estoque is not distinct from old.estoque then
+    return null;
+  end if;
+
+  v_motivo  := coalesce(nullif(current_setting('pedihub.mov_motivo', true), ''), 'ajuste');
+  v_comanda := nullif(current_setting('pedihub.mov_comanda', true), '')::uuid;
+
+  insert into public.estoque_mov (produto_id, de, para, motivo, comanda_id, quem)
+  values (new.id, old.estoque, new.estoque, v_motivo, v_comanda, auth.uid());
+
+  return null;
+end $$;
+
+drop trigger if exists tg_produto_estoque_mov on public.produtos;
+create trigger tg_produto_estoque_mov
+  after update of estoque on public.produtos
+  for each row execute function public.tg_produto_estoque_mov();
+
+revoke all on function public.tg_produto_estoque_mov() from public, anon, authenticated;
+
+-- ---------------------------------------------------------------------------
+-- 3b) A BAIXA DA COMANDA, AGORA DIZENDO QUE É VENDA
+--
+-- ⚠ VAI INTEIRA, de novo: cópia fiel do 26_estoque.sql com duas linhas de
+-- `set_config` em volta do update. O comportamento da baixa não muda em nada
+-- — e não pode mudar, porque o `estoque.test.sql` cobra a simetria entre
+-- fechar e reabrir.
+-- ---------------------------------------------------------------------------
+create or replace function public.tg_comanda_estoque()
+returns trigger language plpgsql security definer set search_path = public as $$
+declare v_sinal int;
+begin
+  /* As duas condições são a trava, e cada metade carrega peso. O
+     `old.status <> 'fechada'` é o que impede a baixa dobrada quando o painel
+     grava "fechada" por cima de "fechada" — que acontece a cada salvamento.
+     Simplificar para `if new.status = 'fechada'` faria o estoque descer
+     sozinho, sem venda nenhuma. É a mutação que o `estoque.test.sql` reprova. */
+  if old.status <> 'fechada' and new.status = 'fechada' then
+    v_sinal := -1;                       -- vendeu: sai do estoque
+  elsif old.status = 'fechada' and new.status <> 'fechada' then
+    v_sinal := 1;                        -- reabriu ou cancelou: volta
+  else
+    return null;                         -- aberta -> cancelada: nunca baixou
+  end if;
+
+  /* O recado para o gatilho do histórico, que é quem escreve. Local à
+     transação (`true`), senão a conexão levaria o rótulo para o próximo que
+     a usasse. */
+  perform set_config('pedihub.mov_motivo',
+                     case when v_sinal < 0 then 'venda' else 'devolucao' end, true);
+  perform set_config('pedihub.mov_comanda', new.id::text, true);
+
+  update public.produtos p
+     set estoque = p.estoque + v_sinal * i.total_qtd
+    from (select ci.produto_id, sum(ci.qtd) as total_qtd
+            from public.comanda_itens ci
+           where ci.comanda_id = new.id
+             and ci.tipo = 'produto'
+             and ci.produto_id is not null
+           group by ci.produto_id) i
+   where p.id = i.produto_id;
+
+  /* Apaga o recado. ⚠ E ELE JÁ MORRERIA SOZINHO: `set_config(..., true)` é
+     local à transação, e cada chamada pelo PostgREST é uma transação própria.
+     Estas duas linhas valem só para o caso de alguém, um dia, fechar uma
+     comanda e mexer no estoque na MESMA transação — de dentro de outra função
+     do banco, que é o único jeito de isso acontecer. Custam nada e escrevem a
+     intenção; por isso a mutação que as remove sobrevive, e está anotada no
+     `tests/mutacoes-produto-cadastro.sh` para ninguém "consertar" a suíte por
+     causa dela. */
+  perform set_config('pedihub.mov_motivo', '', true);
+  perform set_config('pedihub.mov_comanda', '', true);
+
+  return null;
+end $$;
+
+comment on function public.tg_comanda_estoque() is
+  'Baixa o estoque ao fechar a comanda e devolve ao reabrir. Nunca recusa o fechamento. Marca o motivo para o histórico.';
+
+-- ---------------------------------------------------------------------------
+-- 3c) Ler o histórico de um produto
+--
+-- Gestão only, pelo mesmo motivo do relatório: o histórico mostra quanto o
+-- restaurante comprou e vendeu de cada coisa.
+-- ---------------------------------------------------------------------------
+create or replace function public.estoque_historico(p_produto uuid, p_limite int default 50)
+returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare v_salao uuid;
+begin
+  select salao_id into v_salao from public.produtos where id = p_produto;
+  if v_salao is null then
+    raise exception 'Produto não encontrado.' using errcode = 'no_data_found';
+  end if;
+  if not public.e_gestor(v_salao) then
+    raise exception 'Sem permissão neste restaurante.'
+      using errcode = 'insufficient_privilege';
+  end if;
+
+  return coalesce((
+    select jsonb_agg(jsonb_build_object(
+             'quando', m.criado_em,
+             'de', m.de, 'para', m.para,
+             'delta', m.para - m.de,
+             'motivo', m.motivo,
+             -- O nome de quem mexeu, e não o uuid: a tela não tem como
+             -- traduzir perfil, e o histórico existe para ser lido.
+             'quem', coalesce(pf.nome, '—'))
+           order by m.criado_em desc)
+      from (select * from public.estoque_mov
+             where produto_id = p_produto
+             order by criado_em desc
+             limit greatest(1, least(coalesce(p_limite, 50), 200))) m
+      left join public.perfis pf on pf.id = m.quem), '[]'::jsonb);
+end $$;
+
+revoke all on function public.estoque_historico(uuid, int) from public, anon;
+grant execute on function public.estoque_historico(uuid, int) to authenticated;
+
+comment on function public.estoque_historico(uuid, int) is
+  'As últimas movimentações de estoque de um produto, mais recentes primeiro. Gestão only.';
+
+-- ###########################################################################
+-- ## 33_preco_regras.sql
+-- ###########################################################################
+
+-- ===========================================================================
+-- PediHub — 33. PREÇO AVANÇADO: vigência, dia da semana e faixa de horário
+--
+-- Três regras para o mesmo serviço, que respondem a mesma pergunta do restaurante:
+-- sábado à tarde lota e terça de manhã fica vazia.
+--
+--   VIGÊNCIA        "a partir de 1º de março a escova passa a R$ 80"
+--   DIA DA SEMANA   "escova R$ 50 de terça a quinta, R$ 70 sexta e sábado"
+--   FAIXA DE HORÁRIO "corte R$ 60 antes das 14h, R$ 80 depois das 17h"
+--
+-- ── ⚠ O PREÇO PASSA A SER UMA PERGUNTA, E QUEM RESPONDE É O BANCO ──────────
+--
+-- Até aqui "preço" era um número numa coluna, e cada lado lia a coluna que
+-- conhecia. O resultado, MEDIDO antes de escrever este arquivo:
+--
+--     Corte feminino, catálogo .................. R$  90
+--     Corte feminino com a Ana (servicos_profissionais) ... R$ 130
+--
+--     o LINK cobrava ....... R$ 130   (coalesce(sp.preco, sv.preco) no 09)
+--     a RECEPÇÃO cobrava ... R$  90   (preco: sv.preco no app.html)
+--
+-- Quarenta reais de diferença no mesmo atendimento, decidido por quem clicou.
+-- Não era a funcionalidade nova que faltava — era não existir UM lugar que
+-- respondesse "quanto custa isto".
+--
+-- Agora existe: `preco_do_servico()`. E um gatilho em `agendamento_servicos`
+-- aplica a resposta em TODA marcação, venha do link ou do painel. A tela pode
+-- errar; a linha gravada, não.
+--
+-- ── A ESCADA, DE CIMA PARA BAIXO ───────────────────────────────────────────
+--
+--   1. a REGRA que casa com o dia e a hora da marcação, a mais específica
+--   2. o preço do par serviço+profissional (`servicos_profissionais.preco`)
+--   3. o preço do serviço (`servicos.preco`)
+--
+-- É a mesma forma da `comissao_de()` no 16, e de propósito: quem já entendeu
+-- uma entende a outra.
+--
+-- ── ⚠ E O PREÇO CONTINUA CONGELANDO NA MARCAÇÃO ────────────────────────────
+--
+-- `agendamento_servicos.preco` é copiado no momento da marcação desde o
+-- primeiro dia — "se o preço da tabela mudar amanhã, o que foi combinado com
+-- o cliente continua valendo". Nada disso muda. O que muda é QUAL número é
+-- copiado: antes era a coluna, agora é a resposta da escada para aquele dia e
+-- aquela hora.
+--
+-- É o que impede o pior defeito possível numa tela de agenda: a cliente ver
+-- R$ 50 na terça, o dono mudar a regra na quarta, e ela pagar R$ 70 no balcão.
+-- ===========================================================================
+
+-- ---------------------------------------------------------------------------
+-- 1) A TABELA DAS REGRAS
+--
+-- Uma linha por regra. Todos os recortes são OPCIONAIS e se combinam: uma
+-- regra sem nada preenchido vale sempre, para todo mundo — que é como se
+-- escreve "o preço novo entra hoje e pronto".
+--
+-- ⚠ `salao_id` existe mesmo dando para chegar nele pelo serviço. É o que o
+-- RLS pergunta, e uma policy que precisa de JOIN para saber de quem é a linha
+-- é uma policy que alguém vai escrever errado um dia.
+-- ---------------------------------------------------------------------------
+/* ⚠ A TABELA É DECLARADA NO 25_loja.sql, e não aqui, e isto é uma cópia
+   inofensiva (`if not exists`) para quem rodar só este arquivo.
+
+   O motivo é a ordem de compilação: a `vitrine()` do 25 lê `precos_regras`,
+   corpo de função SQL compila na hora, e o 25 roda oito arquivos antes deste.
+   Sem a tabela já de pé lá, a vitrine nem é criada e o install inteiro para.
+   É a mesma razão de `servicos.dias` e `produtos.preco_visivel` morarem no 25.
+
+   O dono da funcionalidade continua sendo este arquivo: RLS, policies, grants,
+   a escada de preço e o gatilho estão todos aqui. */
+create table if not exists public.precos_regras (
+  id              uuid primary key default gen_random_uuid(),
+  salao_id        uuid not null references public.saloes(id) on delete cascade,
+  servico_id      uuid not null references public.servicos(id) on delete cascade,
+  -- Nulo = vale para quem atender. Preenchido = só com esta pessoa.
+  profissional_id uuid references public.profissionais(id) on delete cascade,
+  preco           numeric(10,2) not null check (preco >= 0),
+  -- Vigência. Nulo dos dois lados = desde sempre, para sempre.
+  de              date,
+  ate             date,
+  /* Dias da semana, no padrão do Postgres e do JavaScript: 0 = domingo.
+     Nulo ou vazio = todo dia. Mesma convenção do `servicos.dias` no 31 e do
+     `pacotes.so_nos_dias` no 27 — três lugares, uma contagem só. */
+  dias            smallint[],
+  -- Faixa de horário em MINUTOS desde a meia-noite, como o resto da agenda.
+  -- 14h = 840. Nulo dos dois lados = o dia inteiro.
+  hora_ini        int,
+  hora_fim        int,
+  ativo           boolean not null default true,
+  criado_em       timestamptz not null default now(),
+
+  constraint preco_regra_vigencia  check (de is null or ate is null or ate >= de),
+  constraint preco_regra_faixa     check (
+    (hora_ini is null and hora_fim is null)
+    or (hora_ini is not null and hora_fim is not null
+        and hora_ini >= 0 and hora_fim <= 1440 and hora_fim > hora_ini)),
+  constraint preco_regra_dias      check (
+    dias is null or (array_length(dias, 1) between 1 and 7
+                     and 0 <= all(dias) and 7 > all(dias)))
+);
+
+create index if not exists ix_preco_regra_servico
+  on public.precos_regras (servico_id) where ativo;
+
+comment on table public.precos_regras is
+  'Preço por vigência, dia da semana e faixa de horário. Recortes opcionais e combináveis; a regra mais específica ganha. Ver preco_do_servico().';
+
+-- ---------------------------------------------------------------------------
+-- 2) QUEM ENXERGA
+--
+-- Ler é da equipe: quem atende precisa saber quanto custa o que ele faz.
+-- Escrever é de gestor: preço é política comercial.
+--
+-- ⚠ Duas policies separadas por VERBO, e não uma `for all`. Uma policy só
+-- daria a quem lê o direito de escrever no dia em que alguém trocasse o
+-- `using` sem lembrar do `with check`.
+-- ---------------------------------------------------------------------------
+alter table public.precos_regras enable row level security;
+
+drop policy if exists pr_ler on public.precos_regras;
+create policy pr_ler on public.precos_regras for select to authenticated
+  using (public.e_equipe(salao_id));
+
+drop policy if exists pr_gerir on public.precos_regras;
+create policy pr_gerir on public.precos_regras for all to authenticated
+  using (public.e_gestor(salao_id))
+  with check (public.e_gestor(salao_id));
+
+/* ⚠ E O GRANT DE TABELA, que é outra coisa da policy.
+   A policy diz QUAIS LINHAS a pessoa alcança; o grant diz se ela alcança a
+   tabela. Sem ele o PostgREST responde "permission denied for table" antes de
+   a policy ser consultada — e a mensagem não fala em linha nenhuma, o que
+   manda quem for depurar procurar erro no lugar errado.
+
+   ⚠ NADA PARA O `anon`. Quem não tem login recebe os preços prontos dentro da
+   `vitrine()`, que é `security definer` e escolhe o que sai. A tabela crua
+   traria o preço por profissional de qualquer restaurante a quem adivinhasse um id. */
+grant select, insert, update, delete on public.precos_regras to authenticated;
+
+-- ---------------------------------------------------------------------------
+-- 3) A REGRA MAIS ESPECÍFICA
+--
+-- Várias regras podem casar com o mesmo horário. "Escova R$ 50 nas terças" e
+-- "escova R$ 45 em março" se cruzam numa terça de março, e alguém tem que
+-- ganhar — de um jeito que dê para explicar ao dono em uma frase.
+--
+-- A frase é: QUANTO MAIS RECORTES A REGRA TEM, MAIS ELA MANDA.
+--
+--   profissional  vale 8     "só com a Carla" é o recorte mais estreito
+--   dias          vale 4
+--   horário       vale 2
+--   vigência      vale 1     o mais largo: um período costuma pegar semanas
+--
+-- Somando, a regra com mais recortes ganha. Empatou, vale a mais recente —
+-- porque quem cadastrou depois estava corrigindo o que cadastrou antes.
+--
+-- ⚠ NÃO É O MENOR PREÇO QUE GANHA, e isso é decisão. "O mais barato ganha"
+-- parece generoso e tira do dono o poder de cobrar MAIS num horário disputado
+-- — que é metade do motivo de ele querer isto.
+-- ---------------------------------------------------------------------------
+create or replace function public.preco_regra_que_vale(
+  p_servico uuid, p_profissional uuid, p_quando timestamptz)
+returns numeric language sql stable set search_path = public as $$
+  with onde as (
+    select sa.fuso
+      from public.servicos sv
+      join public.saloes sa on sa.id = sv.salao_id
+     where sv.id = p_servico
+  ),
+  /* O dia e a hora NO FUSO DO RESTAURANTE, que não é o fuso de quem está olhando.
+     Uma cliente em Portugal marcando às 3h da manhã dela num restaurante de Porto
+     Alegre tem que pegar o preço do dia que é lá. Mesma conta do
+     `hoje_no_salao()` no 05. */
+  quando as (
+    select (p_quando at time zone o.fuso)::date            as dia,
+           extract(dow from (p_quando at time zone o.fuso))::smallint as dow,
+           (extract(hour from (p_quando at time zone o.fuso)) * 60
+            + extract(minute from (p_quando at time zone o.fuso)))::int as min
+      from onde o
+  )
+  select r.preco
+    from public.precos_regras r, quando q
+   where r.ativo
+     and r.servico_id = p_servico
+     and (r.profissional_id is null or r.profissional_id = p_profissional)
+     and (r.de   is null or q.dia >= r.de)
+     and (r.ate  is null or q.dia <= r.ate)
+     and (r.dias is null or array_length(r.dias, 1) is null or q.dow = any(r.dias))
+     and (r.hora_ini is null or (q.min >= r.hora_ini and q.min < r.hora_fim))
+   order by (case when r.profissional_id is not null then 8 else 0 end)
+          + (case when r.dias is not null
+                   and array_length(r.dias, 1) is not null then 4 else 0 end)
+          + (case when r.hora_ini is not null then 2 else 0 end)
+          + (case when r.de is not null or r.ate is not null then 1 else 0 end)
+            desc,
+            r.criado_em desc, r.id desc
+   limit 1
+$$;
+
+comment on function public.preco_regra_que_vale(uuid, uuid, timestamptz) is
+  'O preço da regra mais específica que casa com este horário, ou NULL quando nenhuma casa. Não é o menor preço: é a regra com mais recortes.';
+
+-- ---------------------------------------------------------------------------
+-- 4) A ESCADA INTEIRA — A ÚNICA RESPOSTA PARA "QUANTO CUSTA"
+--
+-- Regra → par serviço+profissional → serviço. Quem chamar isto está certo;
+-- quem ler uma coluna sozinha está adivinhando.
+-- ---------------------------------------------------------------------------
+create or replace function public.preco_do_servico(
+  p_servico uuid, p_profissional uuid, p_quando timestamptz)
+returns numeric language sql stable set search_path = public as $$
+  select coalesce(
+    public.preco_regra_que_vale(p_servico, p_profissional, p_quando),
+    (select sp.preco from public.servicos_profissionais sp
+      where sp.servico_id = p_servico and sp.profissional_id = p_profissional),
+    (select sv.preco from public.servicos sv where sv.id = p_servico),
+    0)::numeric(10,2)
+$$;
+
+comment on function public.preco_do_servico(uuid, uuid, timestamptz) is
+  'Quanto custa este serviço, com esta pessoa, neste horário. Escada: regra de preço, preço do par, preço do serviço.';
+
+-- A soma, para o `valor_previsto`. Mesma escada, uma linha por serviço.
+create or replace function public.preco_dos_servicos(
+  p_profissional uuid, p_servicos uuid[], p_quando timestamptz)
+returns numeric language sql stable set search_path = public as $$
+  select coalesce(sum(public.preco_do_servico(s, p_profissional, p_quando)), 0)
+           ::numeric(10,2)
+    from unnest(p_servicos) as s
+$$;
+
+comment on function public.preco_dos_servicos(uuid, uuid[], timestamptz) is
+  'A soma da escada de preço para os serviços pedidos, neste horário.';
+
+/* ── ⚠ E A VERSÃO SEM DATA, QUE FICOU PARA TRÁS ──────────────────────────
+   `preco_dos_servicos(profissional, servicos)` nasceu no 05, quando preço era
+   uma coluna só. Ela continua existindo — o `agendar()` antigo do 05 a chama,
+   e o 09 substitui esse `agendar()`, então na prática ela ficou sem uso.
+
+   "Sem uso" é o pior estado possível para uma função de dinheiro: ela não
+   incomoda ninguém e responde a pergunta errada com cara de estar certa. A
+   próxima pessoa que precisar de uma soma de preços vai achá-la pelo nome,
+   chamar, e não receber regra nenhuma.
+
+   Aqui ela passa a delegar, assumindo AGORA como horário. Quem não informou o
+   horário quer saber quanto custa agora — e agora é uma resposta certa, não um
+   palpite.
+
+   ⚠ E É AQUI, no 33, e não lá no 05. Função SQL compila o corpo na hora de
+   criar, e o 05 roda antes do 33: chamar `preco_do_servico()` de lá quebraria
+   a instalação do zero. Redefinir no módulo de número maior é o padrão que o
+   `sintaxe.test.js` conhece e cobra. */
+create or replace function public.preco_dos_servicos(
+  p_profissional uuid, p_servicos uuid[])
+returns numeric language sql stable set search_path = public as $$
+  select public.preco_dos_servicos(p_profissional, p_servicos, now())
+$$;
+
+comment on function public.preco_dos_servicos(uuid, uuid[]) is
+  'A soma da escada de preço para AGORA. Prefira a versão com o horário: com regra de preço, o mesmo serviço custa diferente na terça de manhã e no sábado.';
+
+-- ---------------------------------------------------------------------------
+-- 5) ⚠ O GATILHO — É ELE QUE FAZ A REGRA VALER PARA TODO MUNDO
+--
+-- Sem esta parte, o arquivo inteiro seria uma funcionalidade que só o link
+-- usa: o painel grava `agendamento_servicos` direto na tabela, e ele escrevia
+-- `sv.preco` cru — foi assim que nasceram os R$ 40 de diferença lá em cima.
+--
+-- Aqui o banco reescreve o preço da linha com a resposta da escada, sempre, em
+-- toda marcação. A tela pode errar; a linha gravada não.
+--
+-- ⚠ E SÓ NO INSERT. Um `update` na linha é conserto feito à mão pela recepção
+-- — "combinei R$ 100 com ela" — e recalcular por cima disso desfaria a
+-- combinação na frente da cliente. O congelamento continua sendo o que era:
+-- vale o que foi decidido na hora de marcar.
+-- ---------------------------------------------------------------------------
+/* ⚠ E ELE PREENCHE O QUE VEIO EM BRANCO — NÃO REESCREVE O QUE VEIO DECIDIDO.
+
+   A primeira versão reescrevia sempre, e a bateria mostrou o preço disso: o
+   `sem-comanda.test.mjs` tem um caso chamado "atendimento que não custou
+   nada", e ele passou a custar. A recepção lança uma CORTESIA por R$ 0,00 — ou
+   uma manutenção coberta — e o gatilho devolvia o preço de tabela por cima.
+   Não é caso raro, e o arquivo de teste já dizia isso por escrito.
+
+   Reescrever sempre resolveria o defeito antigo (a recepção cobrando o preço
+   do catálogo) ao custo de tirar dela o direito de combinar um valor. Os dois
+   são dinheiro, e o segundo é pior: é o sistema desfazendo, em silêncio, o que
+   a pessoa acabou de decidir na frente da cliente.
+
+   Então o contrato é: QUEM NÃO DISSE, O BANCO DIZ. O `agendar()` do link manda
+   nulo de propósito e recebe a escada; a recepção manda o número que ela quer,
+   inclusive zero. O que impede a recepção de mandar o número ERRADO não é mais
+   este gatilho — é o `precoDaEscada()` do painel, que responde a mesma escada
+   e é comparado com o Postgres, caso a caso, no `preco.test.mjs`. */
+/* ⚠ "QUEM NÃO DISSE, O BANCO DIZ" — MAS SÓ O BALCÃO PODE DIZER.
+
+   O contrato acima dava o direito de combinar o valor a qualquer um da
+   equipe, e a policy de escrita da tabela é da equipe inteira. A
+   profissional, logada, mudava o preço do PRÓPRIO atendimento direto pela
+   API — de R$ 80 para R$ 500 — e, no restaurante sem comanda, a comanda automática
+   nascia com R$ 500 e a comissão dela subia junto. Achado pelo caça-bug.
+
+   Agora: o balcão (dono, admin, recepção — `ve_agenda_toda`) continua
+   mandando o número que quiser, cortesia inclusive. Quem mais estiver logado
+   recebe a escada no insert, e numa alteração o preço fica como estava.
+   Sem ninguém logado (o `agendar()` do link, rotinas do servidor) nada muda:
+   o link já manda nulo. */
+create or replace function public.tg_preco_do_agendamento()
+returns trigger language plpgsql security definer set search_path = public as $$
+declare
+  v_prof   uuid;
+  v_inicio timestamptz;
+  v_salao  uuid;
+begin
+  if auth.uid() is not null
+     and (tg_op = 'INSERT' and new.preco is not null
+          or tg_op = 'UPDATE' and new.preco is distinct from old.preco) then
+    select a.salao_id into v_salao from public.agendamentos a where a.id = new.agendamento_id;
+    if not public.ve_agenda_toda(v_salao) then
+      if tg_op = 'UPDATE' then new.preco := old.preco; return new; end if;
+      new.preco := null;
+    end if;
+  end if;
+  if tg_op = 'UPDATE' then return new; end if;
+
+  if new.preco is not null then return new; end if;
+
+  select a.profissional_id, a.inicio into v_prof, v_inicio
+    from public.agendamentos a where a.id = new.agendamento_id;
+
+  -- Agendamento que não existe não acontece: a chave estrangeira barra antes.
+  -- Esta saída é para a ordem de execução dentro de uma transação.
+  if v_prof is null or v_inicio is null then new.preco := 0; return new; end if;
+
+  new.preco := public.preco_do_servico(new.servico_id, v_prof, v_inicio);
+  return new;
+end $$;
+
+/* ⚠ E O `default 0` PRECISA SAIR, senão o gatilho acima nunca vê um nulo.
+
+   Com ele, omitir a coluna dá ZERO — e zero é indistinguível de "a recepção
+   lançou uma cortesia". O contrato "quem não disse, o banco diz" só existe se
+   houver como NÃO DIZER, e em SQL isso é o nulo.
+
+   O `not null` fica: ele é conferido DEPOIS dos gatilhos `before`, então a
+   linha nunca chega ao disco sem preço. O que muda é só quem preenche. */
+alter table public.agendamento_servicos alter column preco drop default;
+
+drop trigger if exists tg_preco_agend_servico on public.agendamento_servicos;
+create trigger tg_preco_agend_servico
+  before insert or update of preco on public.agendamento_servicos
+  for each row execute function public.tg_preco_do_agendamento();
+
+comment on function public.tg_preco_do_agendamento() is
+  'Reescreve o preço da linha do agendamento com a escada do banco. É o que faz a regra valer também para o que a recepção marca.';
+
+-- ---------------------------------------------------------------------------
+-- 6) "A PARTIR DE R$ X", PARA A CAPA
+--
+-- Na capa a cliente ainda não escolheu dia nem hora, então não existe UM
+-- preço — existe uma faixa. Mostrar o preço cheio de quem tem promoção de
+-- terça é esconder a promoção; mostrar o mais barato como se fosse o preço é
+-- prometer o que ela talvez não consiga.
+--
+-- Então a vitrine leva os dois números: o de sempre, e o menor que pode
+-- acontecer dentro da janela que a agenda tem aberta. A tela escreve "a partir
+-- de" só quando os dois diferem.
+--
+-- ⚠ A JANELA É A DA AGENDA, e não "todas as regras". Uma promoção que já
+-- venceu, ou que só começa em agosto, não pode puxar o "a partir de" de hoje
+-- para baixo — a cliente não consegue marcar lá.
+-- ---------------------------------------------------------------------------
+create or replace function public.preco_minimo_do_servico(
+  p_servico uuid, p_ate date)
+returns numeric language sql stable set search_path = public as $$
+  select least(
+    (select sv.preco from public.servicos sv where sv.id = p_servico),
+    (select min(r.preco) from public.precos_regras r
+      where r.ativo and r.servico_id = p_servico
+        and (r.de  is null or r.de  <= p_ate)
+        and (r.ate is null or r.ate >= current_date)))::numeric(10,2)
+$$;
+
+comment on function public.preco_minimo_do_servico(uuid, date) is
+  'O menor preço que pode acontecer para este serviço dentro da janela aberta da agenda. Serve para o "a partir de" da capa.';
+
+-- ---------------------------------------------------------------------------
+-- 7) QUEM PODE CHAMAR
+--
+-- ⚠ NENHUMA VAI PARA O `anon`, e não é esquecimento.
+--
+-- O link não chama nada disto: ele recebe os preços prontos dentro da
+-- `vitrine()`, que é `security definer` e já peneira o que pode sair. Abrir
+-- `preco_do_servico()` ao anônimo seria entregar uma calculadora da tabela de
+-- preços de QUALQUER restaurante a quem adivinhasse um id — inclusive dos preços por
+-- profissional, que é acerto interno da casa.
+--
+-- O gatilho roda como dono e não precisa de grant nenhum.
+-- ---------------------------------------------------------------------------
+revoke all on function public.preco_regra_que_vale(uuid, uuid, timestamptz) from public;
+revoke all on function public.preco_do_servico(uuid, uuid, timestamptz)     from public;
+revoke all on function public.preco_dos_servicos(uuid, uuid[], timestamptz) from public;
+revoke all on function public.preco_minimo_do_servico(uuid, date)           from public;
+
+/* ⚠ E A AJUDANTE VAI JUNTO, senão as duas de cima são promessa vazia.
+
+   `preco_do_servico()` chama `preco_regra_que_vale()`, e NENHUMA das duas é
+   `security definer` — de propósito: assim o RLS continua valendo, e quem
+   pergunta só recebe resposta sobre o restaurante em que tem vínculo. Mas função
+   sem `definer` roda como quem chamou, e quem chamou precisa alcançar as duas.
+
+   Eu tinha dado grant só nas duas de fora. O painel recebia
+   `permission denied for function preco_regra_que_vale` — e só apareceu
+   quando o teste chamou a função direto, porque de dentro do `agendar()` e do
+   gatilho, que são `definer`, ela sempre funcionou. Grant pela metade é a
+   funcionalidade que existe para quem tem privilégio e some para o resto. */
+grant execute on function public.preco_regra_que_vale(uuid, uuid, timestamptz)
+  to authenticated;
+grant execute on function public.preco_do_servico(uuid, uuid, timestamptz)
+  to authenticated;
+grant execute on function public.preco_dos_servicos(uuid, uuid[], timestamptz)
+  to authenticated;
+
+-- ###########################################################################
+-- ## 34_cupons.sql
+-- ###########################################################################
+
+-- ===========================================================================
+-- PediHub — 34: CUPONS DE DESCONTO (agendamento no link e loja)
+--
+-- O restaurante cria um código — BEMVINDA10, NATAL15 — e a cliente digita no link:
+-- na tela "Confira seu agendamento" e no carrinho da loja.
+--
+-- As regras que o dono escolhe:
+--   · desconto em % ou em valor (R$);
+--   · onde vale: agendamento, produtos, ou os dois;
+--   · só alguns serviços (vazio = todos);
+--   · validade: de / até (dias do restaurante);
+--   · limite total de usos, e/ou 1 uso por cliente.
+--
+-- ⚠ O DESCONTO SAI DAQUI, NUNCA DO NAVEGADOR. A tela pergunta
+-- (`conferir_cupom`) para mostrar o valor antes de confirmar, mas quem grava
+-- é o `agendar()` (09_cliente.sql), que recalcula tudo na hora de marcar. Um
+-- navegador que mandasse "desconto: 50" não teria onde mandar.
+--
+-- ⚠ O ITEM DO AGENDAMENTO CONTINUA COM O PREÇO CHEIO. O desconto mora em
+-- `agendamentos.desconto` (e o `valor_previsto` já sai com ele descontado):
+-- a comissão é calculada sobre o serviço, e o relatório sabe quanto o cupom
+-- custou ao restaurante. A comanda nasce com o mesmo desconto (painel e 28).
+-- ===========================================================================
+
+-- ---------------------------------------------------------------------------
+-- 1) O cupom
+-- ---------------------------------------------------------------------------
+create table if not exists public.cupons (
+  id               uuid primary key default gen_random_uuid(),
+  salao_id         uuid not null references public.saloes(id) on delete cascade,
+  codigo           text not null,
+  tipo             text not null default 'pct' check (tipo in ('pct', 'valor')),
+  valor            numeric(10,2) not null check (valor > 0),
+  vale_agendamento boolean not null default true,
+  vale_produtos    boolean not null default false,
+  -- Nulo ou vazio = todos os serviços. Só pesa no agendamento.
+  servicos         uuid[],
+  inicio           date,
+  fim              date,
+  limite_total     int check (limite_total is null or limite_total > 0),
+  um_por_cliente   boolean not null default true,
+  ativo            boolean not null default true,
+  criado_em        timestamptz not null default now(),
+  constraint cupom_pct_ate_100 check (tipo <> 'pct' or valor <= 100),
+  constraint cupom_codigo_forma check (codigo ~ '^[A-Z0-9_-]{3,30}$'),
+  constraint cupom_periodo check (fim is null or inicio is null or fim >= inicio),
+  constraint cupom_vale_algo check (vale_agendamento or vale_produtos)
+);
+create unique index if not exists ux_cupom_codigo on public.cupons (salao_id, codigo);
+
+/* O código é guardado em MAIÚSCULAS e sem espaço, pelo banco. A cliente
+   digita "bemvinda10 " no celular e tem que valer; e dois cupons "Natal" e
+   "NATAL" no mesmo restaurante seriam o mesmo para quem digita. */
+-- Criar cupom é do Básico para cima (22_cotas, exigir_recurso).
+create or replace function public.tg_cupom_do_plano() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  perform public.exigir_recurso(new.salao_id, 'cupons', 'Cupom');
+  return new;
+end $$;
+drop trigger if exists tg_cupom_do_plano on public.cupons;
+create trigger tg_cupom_do_plano before insert on public.cupons
+  for each row execute function public.tg_cupom_do_plano();
+
+create or replace function public.tg_cupom_codigo()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  new.codigo := upper(regexp_replace(coalesce(new.codigo, ''), '\s', '', 'g'));
+  return new;
+end $$;
+drop trigger if exists tg_cupom_codigo on public.cupons;
+create trigger tg_cupom_codigo before insert or update of codigo on public.cupons
+  for each row execute function public.tg_cupom_codigo();
+
+-- ---------------------------------------------------------------------------
+-- 2) Cada uso
+--
+-- Um uso do agendamento aponta para ele, e só CONTA enquanto o agendamento
+-- valer: cancelado ou arquivado devolve o uso (a cliente desmarcou; o cupom
+-- não pode morrer por isso). Apagado, o uso vai junto (cascade).
+-- ---------------------------------------------------------------------------
+create table if not exists public.cupom_usos (
+  id             uuid primary key default gen_random_uuid(),
+  cupom_id       uuid not null references public.cupons(id) on delete cascade,
+  salao_id       uuid not null references public.saloes(id) on delete cascade,
+  origem         text not null check (origem in ('agendamento', 'produtos')),
+  agendamento_id uuid references public.agendamentos(id) on delete cascade,
+  -- Nacional, só dígitos (sem o 55): é por ele que "1 por cliente" compara.
+  telefone       text,
+  desconto       numeric(10,2) not null default 0,
+  criado_em      timestamptz not null default now()
+);
+create index if not exists ix_cupom_usos_cupom on public.cupom_usos (cupom_id);
+
+/* A CONTA que usou (`auth.uid()`). Na loja é ela que identifica a cliente: o
+   cupom da loja só vale com a cliente dentro da conta (6), e quem só compra
+   pode nem ter ficha no restaurante — sem ficha não há telefone para o "1 por
+   cliente" comparar. O padrão preenche sozinho, também no `agendar()` de quem
+   está logada; sem login fica nulo. Coluna e padrão em dois passos: o padrão
+   não reescreve as linhas que já existiam. */
+alter table public.cupom_usos
+  add column if not exists perfil_id uuid references auth.users(id) on delete set null;
+alter table public.cupom_usos alter column perfil_id set default auth.uid();
+create index if not exists ix_cupom_usos_perfil on public.cupom_usos (cupom_id, perfil_id);
+
+-- ---------------------------------------------------------------------------
+-- 3) O agendamento guarda o cupom e quanto ele descontou
+-- ---------------------------------------------------------------------------
+alter table public.agendamentos
+  add column if not exists cupom_id uuid references public.cupons(id) on delete set null;
+alter table public.agendamentos
+  add column if not exists desconto numeric(10,2) not null default 0;
+
+-- ---------------------------------------------------------------------------
+-- 4) A conta — uma função só, para a prévia da tela e para a gravação
+--
+-- Devolve jsonb: { cupom_id, codigo, desconto, base, motivo, rotulo }.
+-- `motivo` não nulo = não vale, e ele já vem escrito para a cliente ler.
+--
+-- `p_travar`: dentro do `agendar()` o cupom é travado (`for update`) antes
+-- de contar os usos — duas clientes usando o último cupom no mesmo segundo
+-- não podem passar as duas.
+--
+-- ⚠ Cupom desligado e cupom que não existe dão a MESMA resposta: senão a tela
+-- diria a quem chuta códigos quais existem.
+-- ---------------------------------------------------------------------------
+create or replace function public.cupom_calcular(
+  p_salao        uuid,
+  p_codigo       text,
+  p_origem       text,
+  p_servicos     uuid[],
+  p_profissional uuid,
+  p_inicio       timestamptz,
+  p_itens        jsonb,
+  p_tel          text,
+  p_cliente      uuid,
+  p_travar       boolean default false)
+-- Volátil, e não `stable`: com `p_travar` ela trava a linha (`for update`), e o
+-- Postgres não deixa função `stable` fazer isso.
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare
+  c        public.cupons%rowtype;
+  v_cod    text := upper(regexp_replace(coalesce(p_codigo, ''), '\s', '', 'g'));
+  v_hoje   date;
+  v_tel    text := nullif(public.telefone_nacional(p_tel), '');
+  v_base   numeric(10,2) := 0;
+  v_desc   numeric(10,2);
+  v_usos   int;
+  v_rotulo text;
+  it       record;
+begin
+  -- Cupom é do Básico para cima (22_cotas): no Grátis, nem os antigos valem.
+  if not coalesce(public.recurso_bool(p_salao, 'cupons'), false) then
+    return jsonb_build_object('motivo', 'Este estabelecimento não está aceitando cupons agora.');
+  end if;
+  if v_cod = '' or p_salao is null then
+    return jsonb_build_object('motivo', 'Digite o código do cupom.');
+  end if;
+
+  select * into c from public.cupons x
+   where x.salao_id = p_salao and x.codigo = v_cod and x.ativo;
+  if not found then
+    return jsonb_build_object('motivo', 'Cupom não encontrado. Confira as letras e os números.');
+  end if;
+  if p_travar then
+    perform 1 from public.cupons x where x.id = c.id for update;
+  end if;
+
+  select (now() at time zone coalesce(s.fuso, 'America/Sao_Paulo'))::date into v_hoje
+    from public.saloes s where s.id = p_salao;
+
+  if c.inicio is not null and v_hoje < c.inicio then
+    return jsonb_build_object('motivo', 'Este cupom começa a valer em '
+      || to_char(c.inicio, 'DD/MM/YYYY') || '.');
+  end if;
+  if c.fim is not null and v_hoje > c.fim then
+    return jsonb_build_object('motivo', 'Este cupom venceu em '
+      || to_char(c.fim, 'DD/MM/YYYY') || '.');
+  end if;
+  if p_origem = 'agendamento' and not c.vale_agendamento then
+    return jsonb_build_object('motivo', 'Este cupom vale só para os produtos da loja.');
+  end if;
+  if p_origem = 'produtos' and not c.vale_produtos then
+    return jsonb_build_object('motivo', 'Este cupom vale só para agendamento.');
+  end if;
+
+  -- Os usos que contam: produto sempre; agendamento enquanto ele valer.
+  if c.limite_total is not null then
+    select count(*) into v_usos
+      from public.cupom_usos u
+      left join public.agendamentos a on a.id = u.agendamento_id
+     where u.cupom_id = c.id
+       and (u.agendamento_id is null
+            or (a.status <> 'cancelado' and a.arquivado_em is null));
+    if v_usos >= c.limite_total then
+      return jsonb_build_object('motivo', 'Este cupom já foi usado o máximo de vezes.');
+    end if;
+  end if;
+
+  if c.um_por_cliente and (v_tel is not null or p_cliente is not null) then
+    if exists (
+      select 1 from public.cupom_usos u
+        left join public.agendamentos a on a.id = u.agendamento_id
+       where u.cupom_id = c.id
+         and (u.agendamento_id is null
+              or (a.status <> 'cancelado' and a.arquivado_em is null))
+         and ((v_tel is not null and u.telefone = v_tel)
+              or (p_cliente is not null and a.cliente_id = p_cliente)))
+    then
+      return jsonb_build_object('motivo', 'Você já usou este cupom.');
+    end if;
+  end if;
+
+  -- A base: o que o cupom alcança.
+  if p_origem = 'agendamento' then
+    for it in select distinct s from unnest(coalesce(p_servicos, '{}')) s loop
+      if c.servicos is null or cardinality(c.servicos) = 0 or it.s = any(c.servicos) then
+        v_base := v_base + coalesce(public.preco_do_servico(it.s, p_profissional, p_inicio), 0);
+      end if;
+    end loop;
+    if v_base <= 0 then
+      return jsonb_build_object('motivo', 'Este cupom não vale para os serviços escolhidos.');
+    end if;
+  else
+    select coalesce(sum(p.preco * least(greatest(coalesce((e->>'qtd')::int, 1), 1), 99)), 0)
+      into v_base
+      from jsonb_array_elements(coalesce(p_itens, '[]'::jsonb)) e
+      join public.produtos p on p.id = (e->>'id')::uuid
+     where p.salao_id = p_salao and p.ativo and p.venda_online and p.preco is not null;
+    if v_base <= 0 then
+      return jsonb_build_object('motivo', 'Escolha um produto com preço antes de usar o cupom.');
+    end if;
+  end if;
+
+  v_desc := case when c.tipo = 'pct' then round(v_base * c.valor / 100, 2)
+                 else least(c.valor, v_base) end;
+  -- Vírgula escrita à mão: o `to_char` com D depende do idioma do banco.
+  v_rotulo := case when c.tipo = 'pct'
+                then replace(trim(trailing '.' from trim(trailing '0' from c.valor::text)), '.', ',') || '%'
+                else 'R$ ' || replace(to_char(c.valor, 'FM999999990.00'), '.', ',') end;
+
+  return jsonb_build_object('cupom_id', c.id, 'codigo', c.codigo, 'desconto', v_desc,
+                            'base', v_base, 'rotulo', v_rotulo, 'motivo', null);
+end $$;
+
+-- ---------------------------------------------------------------------------
+-- 5) A prévia, para a tela do link
+--
+-- O que a cliente vê ANTES de confirmar. Não grava nada; o `agendar()` refaz
+-- a conta na hora de marcar. Não devolve o id do cupom: a tela não precisa.
+--
+-- ⚠ SEM TELEFONE DIGITADO. "1 por cliente" aqui só olha a conta de quem está
+-- logado (a ficha dela neste restaurante). Aceitar um telefone qualquer faria desta
+-- função, aberta a qualquer um, um jeito de perguntar "o número tal já usou
+-- o cupom tal?". Quem não entrou na conta vê a recusa na hora de marcar —
+-- o `agendar()` confere pelo WhatsApp que ela mesma informou.
+-- ---------------------------------------------------------------------------
+create or replace function public.cupom_minha_ficha(p_salao uuid,
+                                                    out telefone text, out cliente_id uuid)
+language sql stable security definer set search_path = public as $$
+  select c.telefone, c.id from public.clientes c
+   where c.salao_id = p_salao and auth.uid() is not null and c.perfil_id = auth.uid()
+   limit 1
+$$;
+
+create or replace function public.conferir_cupom(
+  p_salao        uuid,
+  p_codigo       text,
+  p_origem       text,
+  p_servicos     uuid[]      default null,
+  p_profissional uuid        default null,
+  p_inicio       timestamptz default null,
+  p_itens        jsonb       default null)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare r jsonb; eu record;
+begin
+  if p_origem not in ('agendamento', 'produtos') then
+    return jsonb_build_object('ok', false, 'motivo', 'Cupom não encontrado. Confira as letras e os números.');
+  end if;
+  -- Na loja, só com a cliente dentro da conta (6).
+  if p_origem = 'produtos' then
+    r := public.cupom_loja_da_conta(p_salao, p_codigo, false);
+    if r is not null then return r; end if;
+  end if;
+  select * into eu from public.cupom_minha_ficha(p_salao);
+  r := public.cupom_calcular(p_salao, p_codigo, p_origem, p_servicos, p_profissional,
+                             p_inicio, p_itens, eu.telefone, eu.cliente_id, false);
+  return jsonb_build_object('ok', r->>'motivo' is null, 'codigo', r->>'codigo',
+    'desconto', coalesce((r->>'desconto')::numeric, 0), 'rotulo', r->>'rotulo',
+    'motivo', r->>'motivo');
+end $$;
+
+-- ---------------------------------------------------------------------------
+-- 6) O cupom no pedido da loja — SÓ COM A CLIENTE DENTRO DA CONTA
+--
+-- O pedido vai pelo WhatsApp, e o restaurante fecha preço e pagamento na conversa.
+-- Ainda assim o uso é REGISTRADO aqui, na hora de enviar: é ele que conta
+-- para o limite total.
+--
+-- ⚠ POR QUE A CONTA. Aberta a qualquer um, esta função gastava o cupom sem
+-- pedido nenhum: chamada em repetição por fora do link, ela registrava um uso
+-- por chamada até o limite, e o cupom do restaurante morria antes de a primeira
+-- cliente de verdade chegar (achado pelo caça-bug; decisão do dono do
+-- produto: cupom na loja só com login). Com a conta:
+--   · o mesmo pedido mandado de novo no MESMO DIA (ela corrigiu o carrinho)
+--     não gasta outro uso — chamar em repetição não esgota nada;
+--   · "1 por cliente" compara pela conta, mesmo para quem não tem ficha;
+--   · cada uso tem dono (`perfil_id`), e o restaurante vê de quem foi.
+-- ---------------------------------------------------------------------------
+create or replace function public.cupom_loja_da_conta(p_salao uuid, p_codigo text,
+                                                      p_travar boolean)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare
+  c      public.cupons%rowtype;
+  v_uid  uuid := auth.uid();
+  v_fuso text;
+  v_ja   numeric(10,2);
+begin
+  if v_uid is null then
+    return jsonb_build_object('ok', false, 'entrar', true,
+      'motivo', 'Entre na sua conta para usar o cupom na loja.');
+  end if;
+
+  select * into c from public.cupons x
+   where x.salao_id = p_salao and x.ativo and x.vale_produtos
+     and x.codigo = upper(regexp_replace(coalesce(p_codigo, ''), '\s', '', 'g'));
+  -- Código que não existe: quem responde é a conta de sempre (cupom_calcular).
+  if not found then return null; end if;
+  if p_travar then
+    perform 1 from public.cupons x where x.id = c.id for update;
+  end if;
+
+  -- O pedido de hoje, mandado de novo: o uso já está registrado.
+  select coalesce(s.fuso, 'America/Sao_Paulo') into v_fuso
+    from public.saloes s where s.id = p_salao;
+  select u.desconto into v_ja from public.cupom_usos u
+   where u.cupom_id = c.id and u.origem = 'produtos' and u.perfil_id = v_uid
+     and (u.criado_em at time zone v_fuso)::date = (now() at time zone v_fuso)::date
+   order by u.criado_em desc limit 1;
+  if found then
+    return jsonb_build_object('ok', true, 'motivo', null, 'codigo', c.codigo,
+      'desconto', v_ja, 'repetido', true,
+      'rotulo', case when c.tipo = 'pct'
+                  then replace(trim(trailing '.' from trim(trailing '0' from c.valor::text)), '.', ',') || '%'
+                  else 'R$ ' || replace(to_char(c.valor, 'FM999999990.00'), '.', ',') end);
+  end if;
+
+  -- 1 por cliente, pela conta (na loja ou num agendamento que ainda vale).
+  if c.um_por_cliente and exists (
+       select 1 from public.cupom_usos u
+         left join public.agendamentos a on a.id = u.agendamento_id
+        where u.cupom_id = c.id and u.perfil_id = v_uid
+          and (u.agendamento_id is null
+               or (a.status <> 'cancelado' and a.arquivado_em is null)))
+  then
+    return jsonb_build_object('ok', false, 'motivo', 'Você já usou este cupom.');
+  end if;
+  return null;
+end $$;
+
+create or replace function public.usar_cupom_no_pedido(
+  p_salao    uuid,
+  p_codigo   text,
+  p_itens    jsonb)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare r jsonb; eu record;
+begin
+  r := public.cupom_loja_da_conta(p_salao, p_codigo, true);
+  if r is not null then return r; end if;
+  select * into eu from public.cupom_minha_ficha(p_salao);
+  r := public.cupom_calcular(p_salao, p_codigo, 'produtos', null, null, null,
+                             p_itens, eu.telefone, eu.cliente_id, true);
+  if r->>'motivo' is not null then
+    return jsonb_build_object('ok', false, 'motivo', r->>'motivo');
+  end if;
+  insert into public.cupom_usos (cupom_id, salao_id, origem, telefone, perfil_id, desconto)
+       values ((r->>'cupom_id')::uuid, p_salao, 'produtos',
+               nullif(public.telefone_nacional(eu.telefone), ''), auth.uid(),
+               (r->>'desconto')::numeric);
+  return jsonb_build_object('ok', true, 'codigo', r->>'codigo',
+    'desconto', (r->>'desconto')::numeric, 'rotulo', r->>'rotulo');
+end $$;
+
+-- ---------------------------------------------------------------------------
+-- 6b) O restaurante tem cupom valendo? — para o link decidir se mostra o campo
+--
+-- Sem isto, "Tem um cupom?" apareceria em todo restaurante, inclusive no que nunca
+-- criou um, e a cliente ficaria procurando um código que não existe. Responde
+-- só sim ou não, por lugar; nenhum código sai daqui.
+-- ---------------------------------------------------------------------------
+create or replace function public.salao_tem_cupom(p_salao uuid)
+returns jsonb language sql stable security definer set search_path = public as $$
+  with hoje as (
+    select (now() at time zone coalesce(s.fuso, 'America/Sao_Paulo'))::date as d
+      from public.saloes s where s.id = p_salao
+  )
+  select jsonb_build_object(
+    'agendamento', coalesce(bool_or(c.vale_agendamento), false),
+    'produtos',    coalesce(bool_or(c.vale_produtos), false))
+    from public.cupons c, hoje
+   where c.salao_id = p_salao and c.ativo
+     and (c.inicio is null or c.inicio <= hoje.d)
+     and (c.fim is null or c.fim >= hoje.d)
+     -- No Grátis o campo de cupom nem aparece no link (22_cotas).
+     and coalesce(public.recurso_bool(p_salao, 'cupons'), false)
+$$;
+
+-- ---------------------------------------------------------------------------
+-- 6c) Remarcar pelo link, levando o cupom junto
+--
+-- Remarcar é marcar o novo e soltar o antigo — nessa ordem, para a cliente
+-- não ficar sem nenhum dos dois. Só que, com o antigo ainda de pé, o "1 por
+-- cliente" via o cupom já usado, e o horário novo saía pelo preço cheio: quem
+-- tinha pago R$ 40 terminava em R$ 50 só por trocar o dia. Achado pelo
+-- caça-bug, reproduzido no link e pela API.
+--
+-- Esta função faz as duas coisas de uma vez, no banco: solta o antigo (com a
+-- mesma regra do `cancelar_agendamento()`, das duas horas) e passa o cupom e
+-- o uso dele para o novo. É o MESMO uso que muda de horário, não um uso novo
+-- — por isso não confere validade nem limite de novo, e o desconto é
+-- recalculado para os serviços do horário novo.
+--
+-- ⚠ O novo precisa ser da mesma ficha, do mesmo restaurante, e recém-marcado; e o
+-- antigo precisa estar de pé agora. Sem isso, um horário com cupom
+-- desmarcado há meses viraria desconto em qualquer marcação nova.
+-- ---------------------------------------------------------------------------
+create or replace function public.remarcar_agendamento(p_token_antigo uuid, p_token_novo uuid)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare
+  a      public.agendamentos%rowtype;
+  n      public.agendamentos%rowtype;
+  c      public.cupons%rowtype;
+  v_base numeric(10,2) := 0;
+  v_desc numeric(10,2) := 0;
+  it     record;
+begin
+  select * into a from public.agendamentos where gerenciar_token = p_token_antigo for update;
+  select * into n from public.agendamentos where gerenciar_token = p_token_novo for update;
+
+  if a.id is null or n.id is null or a.id = n.id
+     or n.salao_id <> a.salao_id or n.cliente_id is distinct from a.cliente_id
+     or n.criado_em < now() - interval '30 minutes' then
+    raise exception 'Não achei esse horário. Confira o link.' using errcode = 'check_violation';
+  end if;
+  if a.status not in ('pendente', 'confirmado') then
+    raise exception 'Este horário já foi %.',
+      case a.status when 'cancelado' then 'cancelado'
+                    when 'concluido' then 'atendido' else a.status end
+      using errcode = 'check_violation';
+  end if;
+  if a.inicio <= now() + interval '2 hours' then
+    raise exception 'Faltam menos de 2 horas. Fale com o restaurante para desmarcar.'
+      using errcode = 'check_violation';
+  end if;
+
+  update public.agendamentos
+     set status = 'cancelado', cancelado_motivo = 'remarcado pelo cliente'
+   where id = a.id;
+
+  if a.cupom_id is not null and coalesce(a.desconto, 0) > 0
+     and n.cupom_id is null and n.pacote_cliente_id is null
+     and n.status in ('pendente', 'confirmado') then
+    select * into c from public.cupons where id = a.cupom_id;
+    if found then
+      for it in select s.servico_id, s.preco from public.agendamento_servicos s
+                 where s.agendamento_id = n.id loop
+        if c.servicos is null or cardinality(c.servicos) = 0 or it.servico_id = any(c.servicos) then
+          v_base := v_base + coalesce(it.preco, 0);
+        end if;
+      end loop;
+      v_desc := case when c.tipo = 'pct' then round(v_base * c.valor / 100, 2)
+                     else least(c.valor, v_base) end;
+      v_desc := least(v_desc, n.valor_previsto);
+      if v_desc > 0 then
+        -- O sinal (09, 1e) é sobre o que ela paga: com o desconto, refeito.
+        update public.agendamentos
+           set cupom_id = c.id, desconto = v_desc, valor_previsto = valor_previsto - v_desc,
+               sinal_exigido = case when coalesce(sinal_exigido, 0) > 0
+                                    then public.sinal_do_salao(salao_id, valor_previsto - v_desc,
+                                           (select array_agg(x.servico_id order by x.ordem)
+                                              from public.agendamento_servicos x
+                                             where x.agendamento_id = n.id),
+                                           profissional_id, inicio)
+                                    else sinal_exigido end
+         where id = n.id;
+        update public.cupom_usos
+           set agendamento_id = n.id, desconto = v_desc
+         where agendamento_id = a.id;
+      end if;
+    end if;
+  end if;
+
+  /* ⚠ O SINAL PAGO VAI JUNTO (09, 1e). Ela pagou o sinal do horário de
+     terça e trocou para quinta: o horário novo nasceu pedindo sinal de novo,
+     e ela pagaria duas vezes. O que já foi pago passa para o novo — e, se
+     cobre o que ele pede, o novo é confirmado como o antigo seria (no restaurante
+     que confirma sozinho, para a cliente que não precisa de confirmação). */
+  if coalesce(a.sinal_pago, 0) > 0 and n.status in ('pendente', 'confirmado') then
+    update public.agendamentos set sinal_pago = a.sinal_pago where id = n.id;
+    update public.agendamentos x set status = 'confirmado'
+     where x.id = n.id and x.status = 'pendente'
+       and coalesce(x.sinal_exigido, 0) > 0 and x.sinal_pago >= x.sinal_exigido
+       and public.confirma_automatico(x.salao_id)
+       and not public.cliente_exige_confirmacao(x.salao_id, x.cliente_id, null);
+  end if;
+
+  return jsonb_build_object('ok', true, 'desconto', v_desc);
+end $$;
+
+-- ---------------------------------------------------------------------------
+-- 7) Quantas vezes cada cupom foi usado — para a lista do painel
+-- ---------------------------------------------------------------------------
+create or replace function public.usos_dos_cupons(p_salao uuid)
+returns jsonb language sql stable security definer set search_path = public as $$
+  select coalesce(jsonb_object_agg(x.cupom_id, x.n), '{}'::jsonb)
+    from (select u.cupom_id, count(*) as n
+            from public.cupom_usos u
+            left join public.agendamentos a on a.id = u.agendamento_id
+           where u.salao_id = p_salao and public.e_equipe(p_salao)
+             and (u.agendamento_id is null
+                  or (a.status <> 'cancelado' and a.arquivado_em is null))
+           group by u.cupom_id) x
+$$;
+
+-- ---------------------------------------------------------------------------
+-- 8) Quem enxerga, quem escreve, quem chama
+--
+-- Os cupons são cadastro do restaurante: a equipe lê, o gestor escreve. A cliente
+-- não lê a tabela — alcança só a prévia (`conferir_cupom`) e o pedido da loja
+-- (`usar_cupom_no_pedido`), que respondem um código de cada vez.
+-- `cupom_calcular`, `cupom_minha_ficha` e `cupom_loja_da_conta` não são de
+-- ninguém: só o `agendar()` e as funções acima chamam.
+-- ---------------------------------------------------------------------------
+alter table public.cupons     enable row level security;
+alter table public.cupom_usos enable row level security;
+
+drop policy if exists cupons_ler on public.cupons;
+create policy cupons_ler on public.cupons
+  for select using (public.e_equipe(salao_id));
+drop policy if exists cupons_escrever on public.cupons;
+create policy cupons_escrever on public.cupons
+  for all using (public.e_gestor(salao_id)) with check (public.e_gestor(salao_id));
+
+drop policy if exists cupom_usos_ler on public.cupom_usos;
+create policy cupom_usos_ler on public.cupom_usos
+  for select using (public.e_equipe(salao_id));
+
+grant select, insert, update, delete on public.cupons to authenticated;
+grant select on public.cupom_usos to authenticated;
+revoke all on public.cupons, public.cupom_usos from anon;
+
+revoke all on function public.cupom_calcular(uuid, text, text, uuid[], uuid, timestamptz, jsonb, text, uuid, boolean)
+  from public, anon, authenticated;
+revoke all on function public.cupom_minha_ficha(uuid) from public, anon, authenticated;
+revoke all on function public.cupom_loja_da_conta(uuid, text, boolean) from public, anon, authenticated;
+revoke all on function public.conferir_cupom(uuid, text, text, uuid[], uuid, timestamptz, jsonb) from public;
+revoke all on function public.usar_cupom_no_pedido(uuid, text, jsonb) from public;
+revoke all on function public.salao_tem_cupom(uuid) from public;
+revoke all on function public.usos_dos_cupons(uuid) from public, anon;
+grant execute on function public.conferir_cupom(uuid, text, text, uuid[], uuid, timestamptz, jsonb) to anon, authenticated;
+grant execute on function public.usar_cupom_no_pedido(uuid, text, jsonb) to anon, authenticated;
+grant execute on function public.salao_tem_cupom(uuid) to anon, authenticated;
+-- Pelo segredo dos dois horários, como o `cancelar_agendamento()`: quem tem o
+-- token é dona do horário.
+revoke all on function public.remarcar_agendamento(uuid, uuid) from public;
+grant execute on function public.remarcar_agendamento(uuid, uuid) to anon, authenticated;
+grant execute on function public.usos_dos_cupons(uuid) to authenticated;
+
+-- ###########################################################################
+-- ## 35_acesso.sql
+-- ###########################################################################
+
+-- ===========================================================================
+-- PediHub — 35: QUEM LÊ O QUÊ (os consertos de acesso do caça-bug)
+--
+-- As mesmas regras já escritas no 02_rls.sql, repetidas aqui para QUEM
+-- ATUALIZA: o 98_modulos.sql não leva o 02, e sem este arquivo um banco
+-- atualizado continuaria com as portas abertas que a instalação nova já não
+-- tem. `drop ... if exists` e `create` de novo: colar duas vezes dá no mesmo.
+--
+-- 1) O CATÁLOGO É DA EQUIPE. Era `tem_acesso()`, que inclui o papel
+--    "cliente" — e virar cliente de um restaurante é livre (`vinc_virar_cliente`).
+--    Qualquer conta criava o vínculo com o id que a vitrine mostra e lia o
+--    telefone pessoal e a comissão de cada profissional, a comissão de cada
+--    serviço, os serviços desligados e a jornada. A cliente escolhe pela
+--    `vitrine()` e pelas vistas públicas, que mostram só o que a página mostra.
+--
+-- 2) A CLIENTE NÃO ESCREVE NA PRÓPRIA FICHA. A ficha nasce e se completa
+--    pelo `agendar()` (security definer). Com o UPDATE aberto ela tirava a
+--    marca "precisa de confirmação" e reescrevia a anotação do restaurante; com o
+--    INSERT aberto, uma conta criava antes uma ficha com o telefone de outra
+--    pessoa e passava a receber as marcações dela.
+-- ===========================================================================
+
+drop policy if exists prof_ler on public.profissionais;
+create policy prof_ler on public.profissionais for select to authenticated
+  using ( public.e_equipe(salao_id) );
+
+drop policy if exists serv_ler on public.servicos;
+create policy serv_ler on public.servicos for select to authenticated
+  using ( public.e_equipe(salao_id) );
+
+drop policy if exists sp_ler on public.servicos_profissionais;
+create policy sp_ler on public.servicos_profissionais for select to authenticated
+  using ( exists (select 1 from public.servicos s
+                   where s.id = servico_id and public.e_equipe(s.salao_id)) );
+
+drop policy if exists jor_ler on public.jornadas;
+create policy jor_ler on public.jornadas for select to authenticated
+  using ( exists (select 1 from public.profissionais p
+                   where p.id = profissional_id and public.e_equipe(p.salao_id)) );
+
+drop policy if exists pp_ler on public.produtos_profissionais;
+create policy pp_ler on public.produtos_profissionais for select to authenticated
+  using ( exists (select 1 from public.produtos p
+                   where p.id = produto_id and public.e_equipe(p.salao_id)) );
+
+drop policy if exists em_ler on public.estoque_mov;
+create policy em_ler on public.estoque_mov for select to authenticated
+  using ( exists (select 1 from public.produtos p
+                   where p.id = produto_id and public.e_equipe(p.salao_id)) );
+
+drop policy if exists cli_eu_criar  on public.clientes;
+drop policy if exists cli_eu_editar on public.clientes;
+
+-- ###########################################################################
+-- ## 36_excluir_conta.sql
+-- ###########################################################################
+
+-- ===========================================================================
+-- 36_excluir_conta.sql — o botão "Excluir conta"
+--
+-- O pedido: "colocar um botão excluir conta é necessário também" — e, na
+-- escolha entre guardar por um tempo ou apagar, "apaga tudo na hora".
+--
+-- ── O QUE ACONTECE, POR PAPEL ─────────────────────────────────────────────
+--   · DONA, e a ÚNICA dona ativa do restaurante: o restaurante inteiro vai junto — agenda,
+--     clientes, serviços, equipe, caixa, campanhas, cobranças. Não fica nada
+--     para "desfazer", e a tela diz isso antes, com o nome de cada restaurante.
+--   · Dona de um restaurante que tem OUTRA dona ativa: o restaurante fica com a outra; sai
+--     só o vínculo de quem excluiu.
+--   · Equipe (profissional, recepção, gerente): sai o login. O restaurante é de
+--     outra pessoa e continua inteiro; o que ela fez lá (quem marcou, quem
+--     abriu o caixa) fica sem o nome — as colunas `*_por` são `set null`.
+--   · Cliente que entrou pelo link: sai o login. A ficha dela é do RESTAURANTE
+--     (nome e telefone que o restaurante cadastrou), e `clientes.perfil_id` é
+--     `set null`: a ficha fica, desligada da conta.
+--
+-- ── ⚠ UM `DELETE FROM SALOES` SOZINHO NÃO BASTA — MEDIDO ──────────────────
+-- Tudo do restaurante pendura em `saloes` com `on delete cascade`, mas quatro
+-- chaves no caminho são `restrict`. Três delas ligam vizinhos do MESMO nível
+-- (agendamentos → clientes e profissionais, comandas → clientes), e essas a
+-- cascata resolve sozinha. A quarta não:
+--
+--     agendamento_servicos.servico_id → servicos   (restrict)
+--
+-- O item do atendimento mora DOIS níveis abaixo do restaurante (restaurante →
+-- agendamento → item), e o serviço, um só. A cascata apaga o serviço antes de
+-- descer até o item, e o Postgres recusa: «update or delete on table
+-- "servicos" violates foreign key constraint
+-- "agendamento_servicos_servico_id_fkey"». Foi exatamente o que o
+-- `excluir-conta.test.mjs` mostrou quando esta linha saiu. Então os itens
+-- saem primeiro, à mão, e o resto vai na cascata — inclusive a comanda
+-- FECHADA, cujo gatilho de "não mexa" não acha mais a comanda quando os
+-- itens dela saem.
+--
+-- ── ⚠ O CARTÃO TEM DE ESTAR DESLIGADO ANTES ──────────────────────────────
+-- A renovação automática mora no Mercado Pago. Apagar o restaurante aqui com a
+-- assinatura ligada lá deixaria o cartão sendo cobrado todo mês por um restaurante
+-- que não existe mais — e sem tela nenhuma para desligar. O painel desliga
+-- primeiro (pela borda `cancelar-cartao`, que só limpa o nosso lado depois de
+-- o Mercado Pago confirmar); este arquivo RECUSA se ainda estiver ligado.
+-- Não confiar só na tela é a regra da casa.
+--
+-- ── AS FOTOS ─────────────────────────────────────────────────────────────
+-- Moram no Storage, e o Supabase não deixa apagar arquivo do Storage por SQL
+-- (só pela API dele). Quem apaga a pasta do restaurante é o painel, ANTES de chamar
+-- esta função — enquanto ainda é gestor, que é o que a policy `img_apagar`
+-- exige. Depois daqui ele já não teria permissão.
+-- ===========================================================================
+
+/* O que a exclusão vai fazer, para a tela mostrar ANTES de pedir o EXCLUIR:
+   os estabelecimentos em que a pessoa TRABALHA, um por linha, dizendo se o
+   restaurante vai junto (`apaga`) e se tem cartão ligado. A regra de "sou a única
+   dona" mora aqui, e não na tela, para que o aviso e a exclusão nunca
+   discordem.
+
+   ⚠ O VÍNCULO DE CLIENTE NÃO ENTRA. Quem entra pelo link ganha um vínculo
+   `cliente` com o restaurante (01_schema), e ele não é "administrar" nada: contado
+   aqui, a cliente que quisesse excluir a conta pelo link seria mandada ao
+   painel de um restaurante que não é dela. Ele sai junto na exclusão, como todos.
+
+   Agrupado por restaurante: a mesma pessoa pode ser dona E profissional no mesmo
+   lugar (a chave do vínculo inclui o papel), e o restaurante apareceria duas vezes. */
+create or replace function public.o_que_excluir_apaga()
+returns jsonb
+language sql stable security definer set search_path = public as $$
+  select coalesce(jsonb_agg(jsonb_build_object(
+           'salao_id', x.salao_id, 'nome', x.nome, 'papel', x.papel,
+           'apaga', x.apaga, 'cartao', x.cartao) order by x.nome), '[]'::jsonb)
+    from (select v.salao_id, s.nome,
+                 case when bool_or(v.papel = 'dono') then 'dono' else min(v.papel) end as papel,
+                 bool_or(v.papel = 'dono') and not exists (
+                   select 1 from public.vinculos o
+                    where o.salao_id = v.salao_id and o.papel = 'dono'
+                      and o.status = 'ativo' and o.perfil_id <> auth.uid()) as apaga,
+                 coalesce((select a.mp_preapproval is not null
+                             from public.assinaturas a
+                            where a.salao_id = v.salao_id), false) as cartao
+            from public.vinculos v
+            join public.saloes s on s.id = v.salao_id
+           where v.perfil_id = auth.uid() and v.status = 'ativo' and v.papel <> 'cliente'
+           group by v.salao_id, s.nome) x
+$$;
+revoke all on function public.o_que_excluir_apaga() from public, anon;
+grant execute on function public.o_que_excluir_apaga() to authenticated;
+
+/* Um restaurante inteiro: os itens dos atendimentos primeiro, e a cascata leva o
+   resto (ver o topo). Interna — ninguém de fora chama isto, só a
+   `excluir_minha_conta()`, que já conferiu quem é e o que pode. */
+create or replace function public.apagar_salao_inteiro(p_salao uuid)
+returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  delete from public.agendamento_servicos s
+   using public.agendamentos a
+   where s.agendamento_id = a.id and a.salao_id = p_salao;
+  delete from public.saloes where id = p_salao;
+end $$;
+revoke all on function public.apagar_salao_inteiro(uuid) from public, anon, authenticated;
+
+create or replace function public.excluir_minha_conta(p_confirmacao text)
+returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare
+  v_eu     uuid := auth.uid();
+  v_salao  uuid;
+  v_feitos int := 0;
+begin
+  if v_eu is null then
+    raise exception 'Entre na sua conta para excluí-la.'
+      using errcode = 'insufficient_privilege';
+  end if;
+  /* A palavra é conferida AQUI, e não só na tela: um clique torto, ou uma
+     chamada direta à API, não apaga um restaurante inteiro. */
+  if upper(btrim(coalesce(p_confirmacao, ''))) <> 'EXCLUIR' then
+    raise exception 'Para excluir a conta, digite EXCLUIR.'
+      using errcode = 'check_violation';
+  end if;
+
+  if exists (select 1 from jsonb_array_elements(public.o_que_excluir_apaga()) x
+              where (x->>'apaga')::boolean and (x->>'cartao')::boolean) then
+    raise exception 'A renovação automática no cartão ainda está ligada. Desligue em Meu plano antes de excluir a conta — senão o cartão continuaria sendo cobrado.'
+      using errcode = 'check_violation';
+  end if;
+
+  for v_salao in
+    select (x->>'salao_id')::uuid
+      from jsonb_array_elements(public.o_que_excluir_apaga()) x
+     where (x->>'apaga')::boolean
+  loop
+    perform public.apagar_salao_inteiro(v_salao);
+    v_feitos := v_feitos + 1;
+  end loop;
+
+  delete from public.vinculos where perfil_id = v_eu;
+  /* O login. `perfis` vai junto (cascade), e tudo o que apontava para o
+     perfil em restaurantes de OUTRAS pessoas fica sem o nome (set null). */
+  delete from auth.users where id = v_eu;
+
+  return jsonb_build_object('ok', true, 'saloes_apagados', v_feitos);
+end $$;
+revoke all on function public.excluir_minha_conta(text) from public, anon;
+grant execute on function public.excluir_minha_conta(text) to authenticated;
