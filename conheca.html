@@ -69,6 +69,21 @@ header{ position:sticky; top:0; z-index:5; background:color-mix(in srgb, var(--p
   backdrop-filter:blur(10px); border-bottom:1px solid var(--borda) }
 .topo{ display:flex; align-items:center; gap:18px; min-height:66px }
 .topo img{ height:32px; width:auto }
+/* O logotipo do topo: o traço laranja se desenha ao abrir a página, um brilho
+   passa no "Hub" (no próprio SVG), e o mouse repete os dois. Sem movimento
+   para quem pediu menos movimento no sistema. */
+.logo-topo{ display:block; line-height:0; text-decoration:none }
+.logo-topo svg{ height:34px; width:auto; display:block; overflow:visible; transition:transform .25s ease }
+.logo-topo .pedi{ fill:var(--txt) }
+.logo-topo .risco{ stroke-dasharray:100; stroke-dashoffset:100; animation:desenharRisco .9s .25s cubic-bezier(.65,0,.35,1) forwards }
+.logo-topo:hover svg, .logo-topo:focus-visible svg{ transform:translateY(-1px) }
+.logo-topo.feito .risco{ animation:none; stroke-dashoffset:0 }
+.logo-topo.feito.de-novo .risco{ animation:desenharRisco .7s cubic-bezier(.65,0,.35,1) both }
+@keyframes desenharRisco{ from{ stroke-dashoffset:100 } to{ stroke-dashoffset:0 } }
+@media (prefers-reduced-motion: reduce){
+  .logo-topo .risco, .logo-topo.feito.de-novo .risco{ animation:none; stroke-dashoffset:0 }
+  .logo-topo:hover svg{ transform:none }
+}
 .topo nav{ display:flex; gap:22px; margin-left:auto; font-size:15px }
 .topo nav a{ text-decoration:none; color:var(--txt2) }
 .topo nav a:hover{ color:var(--txt) }
@@ -187,7 +202,30 @@ footer img{ height:26px; width:auto; opacity:.85; margin:0 auto 10px }
 
 <header>
   <div class="casca topo">
-    <a href="conheca.html" aria-label="PediHub"><picture><source media="(prefers-color-scheme: dark)" srcset="icones/marca-linha.svg"><img src="icones/logotipo-escuro-linha.svg" alt="PediHub"></picture></a>
+    <a href="conheca.html" class="logo-topo" id="logoTopo" aria-label="PediHub, início">
+      <!-- O logotipo direto na página (e não numa <img>), para dar vida às partes:
+           o traço se desenha ao abrir, um brilho passa no "Hub", e o mouse repete. -->
+      <svg viewBox="0 0 690 176" role="img" aria-label="PediHub">
+        <defs>
+          <linearGradient id="brasaTopo" x1="0" x2="1" y1="0" y2="0">
+            <stop offset="0" stop-color="#EA580C"/><stop offset="1" stop-color="#F59E0B"/>
+          </linearGradient>
+          <linearGradient id="brilhoTopo" x1="0" x2="1" y1="0" y2="0">
+            <stop offset="0" stop-color="#EA580C"/>
+            <stop offset="0" stop-color="#EA580C">
+              <animate attributeName="offset" values="-0.3;1" dur="1.1s" begin="0.7s; indefinite" fill="freeze"/></stop>
+            <stop offset="0" stop-color="#FFF3E0">
+              <animate attributeName="offset" values="-0.15;1.15" dur="1.1s" begin="0.7s; indefinite" fill="freeze"/></stop>
+            <stop offset="0" stop-color="#F59E0B">
+              <animate attributeName="offset" values="0;1.3" dur="1.1s" begin="0.7s; indefinite" fill="freeze"/></stop>
+            <stop offset="1" stop-color="#F59E0B"/>
+          </linearGradient>
+        </defs>
+        <text x="345" y="118" text-anchor="middle" font-family="Segoe UI Black,Segoe UI,Arial Black,Helvetica Neue,Arial,sans-serif"
+          font-weight="900" font-style="italic" font-size="132" letter-spacing="-3"><tspan class="pedi">Pedi</tspan><tspan fill="url(#brilhoTopo)">Hub</tspan></text>
+        <path class="risco" d="M150 150 Q345 124 540 150" fill="none" stroke="url(#brasaTopo)" stroke-width="10" stroke-linecap="round" pathLength="100"/>
+      </svg>
+    </a>
     <nav aria-label="Seções">
       <a href="#como">Como funciona</a>
       <a href="#recursos">Recursos</a>
@@ -538,6 +576,25 @@ footer img{ height:26px; width:auto; opacity:.85; margin:0 auto 10px }
   </div>
 </footer>
 <script>
+/* O logotipo do topo: depois do primeiro desenho, o traço fica parado; o
+   mouse (ou o foco do teclado) desenha de novo e repassa o brilho no "Hub".
+   Sem isto, tirar o mouse reiniciava a animação de abertura. */
+(function(){
+  const l = document.getElementById('logoTopo');
+  if(!l) return;
+  const risco = l.querySelector('.risco');
+  const brilho = [...l.querySelectorAll('animate')];
+  const calmo = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if(calmo){ l.classList.add('feito'); brilho.forEach(a => a.remove()); return; }
+  risco.addEventListener('animationend', () => { l.classList.add('feito'); l.classList.remove('de-novo'); });
+  const repetir = () => {
+    if(!l.classList.contains('feito') || l.classList.contains('de-novo')) return;
+    l.classList.add('de-novo');
+    brilho.forEach(a => { try{ a.beginElement(); }catch(e){} });
+  };
+  l.addEventListener('mouseenter', repetir);
+  l.addEventListener('focus', repetir);
+})();
 /* A ORIGEM DO ANÚNCIO VAI JUNTO. O anúncio chega aqui com `utm_source`
    (e `fbclid`, `gclid`…), e o cadastro grava de onde a pessoa veio em "Como
    você nos conheceu?". Sem isto, todo botão "Criar conta" levava só
