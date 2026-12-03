@@ -91,15 +91,17 @@ troca app.html \
 
 echo "7. o botão volta a abrir a janela de escolher recado"
 troca app.html \
-  "  mandarRecado(num, 'aniversario', JSON.stringify({" \
-  "  escolherRecado(num, ({" \
+  "  mandarRecado(num, 'aniversario', JSON.stringify(dadosDoRecado(clienteId)));" \
+  "  escolherRecado(num, dadosDoRecado(clienteId));" \
   && rodar "um toque a mais, e o recado errado à mão"
 
 echo "8. o recado leva o nome inteiro"
 troca app.html \
-  "  mandarRecado(num, 'aniversario', JSON.stringify({
+  "function dadosDoRecado(clienteId){
+  return {
     cliente: (nomeCliente(clienteId) || '').split(' ')[0]," \
-  "  mandarRecado(num, 'aniversario', JSON.stringify({
+  "function dadosDoRecado(clienteId){
+  return {
     cliente: (nomeCliente(clienteId) || '')," \
   && rodar "\"Oi Bia Souza\" — cara de robô"
 

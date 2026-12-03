@@ -64,7 +64,11 @@ function semear(){
      seletor lá em cima e conferir que um não enxerga o outro. */
   const s1 = 'pizzaria-bella', s2 = 'burger-ze';
   const nascido = n => somarDias(hoje(), -n) + 'T09:00:00Z';
-  const semana = {1:[[1080,1380]],2:[[1080,1380]],3:[[1080,1380]],4:[[1080,1380]],5:[[1080,1410]],6:[[1080,1410]],0:[[1080,1380]]};
+  // Em "HH:MM", o formato do funcionamento.js. Em minutos (1080, 1380) o
+  // validador recusava tudo e o "Salvar dados" de Meu negócio não salvava.
+  // Das 10h à meia-noite: quem visita a demonstração quase sempre a vê aberta.
+  const semana = {};
+  for(let d = 0; d <= 6; d++) semana[d] = [['10:00', '00:00']];
 
   // Quem cuida de cada casa. Não há agenda: a ficha só existe para o sistema.
   const profs = [

@@ -1713,13 +1713,14 @@ function pagamentoDoRecado(a){
 /* ═══════════════════════════════════════════════════════════════════════════
    OS RECADOS QUE O DONO ESCREVE UMA VEZ
 
-   Quatro modelos, editáveis em Meu negócio, com cinco parâmetros: ${cliente},
-   ${horario}, ${empresa}, ${valor} e ${pagamento} (quanto e como ela vai
-   pagar — "falta forma de pagamento e valor" nos modelos).
+   Quatro modelos, editáveis em Meu negócio, com três parâmetros: o primeiro
+   nome do cliente, o nome da casa e o link do cardápio (ver PARAMETROS_RECADO).
+   Os de agenda (horário, valor, pagamento) ainda são entendidos, para quem
+   escreveu um texto com eles: o que não tiver valor sai limpo.
 
    ── POR QUE MODELO, E NÃO TEXTO PRONTO NOSSO ──────────────────────────────
-   Porque o jeito de falar é do restaurante, não nosso. Uma barbearia escreve "e
-   aí, tranquilo?"; uma clínica de estética escreve "prezada". Texto pronto
+   Porque o jeito de falar é do restaurante, não nosso. Uma hamburgueria escreve
+   "e aí, beleza?"; um restaurante de bairro escreve "boa tarde". Texto pronto
    que não se parece com a casa é texto que o dono apaga — e apagar vinte
    vezes por dia é o que faz ele parar de usar o botão.
 
@@ -1734,31 +1735,44 @@ function pagamentoDoRecado(a){
    ═══════════════════════════════════════════════════════════════════════════ */
 const MODELOS_MANUAIS = [
   ['contato', 'Falar com o cliente',
-   'Oi ${cliente}! Aqui é do ${empresa}, sobre seu horário de ${horario}.',
-   'O começo de conversa genérico: é o que abre quando você clica no '
-   + 'WhatsApp de um horário.'],
-  ['confirmacao', 'Confirmar o horário',
-   'Oi ${cliente}, tudo bem? Seu horário de ${horario} está confirmado! '
-   + 'Valor: ${valor}. Pagamento: ${pagamento}. Te esperamos aqui no ${empresa}.',
-   'Para responder quem pediu horário pelo link e está esperando resposta.'],
-  ['indisponivel', 'Avisar que não tem mais',
-   'Oi ${cliente}, tudo bem? Infelizmente o horário de ${horario} não está '
-   + 'mais disponível. Consegue outro dia ou outra hora?',
-   'A recusa. Terminar com uma pergunta é o que mantém a conversa viva, '
-   + 'sem ela, o cliente some e procura outro restaurante.'],
+   'Oi ${cliente}! Aqui é do ${empresa}.',
+   'O começo de conversa, para qualquer assunto. Você completa o resto no WhatsApp.'],
+  ['promocao', 'Avisar da promoção',
+   'Oi ${cliente}, tudo bem? Hoje tem promoção no ${empresa}! '
+   + 'Dá uma olhada no cardápio e faça seu pedido por aqui: ${link}',
+   'Escreva qual é a promoção, se quiser. O link abre o seu cardápio.'],
+  ['saudade', 'Chamar de volta',
+   'Oi ${cliente}, tudo bem? Faz tempo que você não pede no ${empresa}. '
+   + 'Bateu a fome? Nosso cardápio está aqui: ${link}',
+   'Para quem sumiu. Em Clientes, o filtro "Sem pedir há mais de 30 dias" '
+   + 'mostra quem são.'],
   ['aniversario', 'Dar os parabéns',
    'Oi ${cliente}, hoje é um dia especial! Nós do ${empresa} queremos te '
    + 'desejar um feliz aniversário.',
-   'O ${horario} não faz sentido aqui, então ele sai sozinho se você usá-lo.'],
+   'É o que abre no botão "Dar os parabéns", em Aniversariantes.'],
 ];
 
+/* Os modelos antigos de agenda ("Confirmar o horário", "Avisar que não tem
+   mais") saíram: falavam de horário, e aqui o cliente faz pedido. O que algum
+   restaurante tenha escrito neles continua guardado no cfg, só não aparece. */
 const PARAMETROS_RECADO = [
-  ['cliente', 'o primeiro nome dela'],
-  ['horario', 'o dia e a hora do atendimento'],
+  ['cliente', 'o primeiro nome do cliente'],
   ['empresa', 'o nome do seu restaurante'],
-  ['valor', 'o valor do atendimento (R$)'],
-  ['pagamento', 'como ela vai pagar (Pix, cartão, pacote…)'],
+  ['link', 'o link do seu cardápio'],
 ];
+
+/* O que entra no recado quando ele sai de uma ficha (Clientes,
+   Aniversariantes): o primeiro nome, o nome da casa e o link do cardápio. */
+function dadosDoRecado(clienteId){
+  return {
+    cliente: (nomeCliente(clienteId) || '').split(' ')[0],
+    horario: '',
+    empresa: (acharSalao(salaoAtual) || {}).nome || 'restaurante',
+    valor: '',
+    pagamento: '',
+    link: pdLinkDoSalao(),
+  };
+}
 
 /* ⚠ O CAMPO NASCE VAZIO, COM O PADRÃO COMO DICA — e não preenchido com ele.
 
@@ -1860,13 +1874,7 @@ function falarComCliente(clienteId){
   }
   /* Sem horário nenhum: aqui o dono quer falar com a pessoa por qualquer
      motivo. O `${horario}` dos modelos sai limpo — ver `preencherRecado()`. */
-  escolherRecado(num, {
-    cliente: (nomeCliente(clienteId) || '').split(' ')[0],
-    horario: '',
-    empresa: (acharSalao(salaoAtual) || {}).nome || 'restaurante',
-    valor: '',
-    pagamento: '',
-  });
+  escolherRecado(num, dadosDoRecado(clienteId));
 }
 
 function nomeCliente(i){ const c = acharCliente(i); return c ? c.nome : '—'; }
@@ -2394,7 +2402,7 @@ function ligarViradaDoDia(){
 
    Sobe a cada correção publicada. É o mesmo número do `sw.js`, e é de
    propósito: se os dois discordassem, o carimbo mentiria. */
-const VERSAO_APP = 'v9.3c0321';
+const VERSAO_APP = 'v9.0bc096';
 
 function recarregarDeVerdade(){
   /* Recarregar com F5 pode devolver a mesma página do cache. Isto derruba o
@@ -6277,11 +6285,7 @@ function darParabens(clienteId){
         + 'e cadastre o WhatsApp dele.');
     return;
   }
-  mandarRecado(num, 'aniversario', JSON.stringify({
-    cliente: (nomeCliente(clienteId) || '').split(' ')[0],
-    horario: '',
-    empresa: (acharSalao(salaoAtual) || {}).nome || 'restaurante',
-  }));
+  mandarRecado(num, 'aniversario', JSON.stringify(dadosDoRecado(clienteId)));
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════
@@ -12678,8 +12682,23 @@ function pintarSalao(){
       <p class="secao-sub" id="explicaComanda" style="margin-top:9px"></p>
       </div>
 
+      <!-- ══════════ OS RECADOS QUE VOCE MANDA A MAO ══════════
+           Editaveis, com tres parametros. Sao MANUAIS: abrem no WhatsApp do
+           proprio dono, pelo wa.me, com o texto pronto, diferente dos
+           modelos aprovados da Meta, que sao disparo automatico e custam por
+           envio. Ficam FORA das regras da agenda (escondidas): antes moravam
+           la dentro e o restaurante nao tinha onde escreve-los.
+           (Sem crase: este bloco mora num template literal.) -->
+      <div class="linha-fina" style="margin:18px 0"></div>
+      <h3 class="secao" id="secaoRecados">Os recados que você manda pelo WhatsApp</h3>
+      <p class="secao-sub">Quando você toca no WhatsApp de um cliente (em
+        Clientes ou em Aniversariantes), o app abre a conversa com um destes
+        textos já escrito. Você ainda lê e ajusta antes de enviar. Deixe em
+        branco para usar o texto de exemplo.</p>
+      <div id="listaRecados"></div>
+
       <!-- PEDIHUB: as regras da agenda (confirmar horario, senha, janela,
-           intervalo, recados, antecedencia e teto do link) ficam escondidas.
+           intervalo, antecedencia e teto do link) ficam escondidas.
            Os campos continuam existindo porque o salvar le todos eles. -->
       <div style="display:none" data-pedihub="regras-da-agenda">
       <!-- QUEM CONFIRMA O QUE VEM PELO LINK. Fica nesta secao e nao junto das
@@ -12745,17 +12764,6 @@ function pintarSalao(){
       <div class="regua" id="reguaComQuem" style="justify-content:flex-start"></div>
       <p class="secao-sub" id="explicaComQuem" style="margin-top:9px"></p>
 
-      <!-- ══════════ OS RECADOS QUE VOCE MANDA A MAO ══════════
-           Editaveis, com tres parametros. Sao MANUAIS: abrem no WhatsApp do
-           proprio dono, pelo wa.me, com o texto pronto — diferente dos
-           modelos aprovados da Meta, que sao disparo automatico e custam por
-           envio. (Sem crase: este bloco mora num template literal.) -->
-      <div class="linha-fina" style="margin:18px 0"></div>
-      <h3 class="secao">Os recados que você manda à mão</h3>
-      <p class="secao-sub">Quando você clica no WhatsApp de um horário ou de
-        uma ficha, o app abre a conversa com um destes textos já escrito.
-        Você ainda lê e ajusta antes de enviar.</p>
-      <div id="listaRecados"></div>
 
       <!-- O OUTRO EXTREMO DO MESMO EIXO. A janela acima diz ate onde a agenda
            abre para a frente; esta diz quanto ela fecha perto de agora. Ficam
