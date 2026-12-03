@@ -185,13 +185,16 @@ function montarEsqueleto(raiz){
       <span class="p2-espaco"></span>
       <button type="button" class="p2-btn" id="p2Atualizar" onclick="P2.atualizar()">${ico('atualizar')}Atualizar</button>
       <button type="button" class="p2-btn" onclick="abrirAcertoEntregadores('hoje')">${ico('moto')}Entregadores</button>
+      <!-- No celular, também aqui em cima: lá embaixo ele ficava depois dos
+           quatro cartões de números, e o dono não achava (relato com print). -->
+      <button type="button" class="p2-btn p2-so-cel" onclick="abrirConfigPedidos()" title="Taxas, bairros, pagamento e entregadores">${ico('ajuste')}Entrega e pagamento</button>
     </div>
     <div class="p2-avisos" id="p2Avisos"></div>
     <div class="p2-kpis" id="p2Kpis"></div>
     <div class="p2-tempo-fila">
       <div class="p2-tempo" id="p2Tempo"></div>
       <div class="p2-tempo-acoes">
-        <button type="button" class="p2-btn" onclick="abrirConfigPedidos()" title="Taxas, bairros, pagamento e entregadores">${ico('ajuste')}Entrega e pagamento</button>
+        <button type="button" class="p2-btn p2-so-largo" onclick="abrirConfigPedidos()" title="Taxas, bairros, pagamento e entregadores">${ico('ajuste')}Entrega e pagamento</button>
         <button type="button" class="p2-btn p2-btn-p" onclick="abrirNovoPedido()">${ico('mais')}Novo pedido</button>
       </div>
     </div>

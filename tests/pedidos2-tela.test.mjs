@@ -443,9 +443,24 @@ async function tamanho(nome, w, h, mobile){
   if(SAIDA) await q.screenshot({ path: path.join(SAIDA, 'p2-' + nome + '.png'), fullPage: true });
   return { q, r, c };
 }
+/* "Entrega e pagamento" (relato com print: "onde está aqui entrega e
+   pagamentos?"): um só à vista. No computador, na linha do tempo de entrega;
+   no celular, na caixa de controles do topo, antes dos cartões de números,
+   onde se vê sem rolar. */
+const entregaEPagamento = q => q.evaluate(() => {
+  const bs = [...document.querySelectorAll('#tela-pedidos2 button')]
+    .filter(b => /Entrega e pagamento/.test(b.textContent) && b.offsetParent);
+  const kpis = document.getElementById('p2Kpis').getBoundingClientRect().top;
+  return bs.map(b => { const r = b.getBoundingClientRect(); return {
+    onde: b.closest('.p2-barra') ? 'controles' : b.closest('.p2-tempo-fila') ? 'tempo' : '?',
+    antesDosNumeros: r.bottom <= kpis, semRolar: r.bottom + scrollY <= innerHeight,
+    umaLinha: r.height < 50 }; });
+});
 {
-  const { r, c } = await tamanho('notebook', 1280, 800);
+  const { q, r, c } = await tamanho('notebook', 1280, 800);
   igual('notebook: as três colunas lado a lado', [r.colunas, r.abas], [3, false]);
+  igual('notebook: "Entrega e pagamento" uma vez só, na linha do tempo de entrega',
+    (await entregaEPagamento(q)).map(b => b.onde), ['tempo']);
   await c.close();
 }
 {
@@ -464,6 +479,15 @@ async function tamanho(nome, w, h, mobile){
   const alvos = await q.evaluate(() => [...document.querySelectorAll('#tela-pedidos2 .p2-btn, #tela-pedidos2 .p2-aba, #tela-pedidos2 .p2-ver')]
     .filter(b => b.offsetParent).map(b => Math.round(b.getBoundingClientRect().height)).filter(h => h < 40));
   igual('no celular, todo botão tem pelo menos 40 px de altura para o dedo', alvos, []);
+  igual('celular: "Entrega e pagamento" uma vez só, nos controles do topo, antes dos números e sem rolar',
+    await entregaEPagamento(q), [{ onde:'controles', antesDosNumeros:true, semRolar:true, umaLinha:true }]);
+  await q.locator('#tela-pedidos2 .p2-barra button', { hasText: 'Entrega e pagamento' }).click();
+  await q.waitForTimeout(300);
+  verdade('e tocar nele abre a janela de Entrega e pagamento', await q.evaluate(() =>
+    /Entrega e pagamento/i.test((document.getElementById('modalTitulo') || {}).textContent || '')
+    && document.getElementById('fundo').classList.contains('on')),
+    await q.evaluate(() => (document.getElementById('modalTitulo') || {}).textContent));
+  await q.evaluate(() => fecharModal());
   // A Lista no celular: a mesma barra, arrumada em duas colunas iguais.
   await q.locator('#p2Modo button', { hasText: 'Lista' }).click();
   await q.waitForTimeout(300);
@@ -487,6 +511,13 @@ async function tamanho(nome, w, h, mobile){
   igual('celular, na Lista: chaves em duas colunas, "Imprimir sozinho" inteiro com o "?" ao lado, o tempo numa linha, nada fora', lista,
     { tela:'pedidos', rola:false, fora:0, duasColunas:true, interrogacaoJunto:true, tempoNumaLinha:true, modoDivide:true });
   if(SAIDA) await q.screenshot({ path: path.join(SAIDA, 'p2-celular-lista.png'), fullPage: true });
+  await c.close();
+}
+{
+  // Celular estreito (360 px, ou fonte grande): os números ficam um embaixo do outro.
+  const { q, c } = await tamanho('celular-estreito', 360, 740, true);
+  igual('celular estreito: "Entrega e pagamento" também nos controles, sem rolar, numa linha',
+    await entregaEPagamento(q), [{ onde:'controles', antesDosNumeros:true, semRolar:true, umaLinha:true }]);
   await c.close();
 }
 if(SAIDA){

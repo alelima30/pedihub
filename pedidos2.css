@@ -73,6 +73,9 @@
 }
 .p2-btn:hover{ background:var(--painel2); border-color:var(--borda-forte) }
 .p2-btn .p2-ic{ width:16px; height:16px; color:var(--p2-laranja-txt) }
+/* "Entrega e pagamento": no computador fica na linha do tempo de entrega; no
+   celular sobe para a caixa de controles (ver o @media de 700px). */
+.p2-barra .p2-so-cel{ display:none }
 .p2-btn-p{ background:var(--p2-botao); border-color:var(--p2-botao); color:#fff }
 .p2-btn-p .p2-ic{ color:#fff }
 .p2-btn-p:hover{ background:var(--p2-botao-hover); border-color:var(--p2-botao-hover) }
@@ -333,6 +336,8 @@ body.p2-ativo .p2-avatar:not([hidden]){
   .p2-kpi{ padding:12px; column-gap:8px; row-gap:4px }
   .p2-tempo-acoes{ width:100% }
   .p2-tempo-acoes .p2-btn{ flex:1 1 calc(50% - 4px) }
+  .p2-barra .p2-so-cel{ display:inline-flex; flex-basis:100% }
+  .p2-tempo-acoes .p2-so-largo{ display:none }
   .p2-kpi-topo{ gap:7px }
   .p2-kpi-ic{ width:26px; height:26px; border-radius:8px }
   .p2-kpi-ic .p2-ic{ width:15px; height:15px }
