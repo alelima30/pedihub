@@ -821,8 +821,8 @@ with conferencia(ordem, item, veredito, detalhe) as (
              or to_regclass('public.pedido_itens') is null
              or to_regprocedure('public.fazer_pedido(text,jsonb)') is null
              or not has_function_privilege('anon', 'public.fazer_pedido(text,jsonb)', 'execute')
-             or to_regprocedure('public.mudar_status_pedido(uuid,text,text)') is null
-             or has_function_privilege('anon', 'public.mudar_status_pedido(uuid,text,text)', 'execute')
+             or to_regprocedure('public.mudar_status_pedido(uuid,text,text,text)') is null
+             or has_function_privilege('anon', 'public.mudar_status_pedido(uuid,text,text,text)', 'execute')
              or public.modelo_de('pedido_confirmado') is distinct from 'pedihub_pedido_confirmado'
              or pg_get_constraintdef((select oid from pg_constraint where conname = 'saloes_tipo_check'
                                        and conrelid = 'public.saloes'::regclass)) not like '%restaurante%'
@@ -835,8 +835,8 @@ with conferencia(ordem, item, veredito, detalhe) as (
              or to_regclass('public.pedido_itens') is null
              or to_regprocedure('public.fazer_pedido(text,jsonb)') is null
              or not has_function_privilege('anon', 'public.fazer_pedido(text,jsonb)', 'execute')
-             or to_regprocedure('public.mudar_status_pedido(uuid,text,text)') is null
-             or has_function_privilege('anon', 'public.mudar_status_pedido(uuid,text,text)', 'execute')
+             or to_regprocedure('public.mudar_status_pedido(uuid,text,text,text)') is null
+             or has_function_privilege('anon', 'public.mudar_status_pedido(uuid,text,text,text)', 'execute')
              or public.modelo_de('pedido_confirmado') is distinct from 'pedihub_pedido_confirmado'
              or pg_get_constraintdef((select oid from pg_constraint where conname = 'saloes_tipo_check'
                                        and conrelid = 'public.saloes'::regclass)) not like '%restaurante%'
@@ -1626,20 +1626,19 @@ with conferencia(ordem, item, veredito, detalhe) as (
               then 'cole o 98_modulos.sql (64_so_restaurante e 65_pedido_vira_venda)' else '' end
   union all
   /* PediHub (66): os planos do restaurante e o teto de 50 pedidos do Grátis. */
-  select 83, 'Planos do PediHub (Grátis, Essencial e Profissional)',
+  /* O Profissional saiu e o Avançado, o Grande e a Rede voltaram com os
+     planos por porte (88, conferidos na linha 105): aqui fica o que é só do
+     66, o Essencial e o limite de pedidos do plano. */
+  select 83, 'Planos do PediHub (Essencial e o limite do plano)',
          case when not exists (select 1 from public.planos where codigo = 'individual'
                                  and nome = 'Essencial' and ativo)
-                or not exists (select 1 from public.planos where codigo = 'time'
-                                 and nome = 'Profissional' and ativo)
-                or exists (select 1 from public.planos where codigo in ('basico','duo','equipe','salao') and ativo)
+                or exists (select 1 from public.planos where codigo = 'basico' and ativo)
                 or not exists (select 1 from pg_trigger where tgname = 'pedidos_limite_do_plano'
                                  and tgrelid = 'public.pedidos'::regclass)
               then 'FALTA' else 'certo' end,
          case when not exists (select 1 from public.planos where codigo = 'individual'
                                  and nome = 'Essencial' and ativo)
-                or not exists (select 1 from public.planos where codigo = 'time'
-                                 and nome = 'Profissional' and ativo)
-                or exists (select 1 from public.planos where codigo in ('basico','duo','equipe','salao') and ativo)
+                or exists (select 1 from public.planos where codigo = 'basico' and ativo)
                 or not exists (select 1 from pg_trigger where tgname = 'pedidos_limite_do_plano'
                                  and tgrelid = 'public.pedidos'::regclass)
               then 'cole o 98_modulos.sql (66_planos_pedihub)' else '' end
@@ -1940,6 +1939,19 @@ with conferencia(ordem, item, veredito, detalhe) as (
          case when to_regprocedure('public.pedidos_do_periodo(uuid,date,date)') is null
                 or to_regprocedure('public.resumo_dos_clientes(uuid)') is null
               then 'cole o 95_relatorio_pedido_a_pedido.sql' else '' end
+  union all
+  /* PediHub (96): o suporte por chamado (o botão Suporte do painel e a lista no admin). */
+  select 113, 'Suporte por chamado',
+         case when to_regclass('public.chamados') is null
+                or to_regprocedure('public.abrir_chamado(uuid,text,text,text,text)') is null
+                or to_regprocedure('public.responder_chamado_plataforma(uuid,text,boolean)') is null
+                or to_regprocedure('public.chamados_no_sino(uuid)') is null
+              then 'FALTA' else 'certo' end,
+         case when to_regclass('public.chamados') is null
+                or to_regprocedure('public.abrir_chamado(uuid,text,text,text,text)') is null
+                or to_regprocedure('public.responder_chamado_plataforma(uuid,text,boolean)') is null
+                or to_regprocedure('public.chamados_no_sino(uuid)') is null
+              then 'cole o 96_chamados.sql' else '' end
   union all
   /* OS ACENTOS. Colado com a codificação errada, o banco fica com "Ã£" no
      lugar de "ã" — no nome do plano que o dono vê e em todo texto das

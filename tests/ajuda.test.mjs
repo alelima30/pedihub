@@ -1,17 +1,18 @@
 /* ===========================================================================
-   PediHub — "Precisa de ajuda?" pelo WhatsApp do suporte
+   PediHub — "Precisa de ajuda?": o botão Suporte do painel
 
      bash tests/bancada/subir.sh
      PLAYWRIGHT=… node tests/ajuda.test.mjs
 
    ── O PEDIDO ───────────────────────────────────────────────────────────────
    Quem trava e não tem a quem perguntar, desiste. Um botão que abre o
-   WhatsApp do suporte do PediHub — (11) 96365-9620.
+   chamado com o suporte do PediHub (96_chamados; o tests/chamados-tela
+   cobre o caminho inteiro). Era o WhatsApp; o dono pediu "outra coisa".
 
    ── O QUE ESTE ARQUIVO PROTEGE ─────────────────────────────────────────────
      1. O botão está no topo, à vista no celular, e com tamanho de dedo.
-     2. Abre o número certo, já dizendo o restaurante e a tela em que a pessoa está
-        — e a tela é a de AGORA, não a de quando o painel abriu.
+     2. Abre o chamado (e não o WhatsApp), já dizendo o restaurante e a tela em
+        que a pessoa está — e a tela é a de AGORA, não a de quando o painel abriu.
      3. Também está no menu, e não cobre nada da tela de Pedidos.
    =========================================================================== */
 import fs from 'node:fs';
@@ -30,6 +31,7 @@ let passou = 0, falhou = 0;
 const ok  = m => { console.log('  ✓ ' + m); passou++; };
 const nao = (m, d) => { console.log('  ✗ ' + m + (d ? '\n      ' + d : '')); falhou++; };
 const verdade = (m, c, d) => c ? ok(m) : nao(m, d);
+const igual_ = (m, a, b) => a === b ? ok(m) : nao(m, `esperava ${JSON.stringify(b)}, veio ${JSON.stringify(a)}`);
 const secao = t => console.log('\n' + t);
 
 function novaAba(){
@@ -53,8 +55,6 @@ await d.chamar('criar_salao', { p_nome_salao: NOME, p_tipo:'salao',
 
 const nav = await chromium.launch({ executablePath: CHROMIUM });
 const ctx = await nav.newContext({ viewport:{ width:390, height:844 }, isMobile:true, hasTouch:true });
-// O wa.me de verdade não é chamado: o que se mede é o endereço que o botão abre.
-await ctx.route('https://wa.me/**', r => r.fulfill({ status:200, contentType:'text/html', body:'ok' }));
 const p = await ctx.newPage();
 const erros = []; p.on('pageerror', e => erros.push(e.message));
 await p.addInitScript(([b, s]) => {
@@ -65,13 +65,17 @@ await p.goto(BASE + '/app.html'); await p.waitForTimeout(3500);
 await p.evaluate(() => { if(typeof pdFechar === 'function') pdFechar(true); });
 await p.waitForTimeout(1200);
 
+// O botão abre a janela do chamado: o que se mede é o que ela diz que vai junto.
 const abrir = async (sel) => {
-  const [aba] = await Promise.all([ctx.waitForEvent('page'), p.click(sel)]);
-  await aba.waitForLoadState().catch(() => {});
-  const u = aba.url(); await aba.close();
-  return u;
+  await p.evaluate(() => { try{ fecharModal(); }catch(e){} });
+  await p.click(sel);
+  await p.waitForFunction(() => /Vai junto|Chamado #|Suporte/.test(document.getElementById('modalTitulo').textContent || '')
+    && document.querySelector('#modalCorpo .sup-vai, #modalCorpo .sup-lista'), null, { timeout: 10000 }).catch(() => {});
+  return p.evaluate(() => ({ titulo: document.getElementById('modalTitulo').textContent.trim(),
+    vai: ((document.querySelector('#modalCorpo .sup-vai') || {}).textContent || '').replace(/\s+/g, ' ').trim() }));
 };
-const texto = u => { try{ return new URL(u).searchParams.get('text') || ''; }catch(e){ return ''; } };
+const abasNovas = [];
+ctx.on('page', x => abasNovas.push(x.url()));
 
 secao('1) No topo, à vista no celular');
 const bt = await p.evaluate(() => {
@@ -86,14 +90,16 @@ verdade('o botão "Suporte" existe e aparece, com o fone', bt && bt.visivel && /
 verdade('mora no topo da tela (não flutua por cima da agenda)', bt && bt.noTopo && bt.topo < 80, JSON.stringify(bt));
 verdade('com tamanho de dedo (44px)', bt && bt.alto >= 44, JSON.stringify(bt));
 
-secao('2) Abre o WhatsApp do suporte, dizendo o restaurante e a tela');
+secao('2) Abre o chamado com o suporte, dizendo o restaurante e a tela');
 let u = await abrir('#btAjuda');
-verdade('abre o número do suporte', u.startsWith('https://wa.me/' + NUMERO), u);
-verdade('a conversa já diz o restaurante', texto(u).includes(NOME), texto(u));
-verdade('e a tela em que a pessoa está', /Tela: Pedidos/.test(texto(u)), texto(u));
-await p.evaluate(() => irPara('clientes')); await p.waitForTimeout(900);
+igual_('abre a janela do chamado novo, no próprio painel', u.titulo, 'Novo chamado');
+verdade('o chamado já leva o restaurante', u.vai.includes(NOME), u.vai);
+verdade('e a tela em que a pessoa está', /tela Pedidos/.test(u.vai), u.vai);
+await p.evaluate(() => { fecharModal(); irPara('clientes'); }); await p.waitForTimeout(900);
 u = await abrir('#btAjuda');
-verdade('trocou de tela, a conversa acompanha (Clientes)', /Tela: Clientes/.test(texto(u)), texto(u));
+verdade('trocou de tela, o chamado acompanha (Clientes)', /tela Clientes/.test(u.vai), u.vai);
+verdade('e nada abriu o WhatsApp', abasNovas.length === 0, abasNovas.join(' '));
+await p.evaluate(() => fecharModal());
 
 secao('3) Também no menu');
 await p.evaluate(() => alternarLateral()); await p.waitForTimeout(600);
@@ -103,7 +109,7 @@ const lat = await p.evaluate(() => {
 });
 verdade('"Suporte" no menu, com o fone', lat && lat.visivel && /Suporte/.test(lat.txt) && lat.fone, JSON.stringify(lat));
 u = await abrir('#latAjuda');
-verdade('e abre o mesmo número, com o restaurante', u.startsWith('https://wa.me/' + NUMERO) && texto(u).includes(NOME), u);
+verdade('e abre o mesmo chamado, com o restaurante', u.titulo === 'Novo chamado' && u.vai.includes(NOME), JSON.stringify(u));
 
 verdade('sem erro de JavaScript', erros.length === 0, erros.slice(0, 3).join(' | '));
 await nav.close();

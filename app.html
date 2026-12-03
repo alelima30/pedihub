@@ -629,9 +629,9 @@ span.ajuda{display:block;margin-top:5px}
         <small id="latQuemPapel"></small>
       </span>
     </div>
-    <a class="lat-acao" id="latAjuda" href="#" target="_blank" rel="noopener"
-       onclick="return abrirAjuda(this)" title="Fale com o suporte do PediHub pelo WhatsApp">
-      <span data-ico="suporte"></span>Suporte</a>
+    <button type="button" class="lat-acao" id="latAjuda" onclick="abrirSuporte()"
+       title="Abrir um chamado com o suporte do PediHub">
+      <span data-ico="suporte"></span>Suporte</button>
     <button class="lat-acao" id="btInstalar" onclick="instalarApp()">
       <span data-ico="baixo"></span>Instalar aplicativo</button>
     <button class="lat-acao" onclick="trocarTema()" id="btTema">
@@ -669,10 +669,9 @@ span.ajuda{display:block;margin-top:5px}
             aria-label="Notificações" aria-expanded="false" aria-controls="sinoPainel">
       <span data-ico="sino"></span><span class="sino-num" id="sinoNum" hidden></span></button>
     <div class="sino-painel" id="sinoPainel" role="dialog" aria-label="Notificações" hidden></div>
-    <a class="tb-ajuda" id="btAjuda" href="#" target="_blank" rel="noopener"
-       onclick="return abrirAjuda(this)" aria-label="Suporte: fale com o PediHub pelo WhatsApp"
-       title="Fale com o suporte do PediHub pelo WhatsApp">
-      <span data-ico="suporte"></span><span class="tb-ajuda-txt">Suporte</span></a>
+    <button type="button" class="tb-ajuda" id="btAjuda" onclick="abrirSuporte()"
+       aria-label="Suporte: abrir um chamado com o PediHub" title="Abrir um chamado com o suporte do PediHub">
+      <span data-ico="suporte"></span><span class="tb-ajuda-txt">Suporte</span></button>
   </header>
   <!-- O MODO SUPORTE: a conta da plataforma dentro do painel de um cliente.
        Fica colada embaixo do topo, em toda tela, enquanto durar. -->
@@ -2355,7 +2354,7 @@ function ligarViradaDoDia(){
 
    Sobe a cada correção publicada. É o mesmo número do `sw.js`, e é de
    propósito: se os dois discordassem, o carimbo mentiria. */
-const VERSAO_APP = 'v9.cb0b28';
+const VERSAO_APP = 'v9.0c1a7d';
 
 function recarregarDeVerdade(){
   /* Recarregar com F5 pode devolver a mesma página do cache. Isto derruba o
@@ -2461,32 +2460,246 @@ async function sair(){
   location.href = 'entrar.html';
 }
 
-/* ── PRECISA DE AJUDA? ────────────────────────────────────────────────────
-   O WhatsApp de quem atende os donos de restaurante. Fica no topo de toda tela (e
-   no menu), e não num botão flutuante no canto: no celular ele ficaria em
-   cima do "Agendar" e do "Salvar" das janelas.
+/* ── SUPORTE: O CHAMADO (96_chamados.sql) ────────────────────────────────
+   "No suporte, em vez de WhatsApp, pode ser outra coisa?" O botão Suporte do
+   topo (e do menu) abre a janela dos chamados: a pessoa conta o problema, e
+   o chamado já leva o restaurante, a tela em que ela estava e o aparelho, as
+   duas primeiras perguntas que o suporte teria de fazer. A plataforma
+   responde no admin; a resposta chega aqui, no sino, e no celular de quem
+   abriu (se ligou os avisos).
 
-   A conversa já abre dizendo de que restaurante e de que tela a pessoa fala —
-   "não consigo marcar" sem saber de quem nem onde é a primeira coisa que o
-   suporte teria de perguntar. Montada na hora do toque, para levar a tela
-   de agora. Vazio = os dois somem. Só dígitos, com 55 e DDD. */
+   Fica no topo de toda tela, e não num botão flutuante no canto: no celular
+   ele ficaria em cima do "Salvar" das janelas.
+
+   O WhatsApp abaixo só aparece num caso: o banco ainda sem o 96 (o SQL não
+   foi colado), para ninguém ficar sem suporte enquanto isso. O "Comprar mais
+   mensagens" do Plano continua nele: é venda, não suporte. */
 const SUPORTE_WHATSAPP = '5511963659620';
 function linkDeAjuda(){
   const s = ((typeof bd !== 'undefined' && bd && bd.saloes) || [])
               .find(x => x.id === salaoAtual);
-  const tela = ((document.getElementById('tituloTela') || {}).textContent || '').trim();
   const txt = 'Olá! Preciso de ajuda com o PediHub.'
     + (s ? '\nRestaurante: ' + s.nome + (s.slug ? ' (' + s.slug + ')' : '') : '')
-    + (tela ? '\nTela: ' + tela : '') + '\n\n';
+    + (supEstado.tela ? '\nTela: ' + supEstado.tela : '') + '\n\n';
   return 'https://wa.me/' + SUPORTE_WHATSAPP + '?text=' + encodeURIComponent(txt);
 }
-function abrirAjuda(a){
-  a.href = linkDeAjuda();
-  return true;
+// O nome antigo do botão (o rodapé da Pedidos 2 ainda chama por ele).
+function abrirAjuda(){ abrirSuporte(); return false; }
+
+var supEstado = { lista: null, aberto: null, enviando: false, tela: '' };
+const SUP_SITUACAO = { aberto: ['Esperando o suporte', 'sup-esperando'],
+                       respondido: ['Respondido', 'sup-respondido'],
+                       fechado: ['Resolvido', 'sup-fechado'] };
+const SUP_ASSUNTOS = ['Pedidos', 'Cardápio', 'Impressora', 'Link do cliente', 'Pagamento e plano', 'Outro'];
+const supUm = x => Array.isArray(x) ? x[0] : x;
+const supAparelho = () => (typeof AvisosCelular !== 'undefined' && AvisosCelular.rotulo) ? AvisosCelular.rotulo() : '';
+const supQuando = ts => (ts && typeof quandoDoPedidoLoja === 'function') ? quandoDoPedidoLoja(ts) : '';
+const supNaTela = () => !!document.querySelector('#fundo.on #modalCorpo .sup');
+function supChip(st){
+  const [t, c] = SUP_SITUACAO[st] || SUP_SITUACAO.aberto;
+  return `<span class="sup-chip ${c}">${t}</span>`;
 }
-document.querySelectorAll('#btAjuda, #latAjuda').forEach(a => {
-  if(SUPORTE_WHATSAPP) a.href = 'https://wa.me/' + SUPORTE_WHATSAPP;
-  else a.style.display = 'none';
+function supJanela(titulo, corpo, botoes){
+  abrirModal(titulo, `<div class="sup">${corpo}</div>`, botoes);
+}
+
+async function abrirSuporte(id){
+  if(typeof fecharSino === 'function') fecharSino();
+  if(typeof fecharLateral === 'function') fecharLateral();
+  if(location.hash === '#suporte'){
+    try{ history.replaceState(null, '', location.pathname + location.search); }catch(e){}
+  }
+  // A tela de onde a pessoa veio (a janela aberta não muda o título do topo).
+  if(!supNaTela()) supEstado.tela = ((document.getElementById('tituloTela') || {}).textContent || '').trim();
+  if(typeof emSuporte === 'function' && emSuporte()){
+    return supJanela('Suporte', `<p class="sup-txt">Você está no modo suporte, dentro do painel deste
+      restaurante. Os chamados dele ficam no painel da plataforma, onde você responde.</p>`,
+      [['Fechar', 'fecharModal()']]);
+  }
+  if(typeof NA_NUVEM !== 'undefined' && !NA_NUVEM){
+    return supJanela('Suporte', `<p class="sup-txt">Na demonstração, o chamado não é enviado. Na sua conta,
+      o botão Suporte abre um chamado com a equipe do PediHub, e a resposta chega aqui no painel.</p>`,
+      [['Fechar', 'fecharModal()']]);
+  }
+  supJanela('Suporte', '<p class="sup-txt">Carregando seus chamados…</p>', [['Fechar', 'fecharModal()']]);
+  try{
+    const r = await Dados.chamar('chamados_do_restaurante', { p_salao: salaoAtual });
+    supEstado.lista = Array.isArray(r) ? r : [];
+  }catch(e){
+    if(!supNaTela()) return;
+    // Banco sem o 96: o dados.js troca o PGRST202 por "ainda não foi instalada".
+    if(e.codigo === 'PGRST202' || /PGRST202|could not find|does not exist|não foi instalada/i.test(e.message || ''))
+      return supSemBanco();
+    return supErro(e);
+  }
+  if(!supNaTela()) return;   // fechou a janela enquanto carregava
+  /* 'novo' (o sino, o aviso do celular): com UMA resposta nova, abre direto
+     a conversa dela; com mais de uma, a lista, com as novas marcadas. */
+  if(id === 'novo'){
+    const novos = supEstado.lista.filter(c => c.novo);
+    id = novos.length === 1 ? novos[0].id : null;
+  }
+  if(id) return supVer(id);
+  if(!supEstado.lista.length) return supNovo();
+  supLista();
+}
+
+function supLista(){
+  const L = supEstado.lista || [];
+  supJanela('Suporte', `
+    <p class="sup-txt">Fale com a equipe do PediHub. A resposta chega aqui, no sino e, se você ligou
+      os avisos, no celular.</p>
+    <div class="sup-lista">
+      ${L.map(c => `<button type="button" class="sup-item${c.novo ? ' novo' : ''}" data-id="${escapar(c.id)}"
+          onclick="supVer(this.dataset.id)">
+          <span class="sup-item-top"><b>#${escapar(c.numero)} · ${escapar(c.assunto)}</b>${supChip(c.status)}</span>
+          ${c.ultima ? `<span class="sup-item-ult">${c.ultima.de === 'suporte' ? 'Suporte: ' : ''}${escapar(c.ultima.texto)}</span>` : ''}
+          <span class="sup-item-pe">${c.novo ? '<span class="sup-novo">Resposta nova</span> · ' : ''}${escapar(supQuando(c.atualizadoEm))}${c.meu === false ? ' · aberto por ' + escapar(c.abertoPor) : ''}</span>
+        </button>`).join('')}
+    </div>`,
+    [['Fechar', 'fecharModal()'], ['Novo chamado', 'supNovo()', 'btn-p']]);
+}
+
+function supNovo(){
+  const s = ((typeof bd !== 'undefined' && bd && bd.saloes) || []).find(x => x.id === salaoAtual);
+  const temLista = !!(supEstado.lista && supEstado.lista.length);
+  const vai = [s ? s.nome : 'seu restaurante', supEstado.tela ? 'tela ' + supEstado.tela : '', supAparelho()]
+    .filter(Boolean).map(escapar).join(' · ');
+  supJanela('Novo chamado', `
+    <p class="sup-txt">Conte o que aconteceu. A equipe do PediHub responde aqui no painel.</p>
+    <div class="sup-temas" role="group" aria-label="Sobre o quê">
+      ${SUP_ASSUNTOS.map(a => `<button type="button" class="sup-tema" onclick="supTema(this)">${a}</button>`).join('')}
+    </div>
+    <label class="sup-campo">Assunto
+      <input id="supAssunto" maxlength="120" autocomplete="off" placeholder="Ex.: a impressora não imprime o pedido"></label>
+    <label class="sup-campo">O que aconteceu?
+      <textarea id="supTexto" rows="5" maxlength="4000"
+        placeholder="O que você fez, o que esperava e o que apareceu na tela."></textarea></label>
+    <p class="sup-vai">Vai junto: ${vai}</p>
+    <p class="sup-erro" id="supErro" role="alert" hidden></p>`,
+    [[temLista ? 'Voltar' : 'Cancelar', temLista ? 'supLista()' : 'fecharModal()'],
+     ['Enviar', 'supEnviarNovo()', 'btn-p']]);
+}
+function supTema(b){
+  document.querySelectorAll('#modalCorpo .sup-tema').forEach(x => x.classList.toggle('on', x === b));
+  const i = document.getElementById('supAssunto');
+  if(!i) return;
+  const atual = i.value.trim();
+  // Só troca o que o próprio botão escreveu: o assunto digitado fica.
+  if(!atual || SUP_ASSUNTOS.includes(atual)) i.value = b.textContent === 'Outro' ? '' : b.textContent;
+}
+function supMostrarErro(msg, foco){
+  const e = document.getElementById('supErro');
+  if(e){ e.textContent = msg; e.hidden = false; }
+  const f = foco && document.getElementById(foco);
+  if(f) f.focus();
+}
+function supBotoes(travar){
+  document.querySelectorAll('#modalPe button').forEach(b => { b.disabled = !!travar; });
+}
+
+async function supEnviarNovo(){
+  if(supEstado.enviando) return;
+  const assunto = ((document.getElementById('supAssunto') || {}).value || '').trim();
+  const texto = ((document.getElementById('supTexto') || {}).value || '').trim();
+  if(assunto.length < 3) return supMostrarErro('Escreva o assunto em poucas palavras.', 'supAssunto');
+  if(texto.length < 3) return supMostrarErro('Conte o que aconteceu.', 'supTexto');
+  supEstado.enviando = true; supBotoes(true);
+  try{
+    const r = supUm(await Dados.chamar('abrir_chamado', { p_salao: salaoAtual, p_assunto: assunto,
+      p_texto: texto, p_tela: supEstado.tela || null, p_aparelho: supAparelho() || null }));
+    supEstado.lista = null;
+    supEstado.enviando = false;
+    await supVer(r.id, 'Chamado enviado. A resposta chega aqui e no sino.');
+  }catch(e){
+    supMostrarErro(e.message || 'Não consegui enviar. Confira a internet e tente de novo.');
+  }finally{
+    supEstado.enviando = false; supBotoes(false);
+  }
+}
+
+async function supVer(id, recado){
+  let c;
+  try{ c = supUm(await Dados.chamar('ver_chamado', { p_chamado: id })); }
+  catch(e){ return supErro(e); }
+  supEstado.aberto = c;
+  if(typeof pedirSino === 'function') pedirSino(true);   // lido: o sino apaga
+  supConversa(recado);
+}
+function supConversa(recado){
+  const c = supEstado.aberto;
+  if(!c) return;
+  const fechado = c.status === 'fechado';
+  supJanela('Chamado #' + c.numero, `
+    <div class="sup-cab"><b>${escapar(c.assunto)}</b>${supChip(c.status)}</div>
+    <p class="sup-meta">Aberto por ${escapar(c.abertoPor)} · ${escapar(supQuando(c.criadoEm))}${c.tela ? ' · tela ' + escapar(c.tela) : ''}</p>
+    ${recado ? `<p class="sup-ok" role="status">${escapar(recado)}</p>` : ''}
+    <div class="sup-conversa">
+      ${(c.mensagens || []).map(m => `<div class="sup-msg ${m.de === 'suporte' ? 'dele' : 'nosso'}">
+          <span class="sup-msg-de">${m.de === 'suporte' ? 'Suporte PediHub' : escapar(m.autor || 'Equipe')} · ${escapar(supQuando(m.criadoEm))}</span>
+          <div class="sup-msg-txt">${escapar(m.texto)}</div>
+        </div>`).join('')}
+    </div>
+    <p class="sup-txt">${fechado ? 'Este chamado foi resolvido. Se o problema voltou, escreva abaixo que ele reabre.'
+      : c.status === 'aberto' ? 'A equipe do PediHub já recebeu. A resposta aparece aqui e no sino.'
+      : 'Respondeu sua dúvida? Toque em Resolvido. Se não, escreva abaixo.'}</p>
+    <label class="sup-campo">${fechado ? 'Escrever de novo' : 'Responder'}
+      <textarea id="supResposta" rows="3" maxlength="4000" placeholder="Sua mensagem"></textarea></label>
+    <p class="sup-erro" id="supErro" role="alert" hidden></p>`,
+    [['Voltar', 'supVoltar()']].concat(fechado ? [] : [['Resolvido', 'supFechar()']],
+      [['Enviar', 'supResponder()', 'btn-p']]));
+  // A conversa termina na última mensagem: é ela que a pessoa veio ler.
+  const corpo = document.getElementById('modalCorpo');
+  const ultima = corpo && corpo.querySelector('.sup-msg:last-child');
+  if(ultima && corpo.scrollHeight > corpo.clientHeight) corpo.scrollTop = Math.max(0, ultima.offsetTop - 80);
+}
+function supVoltar(){ supEstado.aberto = null; abrirSuporte(); }
+
+async function supResponder(){
+  if(supEstado.enviando || !supEstado.aberto) return;
+  const t = ((document.getElementById('supResposta') || {}).value || '').trim();
+  if(!t) return supMostrarErro('Escreva a mensagem.', 'supResposta');
+  supEstado.enviando = true; supBotoes(true);
+  try{
+    supEstado.aberto = supUm(await Dados.chamar('responder_chamado', { p_chamado: supEstado.aberto.id, p_texto: t }));
+    supConversa('Mensagem enviada.');
+  }catch(e){
+    supMostrarErro(e.message || 'Não consegui enviar. Confira a internet e tente de novo.');
+  }finally{
+    supEstado.enviando = false; supBotoes(false);
+  }
+}
+async function supFechar(){
+  if(supEstado.enviando || !supEstado.aberto) return;
+  supEstado.enviando = true; supBotoes(true);
+  try{
+    supEstado.aberto = supUm(await Dados.chamar('fechar_chamado', { p_chamado: supEstado.aberto.id }));
+    supConversa('Chamado marcado como resolvido.');
+  }catch(e){
+    supMostrarErro(e.message || 'Não consegui marcar agora. Tente de novo.');
+  }finally{
+    supEstado.enviando = false; supBotoes(false);
+  }
+}
+function supErro(e){
+  supJanela('Suporte', `<p class="sup-txt">Não consegui abrir os chamados agora. Confira a internet e
+    tente de novo.</p><p class="sup-meta">${escapar((e && e.message) || '')}</p>`,
+    [['Fechar', 'fecharModal()'], ['Tentar de novo', 'abrirSuporte()', 'btn-p']]);
+}
+// Banco sem o 96: ninguém fica sem suporte enquanto o SQL não é colado.
+function supSemBanco(){
+  supJanela('Suporte', `<p class="sup-txt">O suporte por chamado está sendo ligado. Enquanto isso, fale com
+    a equipe do PediHub pelo WhatsApp.</p>`,
+    SUPORTE_WHATSAPP ? [['Fechar', 'fecharModal()'], ['Abrir o WhatsApp', 'supWhatsApp()', 'btn-p']]
+                     : [['Fechar', 'fecharModal()']]);
+}
+function supWhatsApp(){
+  window.open(linkDeAjuda(), '_blank', 'noopener');
+  fecharModal();
+}
+// O aviso no celular abre o painel em #suporte (o service worker navega até lá).
+window.addEventListener('hashchange', () => {
+  if(location.hash === '#suporte' && typeof salaoAtual !== 'undefined' && salaoAtual) abrirSuporte('novo');
 });
 
 function trocarTema(){
@@ -20653,8 +20866,16 @@ async function atualizarSino(){
   sinoUltima = Date.now();
   const deQuem = salaoAtual;
   try{
-    const r = await Dados.chamar('sino_do_painel', { p_salao: deQuem });
-    if(deQuem === salaoAtual) sinoDados = Object.assign({ itens: [], avisos: [] }, Array.isArray(r) ? r[0] : r, { salao: deQuem });
+    /* Os chamados com resposta do suporte que esta pessoa não leu (96): à
+       parte, e sem derrubar o sino num banco ainda sem o 96. */
+    const [r, nChamados] = await Promise.all([
+      Dados.chamar('sino_do_painel', { p_salao: deQuem }),
+      Dados.chamar('chamados_no_sino', { p_salao: deQuem }).catch(() => 0)]);
+    if(deQuem === salaoAtual){
+      sinoDados = Object.assign({ itens: [], avisos: [] }, Array.isArray(r) ? r[0] : r, { salao: deQuem });
+      const nc = Number(Array.isArray(nChamados) ? nChamados[0] : nChamados) || 0;
+      if(nc > 0) sinoDados.itens = (sinoDados.itens || []).concat([{ tipo: 'chamado', qtd: nc }]);
+    }
   }catch(e){
     console.info('[PediHub] sino:', e.message);
     /* O banco ainda sem o 54 (o SQL não foi colado): o sino fica escondido,
@@ -20684,6 +20905,9 @@ function linhasDoSino(d){
     else if(i.tipo === 'pedidos_loja') L.push({ ic: 'carrinho', tela: 'pedidosloja',
       t: sinoPlural(q, 'pedido novo', 'pedidos novos') + ' da loja',
       s: 'Confira com o cliente o que tem e venda pelo painel.' });
+    else if(i.tipo === 'chamado') L.push({ ic: 'suporte', suporte: true,
+      t: q === 1 ? 'O suporte respondeu seu chamado' : 'O suporte respondeu ' + q + ' chamados',
+      s: 'Toque para ler a resposta.' });
     else if(i.tipo === 'pedidos') L.push({ ic: 'carrinho', tela: 'pedidos',
       t: sinoPlural(q, 'pedido novo', 'pedidos novos'), s: 'Aceite para começar o preparo.' });
     else if(i.tipo === 'parcelas') L.push({ ic: 'dinheiro', tela: 'crediario', urgente: true,
@@ -20731,7 +20955,7 @@ function linhasDoSino(d){
 // O número do sino: cada horário, pedido e parcela conta; o resto, um.
 function contaDoSino(d){
   if(!d) return 0;
-  const porUnidade = ['a_confirmar', 'sinal', 'pedidos_loja', 'pedidos', 'parcelas', 'conta_excluida'];
+  const porUnidade = ['a_confirmar', 'sinal', 'pedidos_loja', 'pedidos', 'parcelas', 'conta_excluida', 'chamado'];
   return (d.itens || []).reduce((n, i) => n + (porUnidade.includes(i.tipo) ? (Number(i.qtd) || 0) : 1), 0)
     + (d.avisos || []).length;
 }
@@ -21013,6 +21237,7 @@ function sinoIr(k){
   const l = ((painel && painel._linhas) || [])[k];
   fecharSino();
   if(!l) return;
+  if(l.suporte) return abrirSuporte('novo');
   // Ver o aviso da conta excluída é tê-lo visto: sai do sino (a marca na ficha fica).
   if(l.marcar === 'contas'){
     Dados.chamar('ver_contas_excluidas', { p_salao: salaoAtual })
@@ -26811,6 +27036,11 @@ function iniciar(){
   /* Os atalhos do app instalado (manifest: #pedidos, #produtos) abrem a aba
      certa — uma vez por carga, como o abrir em Pedidos. */
   const abaDoAtalho = (location.hash || '').slice(1);
+  // O aviso "O suporte respondeu" (96) abre o painel em #suporte.
+  if(abaDoAtalho === 'suporte' && !window.__atalhoUsado){
+    window.__atalhoUsado = true;
+    setTimeout(() => abrirSuporte('novo'), 300);
+  }
   if(abaDoAtalho && !window.__atalhoUsado && minhasTelas().some(t => t[0] === abaDoAtalho)){
     window.__atalhoUsado = true;
     if(abaDoAtalho !== telaAtual) irPara(abaDoAtalho);

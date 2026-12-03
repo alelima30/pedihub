@@ -142,6 +142,28 @@ a.acao{text-decoration:none;display:inline-block}
   border:1px solid rgba(234,88,12,.2);
 }
 .vazio{padding:22px;text-align:center;color:rgba(237,244,243,.42);font-size:14px}
+/* ── Os chamados de suporte (96_chamados.sql) ───────────────────────────── */
+.ch-topo{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-bottom:10px}
+.ch-topo .ch-conta{color:rgba(237,244,243,.6);font-size:13.5px}
+.ch-novo{display:inline-block;width:8px;height:8px;border-radius:50%;background:#FB923C;margin-right:6px;vertical-align:middle}
+td .ch-ult{font-size:12.5px;color:rgba(237,244,243,.55);max-width:360px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ch-aberto{background:#292524;border:1px solid rgba(234,88,12,.2);border-radius:11px;padding:16px 18px}
+.ch-aberto .ch-cab{display:flex;gap:10px;align-items:flex-start;justify-content:space-between;flex-wrap:wrap}
+.ch-aberto .ch-cab b{font-size:16px}
+.ch-dados{font-size:12.5px;color:rgba(237,244,243,.55);margin:4px 0 12px;line-height:1.7}
+.ch-conversa{display:grid;gap:9px;margin-bottom:12px}
+.ch-msg{max-width:86%;padding:9px 12px;border-radius:12px;border:1px solid rgba(234,88,12,.18)}
+.ch-msg.restaurante{justify-self:start;background:#1C1917}
+.ch-msg.suporte{justify-self:end;background:rgba(234,88,12,.14)}
+.ch-msg .de{display:block;font-size:11.5px;font-weight:700;color:rgba(237,244,243,.5);margin-bottom:2px}
+.ch-msg .txt{white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px;line-height:1.5}
+.ch-aberto textarea{width:100%;background:#1C1917;border:1px solid rgba(234,88,12,.26);border-radius:7px;
+  padding:8px 10px;font:inherit;font-size:14px;color:inherit;resize:vertical;min-height:84px}
+.ch-botoes{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.acao.forte{background:#EA580C;border-color:#EA580C;color:#fff}
+.acao.forte:hover{background:#C2410C;color:#fff}
+.acao:disabled{opacity:.55;cursor:default}
+@media (max-width:700px){ .ch-msg{max-width:96%} td .ch-ult{max-width:200px} }
 /* ── Os avisos do sino (54_sino.sql) ────────────────────────────────────── */
 .aviso-form{display:grid;gap:8px;margin-top:10px}
 .aviso-form input,.aviso-form textarea{width:100%;background:#1C1917;border:1px solid rgba(234,88,12,.26);
@@ -190,6 +212,8 @@ a.acao{text-decoration:none;display:inline-block}
 
 let painel = null;
 let painelSaude = null;
+let chamados = null;        // a lista (96); null = banco sem o 96
+let chamadoAberto = null;   // o chamado na tela, com a conversa
 
 const real = v => (Number(v) || 0)
   .toLocaleString('pt-BR', { style:'currency', currency:'BRL', maximumFractionDigits:0 });
@@ -265,6 +289,10 @@ async function carregar(){
       Dados.chamar('avisos_plataforma_admin')
         .catch(e => { console.info('[plataforma] avisos:', e.message); return null; }),
     ]);
+    // Os chamados de suporte (96). Banco sem ele: a seção diz o que colar.
+    chamados = await Dados.chamar('chamados_plataforma')
+      .then(x => Array.isArray(x) ? x : [])
+      .catch(e => { console.info('[plataforma] chamados:', e.message); return null; });
     /* O check-up vem à parte e não derruba o painel: banco sem o 40_saude.sql
        responde que a função não existe, e a tela diz isso no lugar dele. */
     painelSaude = await Dados.chamar('saude_plataforma')
@@ -331,6 +359,9 @@ function desenhar(){
       <div class="pe">cobrar ou suspender</div>
     </div>` : ''}
   </div>`;
+
+  // Os chamados vêm antes de tudo: é gente esperando resposta.
+  h += `<h2 id="chTitulo">Chamados de suporte</h2><div id="chamados"></div>`;
 
   h += blocoSaude();
 
@@ -536,6 +567,7 @@ function desenhar(){
   }
 
   document.getElementById('corpo').innerHTML = h;
+  desenharChamados();
 }
 
 /* ── Saúde do sistema ─────────────────────────────────────────────────────
@@ -751,6 +783,149 @@ async function ligarMensagemRemarcado(ligar){
     alert('Não consegui mudar.\n\n' + e.message);
   }
 }
+
+/* ── Os chamados de suporte (96_chamados.sql) ─────────────────────────────
+   O restaurante abre pelo botão Suporte do painel; aqui você lê e responde.
+   A resposta chega no sino do restaurante e no celular de quem abriu (se
+   ligou os avisos). Primeiro os que esperam você, depois os outros. */
+const CH_SITUACAO = { aberto: ['esperando você', 'teste'], respondido: ['respondido', 'pago'],
+                      fechado: ['resolvido', 'gratis'] };
+function chEtq(st){
+  const [t, c] = CH_SITUACAO[st] || CH_SITUACAO.aberto;
+  return `<span class="etq ${c}">${t}</span>`;
+}
+function quandoCurto(d){
+  if(!d) return '';
+  const x = new Date(d);
+  return x.toLocaleDateString('pt-BR', { day:'2-digit', month:'2-digit' }) + ' '
+    + x.toLocaleTimeString('pt-BR', { hour:'2-digit', minute:'2-digit' });
+}
+function desenharChamados(){
+  const alvo = document.getElementById('chamados');
+  if(!alvo) return;
+  const titulo = document.getElementById('chTitulo');
+  if(chamados === null){
+    alvo.innerHTML = `<div class="recado"><b>Os chamados ainda não estão no banco.</b>
+      Cole o <code>supabase/96_chamados.sql</code> no SQL Editor do Supabase. Enquanto isso,
+      o botão Suporte do painel oferece o WhatsApp.</div>`;
+    return;
+  }
+  const esperando = chamados.filter(c => c.status === 'aberto').length;
+  if(titulo) titulo.textContent = 'Chamados de suporte' + (esperando ? ' · ' + esperando + ' esperando você' : '');
+  document.title = (esperando ? '(' + esperando + ') ' : '') + 'Plataforma | PediHub';
+  if(chamadoAberto) return desenharChamadoAberto(alvo);
+  alvo.innerHTML = `<div class="ch-topo">
+      <span class="ch-conta">${chamados.length ? chamados.length + ' chamado(s) nos últimos 30 dias' : ''}</span>
+      <button class="acao" onclick="atualizarChamados()">Atualizar</button>
+    </div>
+    ${chamados.length ? `<div class="rolo"><table>
+      <thead><tr><th>Chamado</th><th>Restaurante</th><th>Situação</th><th>Última mensagem</th><th>Quando</th><th></th></tr></thead><tbody>
+      ${chamados.map(c => `<tr>
+        <td><div class="nome">${c.novo ? '<span class="ch-novo" title="Mensagem nova"></span>' : ''}#${escapar(c.numero)} · ${escapar(c.assunto)}</div>
+          <div class="slug">por ${escapar(c.abertoPor)}${c.tela ? ' · ' + escapar(c.tela) : ''}</div></td>
+        <td><div class="nome">${escapar(c.salao)}</div><div class="slug">${escapar(c.slug)}</div></td>
+        <td>${chEtq(c.status)}</td>
+        <td><div class="ch-ult">${c.ultima ? (c.ultima.de === 'suporte' ? 'Você: ' : '') + escapar(c.ultima.texto) : ''}</div></td>
+        <td class="num">${escapar(quandoCurto(c.atualizadoEm))}</td>
+        <td><button class="acao${c.status === 'aberto' ? ' forte' : ''}" data-id="${escapar(c.id)}"
+              onclick="abrirChamado(this.dataset.id)">${c.status === 'aberto' ? 'Responder' : 'Abrir'}</button></td>
+      </tr>`).join('')}
+      </tbody></table></div>`
+    : `<div class="rolo"><div class="vazio">Nenhum chamado ainda. Quando um restaurante tocar em Suporte, ele aparece aqui.</div></div>`}`;
+}
+function desenharChamadoAberto(alvo){
+  const c = chamadoAberto;
+  const fechado = c.status === 'fechado';
+  alvo.innerHTML = `<div class="ch-aberto" id="chAberto">
+    <div class="ch-cab"><b>#${escapar(c.numero)} · ${escapar(c.assunto)}</b>${chEtq(c.status)}</div>
+    <div class="ch-dados">${escapar(c.salao)} (${escapar(c.slug)}) · aberto por ${escapar(c.abertoPor)} em ${escapar(quandoCurto(c.criadoEm))}
+      ${c.tela ? '<br>Tela: ' + escapar(c.tela) : ''}${c.aparelho ? ' · Aparelho: ' + escapar(c.aparelho) : ''}</div>
+    <div class="ch-conversa">
+      ${(c.mensagens || []).map(m => `<div class="ch-msg ${m.de === 'suporte' ? 'suporte' : 'restaurante'}">
+        <span class="de">${m.de === 'suporte' ? 'Suporte PediHub' : escapar(m.autor || 'Restaurante')} · ${escapar(quandoCurto(m.criadoEm))}</span>
+        <div class="txt">${escapar(m.texto)}</div></div>`).join('')}
+    </div>
+    <textarea id="chResposta" maxlength="4000" placeholder="${fechado ? 'Escrever de novo (o chamado continua resolvido)' : 'Sua resposta para o restaurante'}"></textarea>
+    <div class="ch-botoes">
+      <button class="acao forte" id="chBtResponder" onclick="responderChamado(false)">Responder</button>
+      ${fechado ? '' : `<button class="acao" onclick="responderChamado(true)">Responder e fechar</button>
+      <button class="acao" onclick="fecharChamadoAberto()">Fechar sem responder</button>`}
+      <a class="acao" href="app.html?suporte=${encodeURIComponent(c.salaoId)}" target="_blank" rel="noopener">Abrir o painel do restaurante</a>
+      <button class="acao" onclick="voltarAosChamados()">Voltar à lista</button>
+    </div>
+  </div>`;
+}
+async function atualizarChamados(){
+  try{
+    const x = await Dados.chamar('chamados_plataforma');
+    chamados = Array.isArray(x) ? x : [];
+    desenharChamados();
+  }catch(e){
+    console.error('[plataforma] chamados:', e);
+    alert('Não consegui atualizar os chamados.\n\n' + e.message);
+  }
+}
+async function abrirChamado(id){
+  try{
+    const c = await Dados.chamar('ver_chamado_plataforma', { p_chamado: id });
+    chamadoAberto = Array.isArray(c) ? c[0] : c;
+    const l = (chamados || []).find(x => x.id === id);
+    if(l) l.novo = false;
+    desenharChamados();
+    const caixa = document.getElementById('chAberto');
+    if(caixa) caixa.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }catch(e){
+    console.error('[plataforma] abrir chamado:', e);
+    alert('Não consegui abrir o chamado.\n\n' + e.message);
+  }
+}
+let _respondendoChamado = false;
+async function responderChamado(fechar){
+  if(_respondendoChamado || !chamadoAberto) return;
+  const t = ((document.getElementById('chResposta') || {}).value || '').trim();
+  if(!t) return alert('Escreva a resposta.');
+  _respondendoChamado = true;
+  document.querySelectorAll('#chAberto button').forEach(b => { b.disabled = true; });
+  try{
+    const c = await Dados.chamar('responder_chamado_plataforma',
+      { p_chamado: chamadoAberto.id, p_texto: t, p_fechar: !!fechar });
+    chamadoAberto = Array.isArray(c) ? c[0] : c;
+    const x = await Dados.chamar('chamados_plataforma').catch(() => null);
+    if(Array.isArray(x)) chamados = x;
+    desenharChamados();
+  }catch(e){
+    console.error('[plataforma] responder chamado:', e);
+    alert('Não consegui enviar a resposta.\n\n' + e.message);
+    document.querySelectorAll('#chAberto button').forEach(b => { b.disabled = false; });
+  }finally{
+    _respondendoChamado = false;
+  }
+}
+async function fecharChamadoAberto(){
+  if(!chamadoAberto || !confirm('Fechar o chamado #' + chamadoAberto.numero + ' sem responder?')) return;
+  try{
+    const c = await Dados.chamar('fechar_chamado_plataforma', { p_chamado: chamadoAberto.id });
+    chamadoAberto = Array.isArray(c) ? c[0] : c;
+    const x = await Dados.chamar('chamados_plataforma').catch(() => null);
+    if(Array.isArray(x)) chamados = x;
+    desenharChamados();
+  }catch(e){
+    console.error('[plataforma] fechar chamado:', e);
+    alert('Não consegui fechar o chamado.\n\n' + e.message);
+  }
+}
+function voltarAosChamados(){
+  chamadoAberto = null;
+  atualizarChamados();
+}
+/* A lista se atualiza sozinha a cada minuto, com a aba à vista e nada
+   aberto: chamado novo aparece sem precisar recarregar a página. */
+setInterval(() => {
+  if(document.hidden || chamadoAberto || chamados === null || !document.getElementById('chamados')) return;
+  Dados.chamar('chamados_plataforma')
+    .then(x => { if(Array.isArray(x) && !chamadoAberto){ chamados = x; desenharChamados(); } })
+    .catch(e => console.info('[plataforma] chamados:', e.message));
+}, 60000);
 
 /* ── Os avisos do sino ────────────────────────────────────────────────────── */
 /* Um aviso por toque: depois do "OK" da pergunta, o segundo toque saía com

@@ -452,14 +452,14 @@ function pintarRodape(){
   const entregues = fim.filter(p => p.status === 'entregue');
   const cancelados = fim.length - entregues.length;
   const soma = entregues.reduce((s, p) => s + Number(p.total || 0), 0);
-  const suporte = typeof SUPORTE_WHATSAPP !== 'undefined' && SUPORTE_WHATSAPP;
+  const suporte = typeof abrirSuporte === 'function';
   el.innerHTML = `
     <span class="p2-rodape-ic">${ico('ok')}</span>
     <span class="p2-rodape-txt"><b>Concluídos nas últimas 24 horas:</b>
       ${plural(entregues.length, 'entregue', 'entregues')} <span class="p2-rodape-sep" aria-hidden="true">|</span> ${real(soma)}${
       cancelados ? ' · ' + plural(cancelados, 'cancelado', 'cancelados') : ''}</span>
     <span class="p2-espaco"></span>
-    ${suporte ? `<a class="p2-link" href="#" target="_blank" rel="noopener" onclick="return abrirAjuda(this)">${ico('suporte')}Suporte</a>` : ''}
+    ${suporte ? `<button type="button" class="p2-link" onclick="abrirSuporte()">${ico('suporte')}Suporte</button>` : ''}
     <button type="button" class="p2-link p2-link-forte" aria-expanded="${P2.concluidos}" aria-controls="p2Fim"
       onclick="P2.verTodos()">${P2.concluidos ? 'Ocultar os concluídos' : 'Ver todos os pedidos'}${ico('setaLonga')}</button>`;
   if(!fimEl) return;
