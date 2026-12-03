@@ -2394,7 +2394,7 @@ function ligarViradaDoDia(){
 
    Sobe a cada correção publicada. É o mesmo número do `sw.js`, e é de
    propósito: se os dois discordassem, o carimbo mentiria. */
-const VERSAO_APP = 'v9.e24811';
+const VERSAO_APP = 'v9.3c0321';
 
 function recarregarDeVerdade(){
   /* Recarregar com F5 pode devolver a mesma página do cache. Isto derruba o
@@ -3834,6 +3834,7 @@ function pintarClientes(){
     && clPassa(c, filtro, res)), ordem, res);
 
   const alvo = document.getElementById('listaClientes');
+  const semDado = '<span style="color:var(--txt3)">—</span>';
   // Sem o resumo (banco sem o 95), os filtros por pedido não têm como funcionar: diz isso.
   const semResumo = NA_NUVEM && clResumoFalta && ['recentes', 'sumidos', 'nunca'].includes(filtro);
   if(!lista.length){
@@ -3851,6 +3852,10 @@ function pintarClientes(){
       ${gestor ? '<th class="cl-num">Gastou</th>' : ''}<th></th>
     </tr></thead><tbody>` + lista.map(c => {
       const r = res[c.id];
+      /* Com o resumo na mão, quem não está nele nunca pediu: diz isso em vez
+         de três "—" soltos. Sem o resumo (fora da nuvem ou banco sem o 95),
+         não dá para saber, e aí fica o "—". */
+      const nunca = !r && !!clResumo;
       return `<tr>
         <td><b>${escapar(c.nome)}</b>${c.peloLink
           ? ' <span class="tag t-conc" title="Ele mesmo fez o cadastro pelo link do restaurante">cadastrou pelo link</span>' : ''}${c.contaExcluidaEm
@@ -3859,9 +3864,9 @@ function pintarClientes(){
           c.obs ? `<br><span style="font-size:12px;color:var(--txt2)">${escapar(c.obs)}</span>` : ''}${
           resumoDoLembrete(c.id) ? `<br><span class="lembrete-na-lista">${escapar(resumoDoLembrete(c.id))}</span>` : ''}</td>
         <td style="white-space:nowrap">${escapar(c.telefone ? telefoneNaTela(c.telefone) : '—')}</td>
-        <td class="cl-num">${r ? Number(r.pedidos) || 0 : '<span style="color:var(--txt3)">—</span>'}</td>
-        <td>${r && r.ultimo ? escapar(clDiaDe(r.ultimo)) : '<span style="color:var(--txt3)">—</span>'}</td>
-        ${gestor ? `<td class="cl-num">${r && r.gasto != null ? real(Number(r.gasto) || 0) : '<span style="color:var(--txt3)">—</span>'}</td>` : ''}
+        <td class="cl-num">${r ? Number(r.pedidos) || 0 : nunca ? '0' : semDado}</td>
+        <td>${r && r.ultimo ? escapar(clDiaDe(r.ultimo)) : nunca ? '<span style="color:var(--txt3)">nunca pediu</span>' : semDado}</td>
+        ${gestor ? `<td class="cl-num">${r && r.gasto != null ? real(Number(r.gasto) || 0) : nunca ? real(0) : semDado}</td>` : ''}
         <td style="text-align:right;white-space:nowrap">${zapDoCliente(c.id) ? `
           <button class="btn btn-peq btn-zap" onclick="falarComCliente('${c.id}')"
                   title="Falar com ${escapar(c.nome)} no WhatsApp"
@@ -3872,6 +3877,11 @@ function pintarClientes(){
     }).join('') + '</tbody></table></div>';
   // Sem isto o `data-ico` fica no HTML e nenhum ícone é desenhado.
   if(window.aplicarIcones) aplicarIcones(alvo);
+  /* O nome de cada linha no cartão do celular ("Pedidos", "Último pedido"…).
+     O pintar() rotula no fim, mas esta lista se redesenha sozinha (quando o
+     resumo chega, ao buscar, ao trocar filtro ou ordem), e aí os valores
+     ficavam soltos, sem dizer o que eram. */
+  rotularTabelas(alvo);
 }
 
 /* O resumo de cada ficha (95): quantos pedidos, o primeiro, o último e quanto
@@ -3915,7 +3925,9 @@ function clOrdenar(lista, ordem, res){
     gasto:   (a, b) => (Number(r(b).gasto) || 0) - (Number(r(a).gasto) || 0) || nome(a, b),
     novos:   (a, b) => String(b.criadoEm || '').localeCompare(String(a.criadoEm || '')) || nome(a, b),
   }[ordem];
-  return por ? lista.slice().sort(por) : lista;
+  // "Ordem: nome" (o padrão) ordena de verdade: a lista vem do banco na ordem
+  // em que as fichas chegaram, e a Zélia aparecia antes da Ana.
+  return lista.slice().sort(por || nome);
 }
 
 /* Exportar a lista de Clientes: o que está na tela (busca, filtro e ordem).

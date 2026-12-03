@@ -329,7 +329,7 @@ igual('as colunas de restaurante (sem "visitas" nem "faltas")', c.cab, ['Nome', 
 const ana1 = c.linhas.find(l => /^Ana Paula/.test(l[0]));
 igual('Ana Paula: 1 pedido (o cancelado não conta) e R$ 50 gastos', ana1 && [ana1[2], limpo(ana1[4])], ['1', 'R$ 50,00']);
 const zel = c.linhas.find(l => /^Zélia/.test(l[0]));
-igual('a Zélia, que nunca pediu, fica com traço', zel && [zel[2], zel[3]], ['—', '—']);
+igual('a Zélia, que nunca pediu, diz isso (em vez de três traços)', zel && [zel[2], zel[3], limpo(zel[4])], ['0', 'nunca pediu', 'R$ 0,00']);
 await pDono.selectOption('#clFiltro', 'nunca');
 igual('filtro "Nunca pediram"', (await clientes()).linhas.map(l => l[0].split(' ')[0]), ['Zélia']);
 await pDono.selectOption('#clFiltro', 'niver');
@@ -338,6 +338,7 @@ await pDono.selectOption('#clFiltro', 'recentes');
 // A Débora não tinha ficha: o pedido entregue abriu uma (65), e ela entra na lista.
 igual('filtro "Pediram nos últimos 30 dias"', (await clientes()).linhas.map(l => l[0].split(' ')[0]), ['Ana', 'Bruno', 'Débora']);
 await pDono.selectOption('#clFiltro', '');
+igual('"Ordem: nome" (o padrão) em ordem alfabética', (await clientes()).linhas.map(l => l[0].split(' ')[0]), ['Ana', 'Bruno', 'Débora', 'Zélia']);
 await pDono.selectOption('#clOrdem', 'gasto');
 igual('ordem "quem mais gastou"', (await clientes()).linhas.map(l => l[0].split(' ')[0]), ['Ana', 'Débora', 'Bruno', 'Zélia']);
 await pDono.selectOption('#clOrdem', 'novos');
@@ -410,6 +411,45 @@ const larg = await pCel.evaluate(() => ({ pagina: document.documentElement.scrol
   filtros: document.getElementById('relFiltros').scrollWidth <= document.getElementById('relFiltros').clientWidth + 1 }));
 verdade('a página não passa da largura da tela', larg.pagina <= larg.tela, JSON.stringify(larg));
 verdade('os filtros cabem', larg.filtros);
+
+/* Clientes no celular: a tabela vira cartão, e cada linha do cartão leva o
+   nome da coluna ("Pedidos", "Último pedido"…). A lista se redesenha sozinha
+   quando o resumo chega e ao trocar filtro ou ordem; antes, nesse redesenho,
+   os valores ficavam soltos, sem dizer o que eram. */
+await pCel.evaluate(() => irPara('clientes'));
+await pCel.waitForFunction(() => /R\$/.test((document.getElementById('clTabela') || {}).textContent || ''), null, { timeout: 10000 });
+const cartoes = () => pCel.evaluate(() => [...document.querySelectorAll('#clTabela tbody tr')].map(tr => {
+  const tds = [...tr.children];
+  return {
+    nome: tds[0].textContent.replace(/\s+/g, ' ').trim().split(' ')[0],
+    // o que aparece na tela: o rótulo (::before) e o valor de cada linha
+    linhas: tds.slice(1).map(td => ({
+      rot: getComputedStyle(td, '::before').content.replace(/^"|"$/g, ''),
+      acoes: td.hasAttribute('data-acoes'),
+      txt: td.textContent.replace(/\s+/g, ' ').trim(),
+    })),
+  };
+}));
+const semRotulo = cs => cs.flatMap(c => c.linhas.filter(l => !l.acoes && (!l.rot || l.rot === 'none')).map(l => c.nome + ': ' + l.txt));
+let cs = await cartoes();
+igual('cada linha do cartão diz o que é', semRotulo(cs), []);
+const zCel = cs.find(c => c.nome === 'Zélia');
+igual('a Zélia: Pedidos 0, Último pedido "nunca pediu", Gastou R$ 0,00',
+  zCel && zCel.linhas.filter(l => !l.acoes).slice(1).map(l => l.rot + ' ' + limpo(l.txt)),
+  ['Pedidos 0', 'Último pedido nunca pediu', 'Gastou R$ 0,00']);
+await pCel.selectOption('#clOrdem', 'gasto');
+igual('trocar a ordem redesenha e os nomes continuam', semRotulo(await cartoes()), []);
+await pCel.fill('#buscaCliente', 'a');
+igual('buscar também', semRotulo(await cartoes()), []);
+await pCel.fill('#buscaCliente', '');
+await pCel.selectOption('#clOrdem', '');
+await pCel.evaluate(() => { clResumoEm = 0; carregarResumoClientes(true); });
+await pCel.waitForFunction(() => !clResumoBuscando, null, { timeout: 10000 });
+igual('e quando o resumo chega de novo', semRotulo(await cartoes()), []);
+const largCl = await pCel.evaluate(() => ({ pagina: document.documentElement.scrollWidth, tela: innerWidth }));
+verdade('Clientes não passa da largura da tela', largCl.pagina <= largCl.tela, JSON.stringify(largCl));
+if(process.env.SAIDA) await pCel.screenshot({ path: path.join(process.env.SAIDA, 'clientes-celular.png'), fullPage: false });
+await pCel.evaluate(() => irPara('relatorios'));
 if(process.env.SAIDA){
   await pCel.screenshot({ path: path.join(process.env.SAIDA, 'relatorio-pedidos-celular.png'), fullPage: false });
   await pDono.evaluate(() => { irPara('relatorios'); });
