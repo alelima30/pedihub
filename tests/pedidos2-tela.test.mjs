@@ -6,9 +6,9 @@
 
    "Criar uma segunda tela de pedidos sem mexer na original." O que se cobra:
 
-     1. o menu: escondida por enquanto (fora do menu, atalho cai em Pedidos);
-        ligada, um item "Pedidos" só e a chave Lista | Quadro no alto das
-        duas telas, guardada no aparelho (recarregou, abre no Quadro);
+     1. o menu: liberada para todos os restaurantes, um item "Pedidos" só e
+        a chave Lista | Quadro no alto das duas telas, guardada no aparelho
+        (começa na Lista; escolheu o Quadro e recarregou, abre no Quadro);
      2. os mesmos pedidos do banco, nas três colunas, com os números do dia;
      3. cada botão faz o que o da tela original faz (aceitar, saiu, entregue,
         pronto, retirado, cancelar com motivo, item pronto, imprimir) e o
@@ -113,7 +113,7 @@ let respostaDoPrompt = '1h15';
 p.on('dialog', d => d.type() === 'prompt' ? d.accept(respostaDoPrompt) : d.accept());
 await p.addInitScript(([b, s]) => {
   window.PEDIHUB = { url:b, chave:'k', ambiente:'bancada' };
-  if(location.pathname.endsWith('app.html')){ localStorage.setItem('pedihub.sessao', JSON.stringify(s)); localStorage.setItem('pedihub.pedidos2', 'sim'); }
+  if(location.pathname.endsWith('app.html')){ localStorage.setItem('pedihub.sessao', JSON.stringify(s)); }
 }, [BASE, A.sessao()]);
 await p.goto(BASE + '/app.html');
 await p.waitForFunction(() => typeof irPara === 'function' && bd && Array.isArray(bd.saloes), null, { timeout: 20000 });
@@ -129,31 +129,22 @@ await p.evaluate(() => {
 });
 
 secao('1. O menu');
-{ // Escondida por enquanto: sem a chave do aparelho, ninguém a vê nem chega nela.
+{ // Liberada para todos: qualquer restaurante, sem nada ligado no aparelho, tem a chave e chega no Quadro.
   const h = await (await nav.newContext({ viewport:{ width:1280, height:800 } })).newPage();
-  h.on('pageerror', e => erros.push('escondida: ' + e.message));
+  h.on('pageerror', e => erros.push('para todos: ' + e.message));
   await h.addInitScript(([b, s]) => {
     window.PEDIHUB = { url:b, chave:'k', ambiente:'bancada' };
     if(location.pathname.endsWith('app.html')) localStorage.setItem('pedihub.sessao', JSON.stringify(s));
-  }, [BASE, A.sessao()]);
+  }, [BASE, B.sessao()]);
   await h.goto(BASE + '/app.html');
   await h.waitForFunction(() => typeof irPara === 'function' && bd && Array.isArray(bd.saloes), null, { timeout: 20000 });
+  await h.waitForTimeout(600);
   const r = await h.evaluate(() => { const menu = [...document.querySelectorAll('#abas .aba')].map(a => a.dataset.chave);
-    irPara('pedidos2'); return { menu, tela: telaAtual, titulo: document.getElementById('tituloTela').textContent }; });
-  verdade('escondida: "Pedidos 2" fora do menu (e "Pedidos" no lugar de sempre)', !r.menu.includes('pedidos2') && r.menu[0] === 'pedidos', r.menu.join(','));
-  verdade('escondida: ir para ela por atalho cai em Pedidos', r.tela === 'pedidos' && r.titulo === 'Pedidos', JSON.stringify(r));
-  verdade('escondida: sem a chave Lista | Quadro na tela Pedidos', await h.evaluate(() =>
-    document.getElementById('pdModo').hidden && !document.querySelector('#pdModo button')));
-  // "Só na Lanchonete do Zé": o restaurante da lista vê, sem a chave do aparelho.
-  const casa = await h.evaluate(() => { const lista = PEDIDOS2_NAS_CASAS.slice();
-    PEDIDOS2_NAS_CASAS.push(salaoAtual); montarAbas();
-    const menu = [...document.querySelectorAll('#abas .aba')].map(a => a.dataset.chave);
-    irPara('pedidos2'); const tela = telaAtual;
-    PEDIDOS2_NAS_CASAS.length = 0; PEDIDOS2_NAS_CASAS.push(...lista); irPara('pedidos');
-    return { menu, tela, lanchoneteDoZe: lista.includes('c7f89d26-29c1-4fc6-b4fb-989fb9c6bf26') }; });
-  verdade('restaurante da lista: um item "Pedidos" só no menu, e o Quadro abre',
-    casa.menu.includes('pedidos') && !casa.menu.includes('pedidos2') && casa.tela === 'pedidos2', JSON.stringify(casa));
-  verdade('e a Lanchonete do Zé está na lista', casa.lanchoneteDoZe);
+    const antes = { tela: telaAtual, chave: [...document.querySelectorAll('#pdModo button')].map(b => b.textContent.trim()) };
+    irPara('pedidos2'); return { menu, antes, tela: telaAtual, titulo: document.getElementById('tituloTela').textContent }; });
+  verdade('para todos: um item "Pedidos" só no menu, no lugar de sempre', !r.menu.includes('pedidos2') && r.menu[0] === 'pedidos', r.menu.join(','));
+  igual('para todos: o aparelho novo começa na Lista, com a chave Lista | Quadro', r.antes, { tela:'pedidos', chave:['Lista', 'Quadro'] });
+  verdade('para todos: o Quadro abre, com o título "Pedidos"', r.tela === 'pedidos2' && r.titulo === 'Pedidos', JSON.stringify(r));
   await h.context().close();
 }
 const abas = await p.evaluate(() => [...document.querySelectorAll('#abas .aba')].map(a => a.dataset.chave));
@@ -401,7 +392,7 @@ const pB = await (await nav.newContext({ viewport:{ width:1280, height:800 } }))
 pB.on('pageerror', e => erros.push('B: ' + e.message));
 await pB.addInitScript(([b, s]) => {
   window.PEDIHUB = { url:b, chave:'k', ambiente:'bancada' };
-  if(location.pathname.endsWith('app.html')){ localStorage.setItem('pedihub.sessao', JSON.stringify(s)); localStorage.setItem('pedihub.pedidos2', 'sim'); }
+  if(location.pathname.endsWith('app.html')){ localStorage.setItem('pedihub.sessao', JSON.stringify(s)); }
 }, [BASE, B.sessao()]);
 await pB.goto(BASE + '/app.html');
 await pB.waitForFunction(() => typeof irPara === 'function' && bd && Array.isArray(bd.saloes), null, { timeout: 20000 });
@@ -421,7 +412,7 @@ async function tamanho(nome, w, h, mobile){
   q.on('dialog', d => d.accept());
   await q.addInitScript(([b, s]) => {
     window.PEDIHUB = { url:b, chave:'k', ambiente:'bancada' };
-    if(location.pathname.endsWith('app.html')){ localStorage.setItem('pedihub.sessao', JSON.stringify(s)); localStorage.setItem('pedihub.pedidos2', 'sim'); }
+    if(location.pathname.endsWith('app.html')){ localStorage.setItem('pedihub.sessao', JSON.stringify(s)); }
   }, [BASE, A.sessao()]);
   await q.goto(BASE + '/app.html');
   await q.waitForFunction(() => typeof irPara === 'function' && bd && Array.isArray(bd.saloes), null, { timeout: 20000 });
