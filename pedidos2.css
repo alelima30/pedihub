@@ -97,25 +97,31 @@
 
 /* ── Os quatro números ─────────────────────────────────────────────────── */
 .p2-kpis{ display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); gap:14px }
+/* Cartão de número (modelo 1): ícone e nome numa linha só; o número grande;
+   à direita dele as barrinhas das últimas 8 horas; embaixo a comparação. */
 .p2-kpi{
-  display:grid; grid-template-columns:auto minmax(0, 1fr) auto; grid-template-areas:"ic txt faisca" "ic tend tend";
-  column-gap:12px; row-gap:4px; align-items:start; min-width:0;
+  display:grid; grid-template-columns:minmax(0, 1fr) auto; grid-template-areas:"topo topo" "num faisca" "tend tend";
+  column-gap:12px; row-gap:6px; align-items:end; min-width:0;
   background:var(--painel); border:1px solid var(--borda); border-radius:var(--p2-raio);
-  padding:16px 16px 14px; box-shadow:var(--p2-sombra);
+  padding:14px 16px; box-shadow:var(--p2-sombra);
 }
-.p2-kpi-ic{ grid-area:ic; width:44px; height:44px; flex:none; border-radius:50%; display:grid; place-items:center }
-.p2-kpi-ic .p2-ic{ width:21px; height:21px }
-.p2-kpi-txt{ grid-area:txt; display:flex; flex-direction:column; gap:2px; min-width:0 }
-.p2-kpi > .p2-tend{ grid-area:tend; justify-self:start }
-.p2-kpi-rot{ font-size:13px; font-weight:600; color:var(--txt2) }
-.p2-kpi-num{ font-size:30px; line-height:1.1; font-weight:750; letter-spacing:-.02em; color:var(--txt); font-variant-numeric:tabular-nums }
+.p2-kpi-topo{ grid-area:topo; display:flex; align-items:center; gap:9px; min-width:0; margin-bottom:2px }
+.p2-kpi-ic{ width:30px; height:30px; flex:none; border-radius:9px; display:grid; place-items:center }
+.p2-kpi-ic .p2-ic{ width:17px; height:17px }
+.p2-kpi-rot{ font-size:13.5px; font-weight:600; color:var(--txt2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0 }
+.p2-kpi-num{ grid-area:num; font-size:36px; line-height:1.05; font-weight:650; letter-spacing:-.02em; color:var(--txt) }
+.p2-kpi > .p2-tend{ grid-area:tend; justify-self:start; min-height:18px }
 .p2-tend{ display:inline-flex; align-items:center; gap:4px; font-size:12.5px; font-weight:650; white-space:nowrap }
 .p2-tend small{ font-weight:500; color:var(--txt2); font-size:12px }
-.p2-tend .p2-ic{ width:15px; height:15px }
+.p2-tend .p2-ic{ width:15px; height:15px; flex:none }
 .p2-sobe{ color:var(--p2-verde-txt) }
 .p2-desce{ color:var(--p2-erro) }
 .p2-tend-neutra{ color:var(--txt2); font-weight:500 }
-.p2-faisca{ grid-area:faisca; align-self:end; width:96px; height:34px; overflow:visible }
+/* Barrinhas: as horas que passaram em cinza, a de agora na cor do cartão;
+   hora com zero fica um tracinho no chão. */
+.p2-faisca{ grid-area:faisca; display:flex; align-items:flex-end; gap:3px; height:28px; margin-bottom:5px }
+.p2-faisca i{ display:block; width:5px; min-height:2px; border-radius:2px 2px 0 0; background:var(--borda-forte) }
+.p2-faisca i:last-child{ background:currentColor }
 .p2-kpi-laranja .p2-kpi-ic{ background:var(--p2-laranja-soft); color:var(--p2-laranja) }
 .p2-kpi-laranja .p2-faisca{ color:var(--p2-laranja) }
 .p2-kpi-verde .p2-kpi-ic{ background:var(--p2-verde-soft); color:var(--p2-verde) }
@@ -305,8 +311,7 @@ body.p2-ativo .p2-avatar:not([hidden]){
 
 /* ── Notebook e tablet ─────────────────────────────────────────────────── */
 @media (max-width:1280px){
-  .p2-kpi-num{ font-size:26px }
-  .p2-faisca{ width:78px }
+  .p2-kpi-num{ font-size:32px }
 }
 @media (max-width:1100px){
   .p2-kpis{ grid-template-columns:repeat(2, minmax(0, 1fr)) }
@@ -325,15 +330,22 @@ body.p2-ativo .p2-avatar:not([hidden]){
   .p2-barra .p2-btn{ flex:1 1 calc(50% - 6px) }
   .p2-check, .p2-chave{ min-height:40px }
   .p2-kpis{ gap:10px }
-  .p2-kpi{ padding:12px; grid-template-columns:auto minmax(0, 1fr); grid-template-areas:"ic faisca" "txt txt" "tend tend"; row-gap:8px }
+  .p2-kpi{ padding:12px; column-gap:8px; row-gap:4px }
   .p2-tempo-acoes{ width:100% }
   .p2-tempo-acoes .p2-btn{ flex:1 1 calc(50% - 4px) }
-  .p2-kpi-ic{ width:36px; height:36px }
-  .p2-kpi-ic .p2-ic{ width:18px; height:18px }
-  .p2-kpi-num{ font-size:24px }
-  .p2-faisca{ justify-self:end; align-self:center; width:64px; height:28px }
+  .p2-kpi-topo{ gap:7px }
+  .p2-kpi-ic{ width:26px; height:26px; border-radius:8px }
+  .p2-kpi-ic .p2-ic{ width:15px; height:15px }
+  .p2-kpi-rot{ font-size:13px }
+  .p2-kpi-num{ font-size:28px }
+  .p2-faisca{ gap:2px; height:22px; margin-bottom:4px }
+  .p2-faisca i{ width:4px }
   .p2-tend{ white-space:normal }
   .p2-tempo-chip{ min-height:40px; padding:0 14px }
+  /* O tempo de entrega numa linha só: o nome em cima, os quatro dividindo a largura. */
+  .p2-tempo{ width:100% }
+  .p2-tempo-rot, .p2-tempo-dica{ flex:1 1 100% }
+  .p2-tempo-chip{ flex:1 1 auto; padding:0 10px; justify-content:center; white-space:nowrap }
   .p2-abas{
     display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:6px; padding:4px;
     background:var(--painel); border:1px solid var(--borda); border-radius:14px;

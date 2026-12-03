@@ -6465,3 +6465,61 @@ body.tem-fundo .pd-aviso{
   .sup-msg{ max-width:94% }
   .sup-cab{ flex-wrap:wrap }
 }
+
+/* ── Pedidos: Lista ou Quadro ─────────────────────────────────────────────
+   A chave no alto das duas telas de pedidos (pintarModoPedidos, no app.html).
+   Só aparece onde Pedidos 2 está ligada; a escolha vale para o aparelho. */
+.modo-pedidos-lugar{ display:flex; justify-content:flex-end; margin:0 0 12px }
+.modo-pedidos-lugar[hidden]{ display:none }
+.modo-pedidos{
+  display:inline-flex; align-items:center; gap:2px; padding:4px;
+  background:var(--painel); border:1px solid var(--borda); border-radius:999px;
+}
+.modo-pedidos-rot{ font-size:12.5px; font-weight:600; color:var(--txt2); padding:0 8px 0 10px; white-space:nowrap }
+.modo-pedidos button{
+  display:inline-flex; align-items:center; justify-content:center; gap:6px; min-height:34px; padding:0 16px;
+  border:0; border-radius:999px; background:transparent; color:var(--txt2);
+  font:inherit; font-size:13.5px; font-weight:650; cursor:pointer; white-space:nowrap;
+}
+.modo-pedidos button:hover{ color:var(--txt) }
+.modo-pedidos button.on{ background:#C2410C; color:#fff; cursor:default }
+.modo-pedidos button .ic-svg{ width:17px; height:17px; flex:none; fill:none; stroke:currentColor; stroke-width:1.8;
+  stroke-linecap:round; stroke-linejoin:round }
+.modo-pedidos button:focus-visible{ outline:2px solid #C2410C; outline-offset:2px }
+#tela-pedidos2 .p2 > .modo-pedidos-lugar{ margin:0 }
+
+/* ── Pedidos (a tela Lista) no celular: só a arrumação ───────────────────
+   Os mesmos controles, na mesma ordem, cada um com o seu lugar: as chaves
+   duas por linha dentro de um cartão, os botões dividindo a linha, o
+   "+ Novo pedido" inteiro embaixo, e o tempo de entrega numa linha só. */
+@media (max-width:700px){
+  .modo-pedidos-lugar{ justify-content:stretch }
+  .modo-pedidos{ display:flex; width:100% }
+  .modo-pedidos button{ flex:1 1 0; min-height:40px }
+
+  /* Grade de duas colunas: as chaves e os botões ficam alinhados em
+     metades iguais. "Imprimir sozinho" e o "?" dele ganham a terceira linha
+     (o "?" logo ao lado, na metade da direita), para o nome não quebrar;
+     "Entrega e pagamento" e "+ Novo pedido" ocupam a linha inteira. */
+  #tela-pedidos > .barra{
+    display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:4px 10px; align-items:center;
+    background:var(--painel); border:1px solid var(--borda); border-radius:16px; padding:6px 12px 12px;
+  }
+  #tela-pedidos > .barra > label.check{ min-width:0; gap:8px; font-size:13.5px; line-height:1.25 }
+  #tela-pedidos > .barra > label.check span{ min-width:0 }
+  #tela-pedidos > .barra > label.check:has(#pdAutoImprimir){ grid-row:3; grid-column:1 }
+  #tela-pedidos > .barra > .imp-ajuda{
+    grid-row:3; grid-column:2; justify-self:start; width:40px; min-width:40px; height:40px; min-height:40px;
+    padding:0; border-radius:50%;
+  }
+  #tela-pedidos > .barra > .btn:not(.imp-ajuda){ width:100%; min-width:0; padding:0 8px }
+  #tela-pedidos > .barra > .btn[onclick^="abrirConfigPedidos"]{ grid-column:1 / -1 }
+  #tela-pedidos > .barra > .btn-p{ grid-column:1 / -1; margin-top:4px }
+
+  #tela-pedidos .tempo-entrega-barra{ gap:8px }
+  #tela-pedidos .tempo-entrega-barra .tempo-rot{ flex:1 1 100% }
+  #tela-pedidos .tempo-entrega-barra .btn{ flex:1 1 auto; padding:0 10px; white-space:nowrap }
+}
+@media (max-width:380px){
+  #tela-pedidos > .barra > .btn:not(.btn-p){ font-size:13px; padding:0 4px }
+}

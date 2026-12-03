@@ -846,6 +846,8 @@ span.ajuda{display:block;margin-top:5px}
   </section>
 
   <section class="tela on" id="tela-pedidos">
+    <!-- Lista ou Quadro: só aparece onde Pedidos 2 está ligada (pintarModoPedidos). -->
+    <div class="modo-pedidos-lugar" id="pdModo" hidden></div>
     <div class="barra">
       <label class="check pedido-chave"><input type="checkbox" id="pdRecebendo"
              onchange="alternarRecebendo(this.checked)">
@@ -2024,8 +2026,9 @@ const TELAS = [
      equipe toda vê, como a agenda: quem atende o balcão é quem aceita. */
   ['pedidos',  'Pedidos',          'carrinho',   'Dia a dia', EQUIPE],
   /* Pedidos 2: os mesmos pedidos, em quadro (pedidos2.js). Tela nova ao lado
-     da original, que continua igual; quem vê uma vê a outra. ESCONDIDA por
-     enquanto (pedido do dono): fora do menu para todos, ver `pedidos2Ligada`. */
+     da original, que continua igual; quem vê uma vê a outra. Não tem item
+     próprio no menu: é o modo Quadro de "Pedidos" (ver `modoPedidos`), e só
+     onde está ligada (ver `pedidos2Ligada`). */
   ['pedidos2', 'Pedidos 2',        'carrinho',   'Dia a dia', EQUIPE],
   /* Mesas (73): o mapa das mesas por praça, a conta de cada uma e o lançar
      do garçom. Só aparece quando a casa tem mesas (Entrega e pagamento). */
@@ -2177,8 +2180,8 @@ const minhasTelas = () => {
                         && (t[0] !== 'mesas' || (typeof cfgPedidosDoSalao === 'function' && cfgPedidosDoSalao().mesas > 0))
                         && (t[0] !== 'pedidos2' || pedidos2Ligada()));
 };
-/* Pedidos 2 escondida para quase todos: não aparece no menu e
-   `irPara('pedidos2')` cai em Pedidos. Aparece:
+/* Pedidos 2 (o modo Quadro) escondida para quase todos: sem a chave
+   Lista | Quadro, e `irPara('pedidos2')` cai em Pedidos. Aparece:
      · nos restaurantes da lista abaixo (pelo id, que não muda quando o dono
        troca o nome ou o link): "ativa pra mim, só na Lanchonete do Zé";
      · em qualquer aparelho com localStorage 'pedihub.pedidos2' = 'sim' (é
@@ -2192,12 +2195,41 @@ function pedidos2Ligada(){
   if(typeof salaoAtual !== 'undefined' && PEDIDOS2_NAS_CASAS.includes(salaoAtual)) return true;
   try{ return localStorage.getItem('pedihub.pedidos2') === 'sim'; }catch(e){ return false; }
 }
+/* LISTA ou QUADRO: com Pedidos 2 ligada, o menu tem um item só, "Pedidos", e
+   uma chave no alto das duas telas escolhe o jeito de ver: Lista (a tela de
+   sempre) ou Quadro (Pedidos 2, em colunas). A escolha vale para ESTE
+   aparelho, como o som e a impressora: o tablet da cozinha pode ficar no
+   Quadro e o computador do balcão na Lista. Começa na Lista. */
+const MODO_PEDIDOS_CHAVE = 'pedihub.pedidos.modo';
+function modoPedidos(){
+  if(!pedidos2Ligada()) return 'lista';
+  try{ return localStorage.getItem(MODO_PEDIDOS_CHAVE) === 'quadro' ? 'quadro' : 'lista'; }catch(e){ return 'lista'; }
+}
+function trocarModoPedidos(m){
+  m = m === 'quadro' ? 'quadro' : 'lista';
+  try{ localStorage.setItem(MODO_PEDIDOS_CHAVE, m); }catch(e){}
+  irPara(m === 'quadro' ? 'pedidos2' : 'pedidos');
+}
+function pintarModoPedidos(){
+  const liga = pedidos2Ligada();
+  const q = telaAtual === 'pedidos2';
+  const botao = (m, icone, rot, on) => `<button type="button" class="${on ? 'on' : ''}" aria-pressed="${on}"
+      onclick="trocarModoPedidos('${m}')">${ico(icone)}<span>${rot}</span></button>`;
+  for(const id of ['pdModo', 'p2Modo']){
+    const el = document.getElementById(id);
+    if(!el) continue;
+    el.hidden = !liga;
+    el.innerHTML = !liga ? '' : `<div class="modo-pedidos" role="group" aria-label="Ver os pedidos em lista ou em quadro">
+        <span class="modo-pedidos-rot">Ver em</span>${botao('lista', 'lista', 'Lista', !q)}${botao('quadro', 'quadro', 'Quadro', q)}</div>`;
+  }
+}
 // O Ranking sai até valer para o pedido (hoje conta a agenda). Os Cupons voltaram: valem no pedido (68).
 const TELAS_DE_SALAO = ['agenda', 'servicos', 'procedimentos', 'pacotes', 'pedidosloja', 'ranking'];
 
 /* O nome da aba. No restaurante os produtos SÃO o cardápio — mesma tela,
    mesmo cadastro, outro nome. */
 function rotuloDaTela(k, rotulo){
+  if(k === 'pedidos2') return 'Pedidos';   // o Quadro é Pedidos, visto de outro jeito
   if(k === 'produtos' && typeof restaurantePainel === 'function' && restaurantePainel()) return 'Cardápio';
   return rotulo;
 }
@@ -2205,6 +2237,9 @@ function rotuloDaTela(k, rotulo){
 function montarAbas(){
   let html = '', grupoAtual = null;
   for(const [k, rotulo, icone, grupo] of minhasTelas()){
+    // Pedidos 2 não tem item próprio: é o modo Quadro do item Pedidos.
+    if(k === 'pedidos2') continue;
+    const on = k === telaAtual || (k === 'pedidos' && telaAtual === 'pedidos2');
     if(grupo !== grupoAtual){
       html += `<div class="lat-grupo">${grupo}</div>`;
       grupoAtual = grupo;
@@ -2215,8 +2250,8 @@ function montarAbas(){
        merece peso diferente das outras, e "Plano" ganha o roxo de destaque
        por ser a única que fala de dinheiro. */
     const travada = MODULO_DA_TELA[k] && !moduloLiberado(MODULO_DA_TELA[k]);
-    html += `<button class="aba${k === telaAtual ? ' on' : ''}${travada ? ' aba-travada' : ''}" data-chave="${k}"
-                     onclick="irPara('${k}')" ${k === telaAtual ? 'aria-current="page"' : ''}
+    html += `<button class="aba${on ? ' on' : ''}${travada ? ' aba-travada' : ''}" data-chave="${k}"
+                     onclick="irPara('${k}')" ${on ? 'aria-current="page"' : ''}
                      ${travada ? 'title="Disponível a partir do plano Essencial"' : ''}>
                <span class="aba-ic" data-ico="${icone}"></span>
                <span class="aba-txt">${rotuloDaTela(k, rotulo)}</span>
@@ -2234,6 +2269,8 @@ function irPara(k){
      impede uma tela meio carregada quando o endereço vem de um atalho antigo
      ou de um clique programático. */
   if(!minhasTelas().some(t => t[0] === k)) k = 'pedidos';   // PediHub: a casa é Pedidos
+  // "Pedidos" abre o jeito que este aparelho escolheu: Lista ou Quadro.
+  if(k === 'pedidos' && modoPedidos() === 'quadro' && minhasTelas().some(t => t[0] === 'pedidos2')) k = 'pedidos2';
   telaAtual = k;
   document.querySelectorAll('.tela').forEach(t => t.classList.remove('on'));
   document.getElementById('tela-' + k).classList.add('on');
@@ -2361,7 +2398,7 @@ function ligarViradaDoDia(){
 
    Sobe a cada correção publicada. É o mesmo número do `sw.js`, e é de
    propósito: se os dois discordassem, o carimbo mentiria. */
-const VERSAO_APP = 'v9.86bff8';
+const VERSAO_APP = 'v9.292504';
 
 function recarregarDeVerdade(){
   /* Recarregar com F5 pode devolver a mesma página do cache. Isto derruba o
@@ -12073,6 +12110,7 @@ function pintar(){
   // Pedidos 2 (pedidos2.js): a classe no body só existe com ela aberta.
   document.body.classList.toggle('p2-ativo', telaAtual === 'pedidos2');
   if(telaAtual === 'pedidos2' && window.P2) P2.pintar();
+  if(telaAtual === 'pedidos' || telaAtual === 'pedidos2') pintarModoPedidos();
   if(telaAtual === 'mesas')    pintarMesas();
   if(telaAtual === 'pedidosloja') pintarPedidosLoja();
   if(telaAtual === 'clientes') pintarClientes();
@@ -27054,7 +27092,8 @@ function iniciar(){
   }
   if(restaurantePainel()){
     ligarRelogioDosPedidos();
-    if(!pedidosAbriuUmaVez && telaAtual === 'agenda'){ pedidosAbriuUmaVez = true; irPara('pedidos'); }
+    if(!pedidosAbriuUmaVez && (telaAtual === 'agenda' || (telaAtual === 'pedidos' && modoPedidos() === 'quadro'))){
+      pedidosAbriuUmaVez = true; irPara('pedidos'); }
     else carregarPedidos();
   }
   /* Por último, e depois do `pintar()`: o assistente cobre a tela, e cobrir

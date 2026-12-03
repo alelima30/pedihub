@@ -136,27 +136,16 @@ function porHora(fonte, filtro, campo, horas){
   return v;
 }
 
-/* A curvinha do cartão de número: um ponto por hora, nas últimas 8 horas.
-   Dado de verdade, sem enfeite; o texto alternativo diz os números. */
-function faisca(valores, id, rotulo){
-  const W = 100, H = 34, n = valores.length, max = Math.max(1, ...valores);
-  const pts = valores.map((v, i) => [i * W / (n - 1), H - 3 - (v / max) * (H - 9)]);
-  const y = v => Math.min(H - 1, Math.max(1, v)).toFixed(1);
-  let d = 'M0 ' + y(pts[0][1]);
-  for(let i = 0; i < n - 1; i++){
-    const a = pts[i - 1] || pts[i], b = pts[i], c = pts[i + 1], e = pts[i + 2] || c;
-    d += ' C' + (b[0] + (c[0] - a[0]) / 6).toFixed(1) + ' ' + y(b[1] + (c[1] - a[1]) / 6)
-      + ' ' + (c[0] - (e[0] - b[0]) / 6).toFixed(1) + ' ' + y(c[1] - (e[1] - b[1]) / 6)
-      + ' ' + c[0].toFixed(1) + ' ' + y(c[1]);
-  }
-  return '<svg class="p2-faisca" viewBox="0 0 100 34" preserveAspectRatio="none" role="img" aria-label="'
-    + escapar(rotulo + ': ' + valores.join(', ')) + '">'
-    + '<defs><linearGradient id="' + id + '" x1="0" y1="0" x2="0" y2="1">'
-    + '<stop offset="0" stop-color="currentColor" stop-opacity=".26"/>'
-    + '<stop offset="1" stop-color="currentColor" stop-opacity="0"/></linearGradient></defs>'
-    + '<path d="' + d + ' L100 34 L0 34 Z" fill="url(#' + id + ')"/>'
-    + '<path d="' + d + '" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" vector-effect="non-scaling-stroke"/>'
-    + '</svg>';
+/* As barrinhas do cartão de número: uma por hora, nas últimas 8 horas, da
+   mais antiga para a de agora. As horas que passaram ficam em cinza e a hora
+   de agora na cor do cartão. Hora sem pedido vira um tracinho no chão (é zero,
+   não falta de dado). O texto alternativo diz os números. */
+function faisca(valores, rotulo){
+  const max = Math.max(1, ...valores);
+  const txt = escapar(rotulo + ': ' + valores.join(', '));
+  return '<span class="p2-faisca" role="img" aria-label="' + txt + '" title="' + txt + ' (a última é a hora de agora)">'
+    + valores.map(v => '<i style="height:' + (v > 0 ? Math.max(12, Math.round(v / max * 100)) : 0) + '%"></i>').join('')
+    + '</span>';
 }
 
 function tendencia(hj, ont){
@@ -174,6 +163,7 @@ function montarEsqueleto(raiz){
   if(raiz.dataset.pronto === '1') return;
   raiz.dataset.pronto = '1';
   raiz.innerHTML = `
+    <div class="modo-pedidos-lugar" id="p2Modo" hidden></div>
     <div class="p2-barra" role="group" aria-label="Controles dos pedidos">
       <label class="p2-chave" title="Desligado, o link mostra o cardápio, mas não deixa pedir.">
         <input type="checkbox" id="p2Recebendo" onchange="P2.recebendo(this.checked)">
@@ -280,12 +270,9 @@ function pintarKpis(){
 
   const cartao = (cor, icone, rotulo, n, rodape, serie, rotuloSerie) => `
     <div class="p2-kpi p2-kpi-${cor}">
-      <span class="p2-kpi-ic">${ico(icone)}</span>
-      <div class="p2-kpi-txt">
-        <span class="p2-kpi-rot">${rotulo}</span>
-        <b class="p2-kpi-num">${Number(n)}</b>
-      </div>
-      ${faisca(serie, 'p2g-' + cor, rotuloSerie)}
+      <div class="p2-kpi-topo"><span class="p2-kpi-ic">${ico(icone)}</span><span class="p2-kpi-rot">${rotulo}</span></div>
+      <b class="p2-kpi-num">${Number(n)}</b>
+      ${faisca(serie, rotuloSerie)}
       ${rodape}
     </div>`;
   const nota = t => '<span class="p2-tend p2-tend-neutra">' + t + '</span>';
@@ -297,7 +284,7 @@ function pintarKpis(){
       semOntem ? nota('sem a comparação com ontem') : tendencia(entreguesHoje, ontemEntregues),
       porHora(L, entregue, quandoEntregue, 8), 'Entregues por hora, nas últimas 8 horas')
     + cartao('azul', 'chama', 'Em preparo', preparo.length,
-      preparoAtrasado ? '<span class="p2-tend p2-desce">' + plural(preparoAtrasado, 'atrasado', 'atrasados') + '</span>'
+      preparoAtrasado ? '<span class="p2-tend p2-desce">' + ico('alerta') + plural(preparoAtrasado, 'atrasado', 'atrasados') + '</span>'
         : nota(preparo.length ? 'na cozinha agora' : 'cozinha livre'),
       porHora(L, p => !!p.aceito_em, p => p.aceito_em, 8), 'Aceitos por hora, nas últimas 8 horas')
     + cartao('roxo', 'moto', 'Em entrega', caminho.length,

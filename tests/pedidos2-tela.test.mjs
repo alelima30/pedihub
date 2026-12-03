@@ -7,7 +7,8 @@
    "Criar uma segunda tela de pedidos sem mexer na original." O que se cobra:
 
      1. o menu: escondida por enquanto (fora do menu, atalho cai em Pedidos);
-        ligada no aparelho, "Pedidos 2" logo abaixo de "Pedidos", com o selo;
+        ligada, um item "Pedidos" só e a chave Lista | Quadro no alto das
+        duas telas, guardada no aparelho (recarregou, abre no Quadro);
      2. os mesmos pedidos do banco, nas três colunas, com os números do dia;
      3. cada botão faz o que o da tela original faz (aceitar, saiu, entregue,
         pronto, retirado, cancelar com motivo, item pronto, imprimir) e o
@@ -141,6 +142,8 @@ secao('1. O menu');
     irPara('pedidos2'); return { menu, tela: telaAtual, titulo: document.getElementById('tituloTela').textContent }; });
   verdade('escondida: "Pedidos 2" fora do menu (e "Pedidos" no lugar de sempre)', !r.menu.includes('pedidos2') && r.menu[0] === 'pedidos', r.menu.join(','));
   verdade('escondida: ir para ela por atalho cai em Pedidos', r.tela === 'pedidos' && r.titulo === 'Pedidos', JSON.stringify(r));
+  verdade('escondida: sem a chave Lista | Quadro na tela Pedidos', await h.evaluate(() =>
+    document.getElementById('pdModo').hidden && !document.querySelector('#pdModo button')));
   // "Só na Lanchonete do Zé": o restaurante da lista vê, sem a chave do aparelho.
   const casa = await h.evaluate(() => { const lista = PEDIDOS2_NAS_CASAS.slice();
     PEDIDOS2_NAS_CASAS.push(salaoAtual); montarAbas();
@@ -148,13 +151,21 @@ secao('1. O menu');
     irPara('pedidos2'); const tela = telaAtual;
     PEDIDOS2_NAS_CASAS.length = 0; PEDIDOS2_NAS_CASAS.push(...lista); irPara('pedidos');
     return { menu, tela, lanchoneteDoZe: lista.includes('c7f89d26-29c1-4fc6-b4fb-989fb9c6bf26') }; });
-  verdade('restaurante da lista: "Pedidos 2" logo abaixo de "Pedidos", e abre',
-    casa.menu[casa.menu.indexOf('pedidos') + 1] === 'pedidos2' && casa.tela === 'pedidos2', JSON.stringify(casa));
+  verdade('restaurante da lista: um item "Pedidos" só no menu, e o Quadro abre',
+    casa.menu.includes('pedidos') && !casa.menu.includes('pedidos2') && casa.tela === 'pedidos2', JSON.stringify(casa));
   verdade('e a Lanchonete do Zé está na lista', casa.lanchoneteDoZe);
   await h.context().close();
 }
 const abas = await p.evaluate(() => [...document.querySelectorAll('#abas .aba')].map(a => a.dataset.chave));
-igual('"Pedidos 2" logo abaixo de "Pedidos"', abas[abas.indexOf('pedidos') + 1], 'pedidos2');
+verdade('ligada: um item "Pedidos" só no menu (o Quadro não tem item próprio)',
+  abas[0] === 'pedidos' && !abas.includes('pedidos2'), abas.join(','));
+const chave = async () => p.evaluate(() => ({ tela: telaAtual,
+  botoes: [...document.querySelectorAll('#tela-' + telaAtual + ' .modo-pedidos button')].map(b =>
+    b.textContent.trim() + (b.getAttribute('aria-pressed') === 'true' ? '*' : '')),
+  guardado: localStorage.getItem('pedihub.pedidos.modo'), titulo: document.getElementById('tituloTela').textContent,
+  aceso: [...document.querySelectorAll('#abas .aba.on')].map(a => a.dataset.chave) }));
+igual('a tela Lista começa com a chave "Ver em: Lista | Quadro", na Lista', await chave(),
+  { tela:'pedidos', botoes:['Lista*', 'Quadro'], guardado:null, titulo:'Pedidos', aceso:['pedidos'] });
 const originalAntes = await p.evaluate(() => ({
   grupos: [...document.querySelectorAll('#listaPedidos h3.secao')].map(h => h.textContent.replace(/\s+/g, ' ').trim()),
   cartoes: document.querySelectorAll('#listaPedidos .pedido-cartao').length,
@@ -163,12 +174,30 @@ const originalAntes = await p.evaluate(() => ({
 igual('a tela original abre como sempre, com os 3 novos', originalAntes.grupos,
   ['Novos 3', 'Em preparo 0', 'Saiu para entrega / pronto para retirar 0']);
 
-await p.evaluate(() => irPara('pedidos2'));
+await p.click('#pdModo button:has-text("Quadro")');
 await p.waitForFunction(() => document.querySelectorAll('#tela-pedidos2 .p2-card').length >= 3, null, { timeout: 10000 }).catch(() => {});
-igual('o título do topo diz "Pedidos 2"', limpo(await p.textContent('#tituloTela')), 'Pedidos 2');
+igual('tocou em Quadro: abre o quadro, guarda no aparelho, e o menu segue em "Pedidos"', await chave(),
+  { tela:'pedidos2', botoes:['Lista', 'Quadro*'], guardado:'quadro', titulo:'Pedidos', aceso:['pedidos'] });
+await p.click('#abas .aba[data-chave="pedidos"]');
+igual('e o item "Pedidos" do menu abre o Quadro (a escolha deste aparelho)', await p.evaluate(() => telaAtual), 'pedidos2');
+await p.reload();
+await p.waitForFunction(() => typeof irPara === 'function' && telaAtual === 'pedidos2'
+  && document.querySelectorAll('#tela-pedidos2 .p2-card').length >= 3, null, { timeout: 20000 }).catch(() => {});
+igual('recarregou a página: abre direto no Quadro', await p.evaluate(() => telaAtual), 'pedidos2');
+await p.click('#p2Modo button:has-text("Lista")');
+igual('tocou em Lista: volta para a tela de sempre', await chave(),
+  { tela:'pedidos', botoes:['Lista*', 'Quadro'], guardado:'lista', titulo:'Pedidos', aceso:['pedidos'] });
+await p.click('#pdModo button:has-text("Quadro")');
+await p.waitForFunction(() => document.querySelectorAll('#tela-pedidos2 .p2-card').length >= 3, null, { timeout: 10000 }).catch(() => {});
+await p.evaluate(() => {
+  window.__impressos = []; window.__sons = 0;
+  const som = window.tocarSomDePedido;
+  window.mandarParaImpressora = (t, l) => { window.__impressos.push({ t, l }); };
+  window.tocarSomDePedido = function(){ window.__sons++; try{ return som.apply(this, arguments); }catch(e){} };
+});
 verdade('a tela nova ganha a classe própria no body (e só ela)', await p.evaluate(() => document.body.classList.contains('p2-ativo')));
-igual('o selo do menu de Pedidos 2 conta os 3 esperando', limpo(await p.evaluate(() =>
-  (document.querySelector('#abas .aba[data-chave="pedidos2"] .selo-pedidos') || {}).textContent)), '3');
+igual('o selo do menu conta os 3 esperando, também no Quadro', limpo(await p.evaluate(() =>
+  (document.querySelector('#abas .aba[data-chave="pedidos"] .selo-pedidos') || {}).textContent)), '3');
 
 secao('2. Os mesmos pedidos, nas três colunas');
 const contas = async () => p.evaluate(() => Object.fromEntries([...document.querySelectorAll('#p2Quadro .p2-col')].map(c =>
@@ -192,9 +221,12 @@ igual('os números do dia: 3 pedidos, 0 entregues, 0 em preparo, 0 em entrega', 
 await p.waitForFunction(() => !/comparando/.test(document.getElementById('p2Kpis').textContent), null, { timeout: 8000 }).catch(() => {});
 verdade('a comparação com ontem vem do banco (ontem não houve pedido)',
   /ontem: 0 até esta hora/.test(await p.textContent('#p2Kpis')), limpo(await p.textContent('#p2Kpis')));
-verdade('cada número tem a curva das últimas 8 horas, com os valores para leitor de tela',
+verdade('cada número tem as barrinhas das últimas 8 horas, com os valores para leitor de tela',
   await p.evaluate(() => [...document.querySelectorAll('#p2Kpis .p2-faisca')].every(s => /últimas 8 horas: (\d+, ){7}\d+$/.test(s.getAttribute('aria-label'))))
   && /: (0, ){7}3$/.test(await p.getAttribute('#p2Kpis .p2-kpi-laranja .p2-faisca', 'aria-label')));
+igual('as barrinhas de Pedidos hoje: 8, a de agora cheia e as horas sem pedido no chão', await p.evaluate(() =>
+  [...document.querySelectorAll('#p2Kpis .p2-kpi-laranja .p2-faisca i')].map(i => i.style.height)),
+  ['0%', '0%', '0%', '0%', '0%', '0%', '0%', '100%']);
 igual('o tempo de entrega marcado é o da casa', limpo(await p.textContent('#p2Tempo .p2-tempo-chip.on')), '40 min');
 verdade('nenhum pedido da outra casa aparece', !/Zélia/.test(await p.textContent('#tela-pedidos2')));
 verdade('o rodapé: concluídos das últimas 24 horas, Suporte e Ver todos os pedidos',
@@ -298,15 +330,15 @@ verdade('e, com "Imprimir sozinho" ligado, ele foi para a impressora',
 await p.evaluate(() => localStorage.setItem('pedihub.autoimprimir', '0'));
 verdade('o título da aba do navegador conta o novo', /^\(1\) /.test(await p.title()), await p.title());
 // Aceito na tela ORIGINAL.
-await p.evaluate(() => irPara('pedidos'));
+await p.evaluate(() => trocarModoPedidos('lista'));
 await p.waitForTimeout(600);
 await p.locator(`.pedido-cartao[data-pedido="${diego.id}"] button`, { hasText: 'Aceitar' }).click();
 await p.waitForTimeout(1500);
-await p.evaluate(() => irPara('pedidos2'));
+await p.evaluate(() => trocarModoPedidos('quadro'));
 await p.waitForTimeout(800);
 verdade('aceito na tela Pedidos, aparece Em preparo na Pedidos 2',
   await p.locator(`#p2Quadro .p2-col-preparo .p2-card[data-pedido="${diego.id}"]`).count() === 1);
-igual('e o body perde a classe da tela nova quando sai dela', await p.evaluate(() => { irPara('pedidos'); const t = document.body.classList.contains('p2-ativo'); irPara('pedidos2'); return t; }), false);
+igual('e o body perde a classe da tela nova quando sai dela', await p.evaluate(() => { trocarModoPedidos('lista'); const t = document.body.classList.contains('p2-ativo'); trocarModoPedidos('quadro'); return t; }), false);
 // Mudado por outro aparelho (direto no banco): a volta da lista traz.
 await A.chamar('mudar_status_pedido', { p_pedido: diego.id, p_status: 'pronto' });
 await p.evaluate(() => carregarPedidos());
@@ -317,9 +349,9 @@ verdade('mudado noutro aparelho, a volta dos 20 s leva o cartão para a coluna c
 secao('5. Os controles são os mesmos da tela original');
 await p.locator('#p2Alarme').uncheck();
 igual('"Som até aceitar" desligado grava o mesmo ajuste do aparelho', await p.evaluate(() => localStorage.getItem('pedihub.alarme')), '0');
-await p.evaluate(() => irPara('pedidos'));
+await p.evaluate(() => trocarModoPedidos('lista'));
 igual('e a tela original mostra desligado', await p.evaluate(() => document.getElementById('pdAlarme').checked), false);
-await p.evaluate(() => { document.getElementById('pdAlarme').click(); irPara('pedidos2'); });
+await p.evaluate(() => { document.getElementById('pdAlarme').click(); trocarModoPedidos('quadro'); });
 igual('ligado lá, aparece ligado aqui', await p.evaluate(() => document.getElementById('p2Alarme').checked), true);
 await p.locator('#p2Cores').uncheck();
 verdade('"Cores por etapa" desligado deixa o quadro neutro', await p.evaluate(() =>
@@ -405,9 +437,13 @@ async function tamanho(nome, w, h, mobile){
     }).map(e => e.className || e.tagName).slice(0, 5);
     const colunas = [...document.querySelectorAll('#p2Quadro .p2-col')].filter(c => getComputedStyle(c).display !== 'none').length;
     const abas = getComputedStyle(document.getElementById('p2Abas')).display !== 'none';
-    return { rola: document.documentElement.scrollWidth > larg + 1, fora, colunas, abas };
+    // O nome de cada número numa linha só e inteiro ("Pedidos hoje", não "Pedidos / hoje").
+    const rotulos = [...document.querySelectorAll('#p2Kpis .p2-kpi-rot')].filter(e => e.scrollWidth > e.clientWidth + 1
+      || e.getBoundingClientRect().height > 24).map(e => e.textContent);
+    return { rola: document.documentElement.scrollWidth > larg + 1, fora, colunas, abas, rotulos };
   });
   verdade(nome + ': nada sai da tela', !r.rola && !r.fora.length, JSON.stringify(r));
+  igual(nome + ': o nome de cada número numa linha só', r.rotulos, []);
   if(SAIDA) await q.screenshot({ path: path.join(SAIDA, 'p2-' + nome + '.png'), fullPage: true });
   return { q, r, c };
 }
@@ -432,6 +468,29 @@ async function tamanho(nome, w, h, mobile){
   const alvos = await q.evaluate(() => [...document.querySelectorAll('#tela-pedidos2 .p2-btn, #tela-pedidos2 .p2-aba, #tela-pedidos2 .p2-ver')]
     .filter(b => b.offsetParent).map(b => Math.round(b.getBoundingClientRect().height)).filter(h => h < 40));
   igual('no celular, todo botão tem pelo menos 40 px de altura para o dedo', alvos, []);
+  // A Lista no celular: a mesma barra, arrumada em duas colunas iguais.
+  await q.locator('#p2Modo button', { hasText: 'Lista' }).click();
+  await q.waitForTimeout(300);
+  const lista = await q.evaluate(() => {
+    const larg = document.documentElement.clientWidth;
+    const r = s => document.querySelector(s).getBoundingClientRect();
+    const umaLinha = s => { const g = document.createRange(); g.selectNodeContents(document.querySelector(s));
+      return new Set([...g.getClientRects()].filter(x => x.width > 0).map(x => Math.round(x.top))).size === 1; };
+    const fora = [...document.querySelectorAll('#tela-pedidos .barra *, #pdModo *, #pdTempoBarra *')].filter(e => {
+      const b = e.getBoundingClientRect(); return b.width && (b.right > larg + 1 || b.left < -1); }).length;
+    const imp = r('#tela-pedidos .barra label:has(#pdAutoImprimir)'), aj = r('#tela-pedidos .barra .imp-ajuda');
+    const rec = r('#tela-pedidos .barra label:has(#pdRecebendo)'), som = r('#tela-pedidos .barra label:has(#pdAlarme)');
+    const tempo = [...document.querySelectorAll('#pdTempoBarra .btn')].map(b => Math.round(b.getBoundingClientRect().top));
+    const modo = [...document.querySelectorAll('#pdModo button')].map(b => Math.round(b.getBoundingClientRect().width));
+    return { tela: telaAtual, rola: document.documentElement.scrollWidth > larg + 1, fora,
+      duasColunas: Math.abs(rec.top - som.top) < 4 && Math.abs(rec.width - som.width) < 2,
+      interrogacaoJunto: Math.abs(imp.top + imp.height / 2 - (aj.top + aj.height / 2)) < 6
+        && aj.left >= imp.right - 1 && aj.left - imp.right < 40 && umaLinha('#tela-pedidos .barra label:has(#pdAutoImprimir) span'),
+      tempoNumaLinha: new Set(tempo).size === 1, modoDivide: modo.length === 2 && Math.abs(modo[0] - modo[1]) < 2 };
+  });
+  igual('celular, na Lista: chaves em duas colunas, "Imprimir sozinho" inteiro com o "?" ao lado, o tempo numa linha, nada fora', lista,
+    { tela:'pedidos', rola:false, fora:0, duasColunas:true, interrogacaoJunto:true, tempoNumaLinha:true, modoDivide:true });
+  if(SAIDA) await q.screenshot({ path: path.join(SAIDA, 'p2-celular-lista.png'), fullPage: true });
   await c.close();
 }
 if(SAIDA){
@@ -442,7 +501,7 @@ if(SAIDA){
 }
 
 secao('8. A tela original continua igual');
-await p.evaluate(() => irPara('pedidos'));
+await p.evaluate(() => trocarModoPedidos('lista'));
 await p.waitForTimeout(600);
 const originalDepois = await p.evaluate(() => ({
   barra: [...document.querySelectorAll('#tela-pedidos .barra > *')].map(e => e.id || e.textContent.replace(/\s+/g, ' ').trim()),
