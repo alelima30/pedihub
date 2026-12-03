@@ -2253,6 +2253,10 @@ function montarAbas(){
   }
   document.getElementById('abas').innerHTML = html;
   if(window.aplicarIcones) aplicarIcones(document.getElementById('abas'));
+  // O número de "Pedidos" (quantos esperando Aceitar) continua no item ao
+  // trocar de tela; antes ele sumia até a lista voltar do servidor.
+  // (try: pedidosLista é declarada mais abaixo no arquivo.)
+  try{ if(Array.isArray(pedidosLista)) pintarSeloDePedidos(); }catch(e){}
 }
 
 function irPara(k){
@@ -2390,7 +2394,7 @@ function ligarViradaDoDia(){
 
    Sobe a cada correção publicada. É o mesmo número do `sw.js`, e é de
    propósito: se os dois discordassem, o carimbo mentiria. */
-const VERSAO_APP = 'v9.97737d';
+const VERSAO_APP = 'v9.e24811';
 
 function recarregarDeVerdade(){
   /* Recarregar com F5 pode devolver a mesma página do cache. Isto derruba o

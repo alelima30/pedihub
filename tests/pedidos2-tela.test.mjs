@@ -187,8 +187,13 @@ await p.evaluate(() => {
   window.tocarSomDePedido = function(){ window.__sons++; try{ return som.apply(this, arguments); }catch(e){} };
 });
 verdade('a tela nova ganha a classe própria no body (e só ela)', await p.evaluate(() => document.body.classList.contains('p2-ativo')));
+await p.waitForFunction(() => document.querySelector('#abas .aba[data-chave="pedidos"] .selo-pedidos'), null, { timeout: 8000 }).catch(() => {});
 igual('o selo do menu conta os 3 esperando, também no Quadro', limpo(await p.evaluate(() =>
   (document.querySelector('#abas .aba[data-chave="pedidos"] .selo-pedidos') || {}).textContent)), '3');
+igual('e o selo não some ao trocar de tela (antes sumia até a lista voltar do servidor)', await p.evaluate(() => {
+  irPara('clientes'); const fora = (document.querySelector('#abas .aba[data-chave="pedidos"] .selo-pedidos') || {}).textContent;
+  trocarModoPedidos('quadro'); const volta = (document.querySelector('#abas .aba[data-chave="pedidos"] .selo-pedidos') || {}).textContent;
+  return [fora, volta]; }), ['3', '3']);
 
 secao('2. Os mesmos pedidos, nas três colunas');
 const contas = async () => p.evaluate(() => Object.fromEntries([...document.querySelectorAll('#p2Quadro .p2-col')].map(c =>
