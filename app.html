@@ -2177,12 +2177,19 @@ const minhasTelas = () => {
                         && (t[0] !== 'mesas' || (typeof cfgPedidosDoSalao === 'function' && cfgPedidosDoSalao().mesas > 0))
                         && (t[0] !== 'pedidos2' || pedidos2Ligada()));
 };
-/* Pedidos 2 escondida: não aparece no menu e `irPara('pedidos2')` cai em
-   Pedidos. Só volta neste aparelho com localStorage 'pedihub.pedidos2' = 'sim'
-   (é assim que o teste dela abre a tela). Para mostrar a todos, troque o
-   retorno por `true`. Esconder é conforto, não trava: a tela só usa o que
-   Pedidos já usa, e o banco continua decidindo. */
+/* Pedidos 2 escondida para quase todos: não aparece no menu e
+   `irPara('pedidos2')` cai em Pedidos. Aparece:
+     · nos restaurantes da lista abaixo (pelo id, que não muda quando o dono
+       troca o nome ou o link): "ativa pra mim, só na Lanchonete do Zé";
+     · em qualquer aparelho com localStorage 'pedihub.pedidos2' = 'sim' (é
+       assim que o teste dela abre a tela).
+   Para mostrar a todos, troque o retorno por `true`. Esconder é conforto,
+   não trava: a tela só usa o que Pedidos já usa, e o banco continua decidindo. */
+const PEDIDOS2_NAS_CASAS = [
+  'c7f89d26-29c1-4fc6-b4fb-989fb9c6bf26',   // Lanchonete do Zé (lanchonete-do-ze)
+];
 function pedidos2Ligada(){
+  if(typeof salaoAtual !== 'undefined' && PEDIDOS2_NAS_CASAS.includes(salaoAtual)) return true;
   try{ return localStorage.getItem('pedihub.pedidos2') === 'sim'; }catch(e){ return false; }
 }
 // O Ranking sai até valer para o pedido (hoje conta a agenda). Os Cupons voltaram: valem no pedido (68).
@@ -2354,7 +2361,7 @@ function ligarViradaDoDia(){
 
    Sobe a cada correção publicada. É o mesmo número do `sw.js`, e é de
    propósito: se os dois discordassem, o carimbo mentiria. */
-const VERSAO_APP = 'v9.0c1a7d';
+const VERSAO_APP = 'v9.86bff8';
 
 function recarregarDeVerdade(){
   /* Recarregar com F5 pode devolver a mesma página do cache. Isto derruba o

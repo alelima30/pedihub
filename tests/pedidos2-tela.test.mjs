@@ -141,6 +141,16 @@ secao('1. O menu');
     irPara('pedidos2'); return { menu, tela: telaAtual, titulo: document.getElementById('tituloTela').textContent }; });
   verdade('escondida: "Pedidos 2" fora do menu (e "Pedidos" no lugar de sempre)', !r.menu.includes('pedidos2') && r.menu[0] === 'pedidos', r.menu.join(','));
   verdade('escondida: ir para ela por atalho cai em Pedidos', r.tela === 'pedidos' && r.titulo === 'Pedidos', JSON.stringify(r));
+  // "Só na Lanchonete do Zé": o restaurante da lista vê, sem a chave do aparelho.
+  const casa = await h.evaluate(() => { const lista = PEDIDOS2_NAS_CASAS.slice();
+    PEDIDOS2_NAS_CASAS.push(salaoAtual); montarAbas();
+    const menu = [...document.querySelectorAll('#abas .aba')].map(a => a.dataset.chave);
+    irPara('pedidos2'); const tela = telaAtual;
+    PEDIDOS2_NAS_CASAS.length = 0; PEDIDOS2_NAS_CASAS.push(...lista); irPara('pedidos');
+    return { menu, tela, lanchoneteDoZe: lista.includes('c7f89d26-29c1-4fc6-b4fb-989fb9c6bf26') }; });
+  verdade('restaurante da lista: "Pedidos 2" logo abaixo de "Pedidos", e abre',
+    casa.menu[casa.menu.indexOf('pedidos') + 1] === 'pedidos2' && casa.tela === 'pedidos2', JSON.stringify(casa));
+  verdade('e a Lanchonete do Zé está na lista', casa.lanchoneteDoZe);
   await h.context().close();
 }
 const abas = await p.evaluate(() => [...document.querySelectorAll('#abas .aba')].map(a => a.dataset.chave));
