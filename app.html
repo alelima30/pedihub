@@ -2402,7 +2402,7 @@ function ligarViradaDoDia(){
 
    Sobe a cada correção publicada. É o mesmo número do `sw.js`, e é de
    propósito: se os dois discordassem, o carimbo mentiria. */
-const VERSAO_APP = 'v9.a86821';
+const VERSAO_APP = 'v9.6422c0';
 
 function recarregarDeVerdade(){
   /* Recarregar com F5 pode devolver a mesma página do cache. Isto derruba o
@@ -3843,12 +3843,23 @@ function pintarClientes(){
 
   const alvo = document.getElementById('listaClientes');
   const semDado = '<span style="color:var(--txt3)">—</span>';
-  // Sem o resumo (banco sem o 95), os filtros por pedido não têm como funcionar: diz isso.
-  const semResumo = NA_NUVEM && clResumoFalta && ['recentes', 'sumidos', 'nunca'].includes(filtro);
+  /* ⚠ SEM O RESUMO, OS FILTROS POR PEDIDO NÃO TÊM COMO SABER, e não podem
+     fingir que sabem. Antes, "Nunca pediram" listava TODO MUNDO (ninguém no
+     resumo = ninguém pediu), inclusive quem já tinha pedido (relato com
+     print). Agora diz o que está acontecendo, em vez de uma lista errada. */
+  if(NA_NUVEM && !clResumo && ['recentes', 'sumidos', 'nunca'].includes(filtro)){
+    alvo.innerHTML = '<div class="vazio" id="clSemResumo">'
+      + (clResumoFalta
+        ? '<b>Este filtro ainda não funciona</b>Para filtrar pelos pedidos, rode no Supabase o arquivo 95_relatorio_pedido_a_pedido.sql.'
+        : clResumoBuscando
+          ? '<b>Buscando os pedidos de cada cliente…</b>Só um instante.'
+          : '<b>Não consegui buscar os pedidos agora</b>Confira a internet e tente de novo em instantes.')
+      + '</div>';
+    return;
+  }
   if(!lista.length){
     alvo.innerHTML = '<div class="vazio"><b>Nenhum cliente</b>'
-      + (semResumo ? 'Para filtrar pelos pedidos, rode no Supabase o arquivo 95_relatorio_pedido_a_pedido.sql.'
-         : busca || filtro ? 'Nada encontrado com essa busca ou filtro.' : 'Cadastre o primeiro.') + '</div>';
+      + (busca || filtro ? 'Nada encontrado com essa busca ou filtro.' : 'Cadastre o primeiro.') + '</div>';
     return;
   }
 

@@ -337,6 +337,26 @@ igual('filtro "Fazem aniversário este mês"', (await clientes()).linhas.map(l =
 await pDono.selectOption('#clFiltro', 'recentes');
 // A Débora não tinha ficha: o pedido entregue abriu uma (65), e ela entra na lista.
 igual('filtro "Pediram nos últimos 30 dias"', (await clientes()).linhas.map(l => l[0].split(' ')[0]), ['Ana', 'Bruno', 'Débora']);
+/* Sem o resumo (o 95 não rodou no banco), "Nunca pediram" listava todo
+   mundo, inclusive quem já pediu (relato com print). Agora avisa. */
+const semResumo = await pDono.evaluate(() => {
+  const guardado = clResumo;
+  clResumo = null; clResumoFalta = true; clResumoChave = salaoAtual; clResumoEm = Date.now();
+  const r = {};
+  for(const f of ['nunca', 'recentes', 'sumidos']){
+    document.getElementById('clFiltro').value = f; pintarClientes();
+    r[f] = { aviso: (document.getElementById('clSemResumo') || {}).textContent || '',
+             linhas: document.querySelectorAll('#clTabela tbody tr').length };
+  }
+  document.getElementById('clFiltro').value = ''; pintarClientes();
+  r.todos = document.querySelectorAll('#clTabela tbody tr').length;
+  clResumo = guardado; clResumoFalta = false; pintarClientes();
+  return r;
+});
+verdade('sem o resumo, os filtros por pedido avisam, em vez de uma lista errada',
+  ['nunca', 'recentes', 'sumidos'].every(f => /ainda não funciona/.test(semResumo[f].aviso) && /95_relatorio/.test(semResumo[f].aviso)
+    && semResumo[f].linhas === 0), JSON.stringify(semResumo));
+igual('e "Todos os clientes" continua mostrando a lista', semResumo.todos, 4);
 await pDono.selectOption('#clFiltro', '');
 igual('"Ordem: nome" (o padrão) em ordem alfabética', (await clientes()).linhas.map(l => l[0].split(' ')[0]), ['Ana', 'Bruno', 'Débora', 'Zélia']);
 await pDono.selectOption('#clOrdem', 'gasto');
