@@ -17,7 +17,7 @@
         recepção continua marcando em qualquer minuto.
 
      3. OS RECADOS DO WHATSAPP. Modelos que o dono escreve uma vez, com
-        ${cliente}, ${horario} e ${empresa}.
+        ${cliente}, ${empresa} e ${link}.
    =========================================================================== */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -161,18 +161,21 @@ igual('e o item da comanda continua sabendo qual produto foi',
    ══════════════════════════════════════════════════════════════════════════ */
 secao('Os recados que o dono escreve uma vez');
 
+/* Os recados são de lanchonete (falar, promoção, chamar de volta, parabéns),
+   com o link do cardápio. Um texto antigo, de salão, com horário, ainda tem
+   que sair limpo: é o que algum dono pode ter escrito antes. */
 const preenchido = await p.evaluate(() => ({
-  padrao: preencherRecado(modeloDoSalao('confirmacao'),
-    { cliente:'Ana', horario:'terça às 10:00', empresa:'Casa' }),
-  semHorario: preencherRecado(modeloDoSalao('contato'),
+  padrao: preencherRecado(modeloDoSalao('promocao'),
+    { cliente:'Ana', empresa:'Casa', link:'https://pedihub.test/cardapio.html?salao=casa' }),
+  semHorario: preencherRecado('Oi ${cliente}! Aqui é do ${empresa}, sobre seu horário de ${horario}.',
     { cliente:'Ana', horario:'', empresa:'Casa' }),
   chaveTorta: preencherRecado('Oi ${nome}, tudo bem?', { cliente:'Ana' }),
 }));
 console.log('      ' + JSON.stringify(preenchido));
 
 verdade('os parâmetros são trocados pelos valores',
-  /Ana/.test(preenchido.padrao) && /terça às 10:00/.test(preenchido.padrao)
-  && /Casa/.test(preenchido.padrao), preenchido.padrao);
+  /Ana/.test(preenchido.padrao) && /cardapio\.html\?salao=casa/.test(preenchido.padrao)
+  && /Casa/.test(preenchido.padrao) && !/\$\{/.test(preenchido.padrao), preenchido.padrao);
 
 /* ⚠ SEM HORÁRIO, O "de" QUE O ANTECEDE TEM QUE SAIR JUNTO. Falando pela
    ficha da cliente não há horário nenhum, e "sobre seu horário de ." é o
@@ -189,14 +192,14 @@ verdade('parâmetro que não existe vira vazio, e não vai literal',
 // O dono reescreve um dos recados, do jeito da casa dele.
 await irAba('salao');
 await p.evaluate(() => {
-  document.getElementById('msg-confirmacao').value =
-    'E aí ${cliente}, beleza? Teu horário ${horario} tá marcado. ${empresa}';
+  document.getElementById('msg-promocao').value =
+    'E aí ${cliente}, beleza? Hoje o combo sai mais barato. ${empresa}';
 });
 await p.evaluate(() => salvarCadastroSalao());
 await p.waitForTimeout(1800);
 
 const gravado = ((await dona.lista('saloes', { id: SALAO }))[0].cfg || {}).mensagens || {};
-verdade('o texto dele chega ao banco', /beleza/.test(gravado.confirmacao || ''),
+verdade('o texto dele chega ao banco', /beleza/.test(gravado.promocao || ''),
   JSON.stringify(gravado));
 /* ⚠ O CAMPO QUE ELE NÃO MEXEU NÃO PODE IR PARA O BANCO.
 
@@ -208,10 +211,10 @@ verdade('o texto dele chega ao banco', /beleza/.test(gravado.confirmacao || ''),
 
    Vazio quer dizer "use o seu". Só o que ele escreveu é dele. */
 igual('só o recado que ele reescreveu foi parar no cfg',
-  Object.keys(gravado).sort(), ['confirmacao']);
+  Object.keys(gravado).sort(), ['promocao']);
 
-const usando = await p.evaluate(() => preencherRecado(modeloDoSalao('confirmacao'),
-  { cliente:'Ana', horario:'terça às 10:00', empresa:'Casa' }));
+const usando = await p.evaluate(() => preencherRecado(modeloDoSalao('promocao'),
+  { cliente:'Ana', empresa:'Casa', link:'' }));
 verdade('e é o texto dele que sai na hora de mandar', /E aí Ana, beleza/.test(usando),
   usando);
 
@@ -227,12 +230,12 @@ const inserido = await p.evaluate(() => {
    dica, o dono abre a tela, vê quatro caixas vazias e conclui que o sistema
    não manda recado nenhum — quando na verdade manda, com o nosso texto. */
 const vazios = await p.evaluate(() => {
-  const c = document.getElementById('msg-indisponivel');
+  const c = document.getElementById('msg-saudade');
   return { valor: c.value, dica: c.placeholder };
 });
 igual('o recado que ele nunca escreveu tem o campo vazio', vazios.valor, '');
 verdade('mas a dica cinza mostra o que vai sair assim mesmo',
-  /não está mais disponível/i.test(vazios.dica), vazios.dica);
+  /Faz tempo que você não pede/i.test(vazios.dica), vazios.dica);
 igual('o botão de parâmetro insere a chave escrita do jeito certo',
   inserido, 'Parabéns ${cliente}');
 
