@@ -2402,7 +2402,7 @@ function ligarViradaDoDia(){
 
    Sobe a cada correção publicada. É o mesmo número do `sw.js`, e é de
    propósito: se os dois discordassem, o carimbo mentiria. */
-const VERSAO_APP = 'v9.6422c0';
+const VERSAO_APP = 'v9.64c984';
 
 function recarregarDeVerdade(){
   /* Recarregar com F5 pode devolver a mesma página do cache. Isto derruba o
@@ -12433,7 +12433,11 @@ function pintarSalao(){
       ${sl.tipo !== 'restaurante' ? `<p style="margin:0 0 16px">
         <button type="button" class="btn btn-peq" onclick="abrirPrimeiroDia(1)"
                 id="btPrimeiroDia">Refazer o passo a passo do primeiro dia</button>
-      </p>` : ''}
+      </p>` : `<p style="margin:0 0 16px">
+        <button type="button" class="btn btn-peq" onclick="abrirPassoAPasso()"
+                id="btPassoAPasso">Passo a passo do PediHub</button>
+        <span class="ajuda" style="display:inline;margin-left:6px">Tudo o que dá para configurar, com ✓ no que já está feito.</span>
+      </p>`}
 
       <div class="dupla">
         <div class="campo"><label for="cNome">Nome</label>
@@ -24833,6 +24837,8 @@ function pintarFaixaPrimeiroDia(){
   const el = document.getElementById('faixaPrimeiroDia');
   if(!el) return;
   const sl = acharSalao(salaoAtual);
+  // O restaurante tem o passo a passo dele (abaixo): a faixa fala dele.
+  if(sl && sl.tipo === 'restaurante'){ pintarFaixaPassoAPasso(el, sl); return; }
   const marca = ((sl && sl.cfg) || {}).primeiroDia || {};
   const mostra = sl && jaOferecido(marca) && !marca.feito && sl.tipo !== 'restaurante'
     && souGestor() && !emSuporte() && !salaoPronto();
@@ -24843,6 +24849,351 @@ function pintarFaixaPrimeiroDia(){
     <button type="button" class="btn btn-peq" onclick="abrirPrimeiroDia(${passo})">Continuar o
       passo a passo (${passo} de ${total})</button>`;
   el.style.display = '';
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   O PASSO A PASSO DO RESTAURANTE
+
+   "Vê se o passo a passo do PediHub está com tudo." Não estava: o assistente
+   do primeiro dia (acima) é do tempo do salão (serviços, equipe na agenda,
+   produtos de prateleira) e não abre para restaurante. Sobrava o cartão de
+   quatro passos da tela de Pedidos, que some quando o cardápio ganha o
+   primeiro item e não fala de nada além do começo.
+
+   Este é o passo a passo inteiro, numa janela: o que falta para receber o
+   primeiro pedido, o aparelho do balcão, a equipe, e os recursos para vender
+   mais. Cada item se marca SOZINHO, olhando o que já está gravado (o cardápio
+   tem item no link, o horário existe, a chave Pix está preenchida…). O que a
+   tela não tem como saber ("já mandei o link", "trabalho sozinho") a pessoa
+   marca com um toque.
+
+   Onde fica a marca:
+     · do restaurante, em `saloes.cfg.passos` (jsonb, como o `primeiroDia`),
+       vale para todo mundo que administra;
+     · do APARELHO (som, tela acesa, avisos, impressora), no localStorage,
+       porque cada celular e cada computador do balcão é um.
+
+   Não é portão nem trava: só aponta o caminho. Cada botão leva à tela que
+   já faz aquilo, e quem decide o que vale continua sendo o banco.
+
+   A TELA ORIGINAL DE PEDIDOS NÃO MUDA. O cartão "Primeiros passos" dela
+   continua igual; este passo a passo se abre pela faixa do alto (que mora na
+   moldura, fora das telas) e por Meu negócio → Dados.
+   ═══════════════════════════════════════════════════════════════════════════ */
+const PP_APARELHO_CHAVE = 'pedihub.passos.aparelho';
+// O que só se sabe perguntando ao servidor (senha do gerente, avisos no celular).
+const ppEstado = { salao: null, senha: null, avisos: null };
+
+function ppMarcasDoSalao(){
+  const sl = acharSalao(salaoAtual);
+  const m = ((sl && sl.cfg) || {}).passos;
+  return m && typeof m === 'object' ? m : {};
+}
+function ppMarcasDoAparelho(){
+  try{
+    const m = JSON.parse(localStorage.getItem(PP_APARELHO_CHAVE) || '{}');
+    return m && typeof m === 'object' ? m : {};
+  }catch(e){ return {}; }
+}
+
+function ppQuantosNoLink(){
+  return doSalao(bd.produtos || []).filter(x => x.ativo !== false && x.vendaOnline).length;
+}
+function ppChavePix(){
+  const sl = acharSalao(salaoAtual) || {};
+  const pag = window.Funcionamento ? Funcionamento.pagamentos((sl.cfg || {}).pagamentos) : null;
+  return (pag && pag.pix) || '';
+}
+
+/* Leva à tela e, se der, ao campo. A janela fecha antes: ela fica por cima
+   de tudo, e a pessoa precisa ver a tela para onde foi. */
+function ppIr(tela, sub, alvo){
+  fecharModal();
+  irPara(tela);
+  if(sub && typeof trocarAbaSalao === 'function') trocarAbaSalao(sub);
+  if(alvo) setTimeout(() => {
+    const el = document.getElementById(alvo);
+    if(!el) return;
+    el.scrollIntoView({ block:'center', behavior:'smooth' });
+    if(/^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName)) try{ el.focus({ preventScroll:true }); }catch(e){}
+  }, 350);
+}
+function ppEntregaEPagamento(){ fecharModal(); abrirConfigPedidos(); }
+
+async function ppCopiarLink(bt){
+  const url = pdLinkDoSalao();
+  let foi = false;
+  try{ if(navigator.clipboard){ await navigator.clipboard.writeText(url); foi = true; } }catch(e){}
+  if(!foi){ window.prompt('Copie o link do seu cardápio:', url); return; }
+  if(bt){ const r = bt.textContent; bt.textContent = 'Copiado'; setTimeout(() => { bt.textContent = r; }, 1800); }
+}
+
+/* ── OS ITENS ─────────────────────────────────────────────────────────────
+   feito():  true / false pelo que está gravado; null quando a tela não tem
+             como saber (aí vale a marca da pessoa).
+   marcas:   o que a pessoa pode dizer à mão: ['feito', 'Já fiz'] e/ou
+             ['nao', 'Não uso'] (o "não" conta como resolvido).
+   aparelho: a marca mora neste aparelho, e não no restaurante. */
+function ppItens(){
+  const sl = acharSalao(salaoAtual) || {};
+  const c = cfgPedidosDoSalao();
+  const nLink = ppQuantosNoLink();
+  const formas = c.pagamentos || [];
+  const F = window.Funcionamento;
+  const ENTREGA = ['Entrega e pagamento', 'ppEntregaEPagamento()'];
+  const CARDAPIO = ['Abrir o Cardápio', "ppIr('produtos')"];
+  return [
+    { k:'dados', grupo:1, titulo:'Nome, WhatsApp e endereço',
+      texto:'Aparecem no alto do link e na notinha do pedido. O WhatsApp é por onde o cliente fala com você.',
+      feito: () => !!(sl.nome && sl.whatsapp && Endereco.linha(sl.endereco)),
+      acoes:[['Abrir Meu negócio', "ppIr('salao','dados','cNome')"]] },
+    { k:'horario', grupo:1, titulo:'Horário de funcionamento',
+      texto:'Fora do horário o link mostra Fechado e não aceita pedido. Dia com almoço ou com dois turnos? Dá para pôr dois períodos.',
+      feito: () => !!(F && F.normalizar((sl.cfg || {}).funcionamento)),
+      acoes:[['Cadastrar o horário', "ppIr('salao','dados','editorFuncionamento')"]] },
+    { k:'cardapio', grupo:1, titulo:'Cardápio no link',
+      texto:'Cada item com nome, o que vem e o preço. Escolha se o link mostra o cardápio com fotos ou só a lista, e se '
+        + 'cada item tem número (01, 02…), como no cardápio impresso. Dentro do item ficam os tamanhos, os sabores, os '
+        + 'adicionais (e quantos saem grátis) e o tempo de preparo. Acabou um item? Marque como esgotado.',
+      nota: nLink ? nLink + (nLink === 1 ? ' item no link' : ' itens no link') : '',
+      feito: () => nLink > 0, acoes:[CARDAPIO] },
+    { k:'entrega', grupo:1, titulo:'Entrega e retirada',
+      texto:'Se faz entrega, a taxa (uma só ou por bairro), o pedido mínimo e o tempo de entrega que o cliente vê. '
+        + 'E se o cliente pode retirar no balcão.',
+      feito: () => !!(c.tempo && (!c.entrega || c.taxas.length || c.taxaPadrao > 0)),
+      marcas:[['feito', 'Já fiz (entrega grátis)']], acoes:[ENTREGA] },
+    { k:'pagamento', grupo:1, titulo:'Formas de pagamento e chave Pix',
+      texto:'Marque em Entrega e pagamento o que aceita na entrega e na retirada. Se aceita Pix, em Meu negócio '
+        + 'marque Pix e preencha a chave: ela vai na mensagem que confirma o pedido.',
+      feito: () => formas.length > 0 && (!formas.includes('pix') || !!ppChavePix()),
+      acoes:[ENTREGA, ['Chave Pix', "ppIr('salao','dados','reguaPagamentos')"]] },
+    { k:'aparencia', grupo:1, titulo:'A cara do link',
+      texto:'O logo, a cor e a foto de capa. É a primeira coisa que o cliente vê ao abrir o link.',
+      feito: () => !!(sl.logo || sl.capa),
+      marcas:[['feito', 'Já fiz']], acoes:[['Aparência do link', "ppIr('salao','aparencia')"]] },
+    { k:'link', grupo:1, titulo:'Mande o link para os clientes',
+      texto:'No WhatsApp, no Instagram e com o QR Code impresso no balcão e na embalagem. Antes, abra o link e confira '
+        + 'como o cliente vê.',
+      feito: () => doSalao(bd.clientes || []).length > 0 ? true : null,
+      marcas:[['feito', 'Já mandei']],
+      acoes:[['Copiar o link', 'ppCopiarLink(this)'], ['Ver como cliente', "ppIr('publico')"]] },
+
+    { k:'som', grupo:2, aparelho:true, titulo:'Som de pedido novo',
+      texto:'Toca até alguém aceitar. O navegador só libera o som depois de um toque na tela: ao abrir o PediHub, '
+        + 'toque uma vez em qualquer lugar.',
+      feito: () => alarmeLigado(),
+      acoes:[[alarmeLigado() ? 'Testar o som' : 'Ligar o som', 'alternarAlarme(true); ppRedesenhar()']] },
+    { k:'tela', grupo:2, aparelho:true, titulo:'Manter a tela acesa',
+      texto: telaAcesaPossivel()
+        ? 'Com a tela apagada o celular congela a página: o pedido não aparece e o som não toca.'
+        : 'Este navegador não segura a tela acesa. Nas configurações do aparelho, aumente o tempo para a tela apagar.',
+      feito: () => telaAcesaLigada() && telaAcesaPossivel(),
+      marcas:[['nao', 'Não preciso']],
+      acoes: telaAcesaPossivel() ? [['Ligar neste aparelho', 'alternarTelaAcesa(true); ppRedesenhar()']] : [] },
+    { k:'avisos', grupo:2, aparelho:true, titulo:'Avisos no celular',
+      texto:'O seu celular avisa de pedido novo e de cancelamento mesmo com o PediHub fechado.',
+      feito: () => ppEstado.avisos, marcas:[['nao', 'Não quero']],
+      acoes:[['Avisos no celular', 'fecharModal(); abrirAvisosCelular()']] },
+    { k:'impressora', grupo:2, aparelho:true, titulo:'Impressão da comanda',
+      texto:'No computador com impressora, ligue Imprimir sozinho: cada pedido novo sai impresso. O botão ? ao lado, '
+        + 'em Pedidos, ensina a imprimir sem a janela de confirmação.',
+      feito: () => autoImprimirLigado(), marcas:[['nao', 'Não uso impressora']],
+      acoes:[['Ligar neste aparelho', 'fecharModal(); alternarAutoImprimir(true)']] },
+
+    { k:'equipe', grupo:3, titulo:'Equipe e acessos',
+      texto:'Convide quem trabalha com você para ter login próprio. Cada um entra com o seu e vê só o que o papel '
+        + 'dele permite.',
+      feito: () => null, marcas:[['feito', 'Já fiz'], ['nao', 'Trabalho sozinho']],
+      acoes:[['Abrir Equipe', "ppIr('equipe','','cartaoAcessos')"]] },
+    { k:'senha', grupo:3, titulo:'Senha do gerente',
+      texto:'Pedido já aceito só é cancelado por você ou por quem digitar esta senha na hora. O relatório mostra '
+        + 'quem cancelou e por quê.',
+      feito: () => ppEstado.senha, marcas:[['nao', 'Não preciso']],
+      acoes:[['Criar a senha', "ppIr('equipe','','cartaoSenhaGerente')"]] },
+
+    { k:'pixOnline', grupo:4, titulo:'Pix online',
+      texto:'O cliente paga o Pix na hora do pedido, na sua conta do Mercado Pago, e o pedido chega já pago.',
+      feito: () => c.pixOnline, marcas:[['nao', 'Não vou usar']], acoes:[ENTREGA] },
+    { k:'promocao', grupo:4, titulo:'Promoção nos itens',
+      texto:'Preço de promoção com o preço antigo riscado, o selo no item e a data para acabar.',
+      feito: () => doSalao(bd.produtos || []).some(promoValendo), marcas:[['nao', 'Não vou usar']], acoes:[CARDAPIO] },
+    { k:'cupons', grupo:4, titulo:'Cupons de desconto',
+      texto:'Um código para divulgar: o cliente digita no pedido e ganha o desconto.',
+      feito: () => cuponsDoSalao().length > 0, marcas:[['nao', 'Não vou usar']],
+      acoes:[['Abrir Cupons', "ppIr('cupons')"]] },
+    { k:'fidelidade', grupo:4, titulo:'Fidelidade',
+      texto:'Desconto automático no próximo pedido a cada tantos pedidos entregues.',
+      feito: () => !!c.fidelidade.ligado, marcas:[['nao', 'Não vou usar']], acoes:[ENTREGA] },
+    { k:'mesas', grupo:4, titulo:'Mesas com QR Code',
+      texto:'Cada mesa com o seu QR: o cliente pede da mesa, o garçom lança pelo celular e a conta fecha no fim.',
+      feito: () => c.mesas > 0, marcas:[['nao', 'Não tenho mesas']], acoes:[ENTREGA] },
+    { k:'entregadores', grupo:4, titulo:'Entregadores',
+      texto:'Cada entregador com o seu link, quanto ganha por entrega e o acerto do dinheiro no fim do dia.',
+      feito: () => c.entregadores.length > 0, marcas:[['nao', 'Não uso']], acoes:[ENTREGA] },
+    { k:'aniversario', grupo:4, titulo:'Aniversário do cliente',
+      texto:'O link pergunta a data (o cliente pode pular) e o PediHub mostra quem faz aniversário.',
+      feito: () => !!c.aniversario, marcas:[['nao', 'Não vou usar']], acoes:[ENTREGA] },
+  ];
+}
+
+const PP_GRUPOS = {
+  1: ['Para receber o primeiro pedido', ''],
+  2: ['No aparelho que recebe os pedidos',
+      'Vale só para este aparelho. Faça em cada celular, tablet ou computador que fica no balcão.'],
+  3: ['Equipe e segurança', ''],
+  4: ['Para vender mais', 'Opcionais. Ligue o que fizer sentido para o seu negócio.'],
+};
+
+/* A situação de um item: 'feito' (pela tela ou pela marca), 'nao' (a pessoa
+   disse que não usa) ou 'falta'. O que a tela VÊ vence a marca: quem marcou
+   "não uso impressora" e depois ligou a impressão vê ✓. */
+function ppSituacao(it, mSalao, mAparelho){
+  let auto = null;
+  try{ auto = it.feito(); }catch(e){ auto = null; }
+  if(auto === true) return 'feito';
+  const m = (it.aparelho ? mAparelho : mSalao)[it.k];
+  if(m === 'feito' || m === 'nao') return m;
+  return 'falta';
+}
+
+function ppConta(itens, grupos){
+  const mS = ppMarcasDoSalao(), mA = ppMarcasDoAparelho();
+  const lista = itens.filter(it => grupos.includes(it.grupo));
+  const prontos = lista.filter(it => ppSituacao(it, mS, mA) !== 'falta').length;
+  return { prontos, total: lista.length };
+}
+
+function ppHtml(){
+  const itens = ppItens();
+  const mS = ppMarcasDoSalao(), mA = ppMarcasDoAparelho();
+  const geral = ppConta(itens, [1, 2, 3]);
+  const pct = Math.round(geral.prontos / Math.max(1, geral.total) * 100);
+  const blocos = Object.keys(PP_GRUPOS).map(Number).map(g => {
+    const [tit, sub] = PP_GRUPOS[g];
+    const doGrupo = itens.filter(it => it.grupo === g);
+    const conta = ppConta(itens, [g]);
+    return `<section class="pp-grupo" data-grupo="${g}">
+      <h4 class="pp-grupo-tit">${escapar(tit)}<span class="pp-grupo-conta">${conta.prontos} de ${conta.total}</span></h4>
+      ${sub ? `<p class="pp-grupo-sub">${escapar(sub)}</p>` : ''}
+      <ol class="pp-lista">${doGrupo.map(it => {
+        const st = ppSituacao(it, mS, mA);
+        const marcaDela = (it.aparelho ? mA : mS)[it.k];
+        const botoesMarca = st === 'falta'
+          ? (it.marcas || []).map(([v, r]) =>
+              `<button type="button" class="pp-marca" onclick="ppMarcar('${it.k}','${v}')">${escapar(r)}</button>`).join('')
+          : (marcaDela && st === marcaDela
+              ? `<button type="button" class="pp-marca" onclick="ppMarcar('${it.k}',null)">Desfazer</button>` : '');
+        return `<li class="pp-item ${st}" data-passo="${it.k}">
+          <span class="pp-sinal" aria-hidden="true">${st === 'feito' ? '✓' : st === 'nao' ? '–' : ''}</span>
+          <div class="pp-miolo">
+            <b class="pp-tit">${escapar(it.titulo)}</b>${st === 'nao' ? ' <span class="pp-etiq">não uso</span>'
+              : it.nota ? ` <span class="pp-etiq">${escapar(it.nota)}</span>` : ''}
+            <p class="pp-txt">${escapar(it.texto)}</p>
+            <div class="pp-acoes">${(it.acoes || []).map(([r, js], i) =>
+              `<button type="button" class="btn btn-peq${st === 'falta' && i === 0 && it.grupo < 4 ? ' btn-p' : ''}" onclick="${js}">${escapar(r)}</button>`).join('')}${botoesMarca}</div>
+          </div>
+        </li>`;
+      }).join('')}</ol>
+    </section>`;
+  }).join('');
+  return `<div id="ppCorpo">
+    <div class="pp-topo">
+      <p class="pp-resumo"><b>${geral.prontos} de ${geral.total}</b> prontos${
+        geral.prontos === geral.total ? '. Tudo certo para vender.' : '. O que tem ✓ já está feito.'}</p>
+      <div class="pp-barra" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><i style="width:${pct}%"></i></div>
+    </div>
+    ${blocos}
+    <section class="pp-grupo pp-dia">
+      <h4 class="pp-grupo-tit">No dia a dia</h4>
+      <ul class="pp-dicas">
+        <li><b>Pedido por telefone ou no balcão:</b> em Pedidos, toque em <b>+ Novo pedido</b>.</li>
+        <li><b>Pausar o link:</b> desligue <b>Recebendo pedidos</b>, no alto de Pedidos. O cliente vê o cardápio, mas não pede.</li>
+        <li><b>Avaliações:</b> o cliente dá estrelas e um comentário depois de receber.
+          <button type="button" class="pp-link" onclick="ppIr('avaliacoes')">Ver</button></li>
+        <li><b>Relatórios:</b> vendas por período, cancelamentos e itens grátis, em PDF e planilha.
+          <button type="button" class="pp-link" onclick="ppIr('relatorios')">Ver</button></li>
+        <li><b>Dúvida ou problema:</b> abra um chamado para o suporte.
+          <button type="button" class="pp-link" onclick="fecharModal(); abrirSuporte()">Suporte</button></li>
+      </ul>
+    </section>
+  </div>`;
+}
+
+function abrirPassoAPasso(){
+  if(!bd || !acharSalao(salaoAtual)) return;
+  abrirModal('Passo a passo do PediHub', ppHtml(), [['Fechar', 'fecharModal()', 'btn-p']]);
+  ppConferirServidor();
+}
+
+// Redesenha só se a janela ainda é a do passo a passo (a pessoa pode ter ido a outra).
+function ppRedesenhar(){
+  const corpo = document.getElementById('ppCorpo');
+  if(!corpo || !document.getElementById('fundo').classList.contains('on')) { pintarFaixaPrimeiroDia(); return; }
+  const rolagem = document.getElementById('modalCorpo').scrollTop;
+  corpo.outerHTML = ppHtml();
+  document.getElementById('modalCorpo').scrollTop = rolagem;
+  pintarFaixaPrimeiroDia();
+}
+
+/* A senha do gerente e os avisos no celular só o servidor (e o navegador)
+   sabem. Pergunta ao abrir, e redesenha quando vier a resposta. Em
+   demonstração, ou sem o módulo no banco, fica sem saber: vale a marca. */
+async function ppConferirServidor(){
+  if(ppEstado.salao !== salaoAtual){ ppEstado.salao = salaoAtual; ppEstado.senha = null; ppEstado.avisos = null; }
+  if(!NA_NUVEM) return;
+  const pedidos = [];
+  if(souGestor()) pedidos.push(Dados.chamar('senha_gerente_status', { p_salao: salaoAtual })
+    .then(st => { st = Array.isArray(st) ? st[0] : st; ppEstado.senha = st ? !!st.alguma : null; })
+    .catch(() => {}));
+  if(window.AvisosCelular && AvisosCelular.suportado && AvisosCelular.suportado())
+    pedidos.push(Promise.resolve(AvisosCelular.ligadoAqui())
+      .then(v => { ppEstado.avisos = !!v; }).catch(() => {}));
+  await Promise.all(pedidos);
+  ppRedesenhar();
+}
+
+/* A marca à mão. Do restaurante: `cfg.passos`, gravado como o resto do
+   `cfg` (por cima, nunca substituindo). Do aparelho: o localStorage. */
+function ppMarcar(k, valor){
+  const it = ppItens().find(x => x.k === k);
+  if(!it) return;
+  if(it.aparelho){
+    const m = ppMarcasDoAparelho();
+    if(valor) m[k] = valor; else delete m[k];
+    try{ localStorage.setItem(PP_APARELHO_CHAVE, JSON.stringify(m)); }catch(e){}
+  } else {
+    const sl = acharSalao(salaoAtual);
+    if(!sl) return;
+    const m = Object.assign({}, ppMarcasDoSalao());
+    if(valor) m[k] = valor; else delete m[k];
+    sl.cfg = Object.assign({}, sl.cfg, { passos: m });
+    salvar();
+  }
+  ppRedesenhar();
+}
+
+/* A FAIXA DO ALTO: enquanto falta alguma coisa para receber o primeiro
+   pedido, só para quem administra. Fechar ("Ocultar") guarda no restaurante;
+   o passo a passo continua em Meu negócio → Dados. */
+function pintarFaixaPassoAPasso(el, sl){
+  const marcas = ((sl.cfg || {}).passos) || {};
+  const conta = ppConta(ppItens(), [1]);
+  const mostra = souGestor() && !emSuporte() && !marcas.ocultarFaixa && conta.prontos < conta.total;
+  if(!mostra){ el.style.display = 'none'; el.innerHTML = ''; return; }
+  el.innerHTML = `<span><b>Seu PediHub: ${conta.prontos} de ${conta.total} passos prontos para receber pedidos.</b>
+      Veja o que falta e onde fazer.</span>
+    <span class="pp-faixa-bts">
+      <button type="button" class="btn btn-peq btn-p" onclick="abrirPassoAPasso()">Ver o passo a passo</button>
+      <button type="button" class="btn btn-peq" onclick="ppOcultarFaixa()" title="O passo a passo continua em Meu negócio">Ocultar</button>
+    </span>`;
+  el.style.display = '';
+}
+function ppOcultarFaixa(){
+  const sl = acharSalao(salaoAtual);
+  if(!sl) return;
+  sl.cfg = Object.assign({}, sl.cfg, { passos: Object.assign({}, ppMarcasDoSalao(), { ocultarFaixa: true }) });
+  salvar();
+  pintarFaixaPrimeiroDia();
 }
 
 function registrarServiceWorker(){

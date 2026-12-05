@@ -6523,3 +6523,41 @@ body.tem-fundo .pd-aviso{
 @media (max-width:380px){
   #tela-pedidos > .barra > .btn:not(.btn-p){ font-size:13px; padding:0 4px }
 }
+
+/* ── O PASSO A PASSO DO RESTAURANTE (abrirPassoAPasso) ─────────────────────
+   Uma lista por grupo: o círculo verde com ✓ no que já está feito, o número
+   vazio no que falta, o traço no que a pessoa disse que não usa. Só tokens
+   do tema, para valer no claro e no escuro. */
+.pp-topo{ margin:0 0 14px }
+.pp-resumo{ margin:0 0 8px; font-size:14px; color:var(--txt) }
+.pp-barra{ height:8px; border-radius:var(--r-pill, 999px); background:var(--n-100); overflow:hidden }
+.pp-barra i{ display:block; height:100%; background:var(--su-500, var(--ac-600)); border-radius:inherit; transition:width .3s }
+.pp-grupo{ margin:0 0 16px }
+.pp-grupo-tit{ display:flex; align-items:baseline; gap:8px; margin:0 0 4px; font-size:14.5px; font-weight:700; color:var(--txt) }
+.pp-grupo-conta{ margin-left:auto; font-size:12.5px; font-weight:600; color:var(--txt2) }
+.pp-grupo-sub{ margin:0 0 8px; font-size:12.5px; color:var(--txt2); line-height:1.4 }
+.pp-lista{ list-style:none; margin:0; padding:0; display:grid; gap:8px; counter-reset:pp }
+.pp-item{ display:flex; gap:10px; align-items:flex-start; padding:10px 12px;
+  border:1px solid var(--borda); border-radius:var(--r-md, 12px); background:var(--painel); counter-increment:pp }
+.pp-sinal{ flex:none; width:24px; height:24px; border-radius:50%; display:grid; place-items:center;
+  font-size:13px; font-weight:800; border:2px solid var(--borda-forte); color:var(--txt2); margin-top:1px }
+.pp-item.falta .pp-sinal::before{ content:counter(pp) }
+.pp-item.feito{ background:var(--su-soft, var(--painel2)); border-color:transparent }
+.pp-item.feito .pp-sinal{ background:var(--su-500, var(--ac-600)); border-color:var(--su-500, var(--ac-600)); color:var(--n-0, #fff) }
+.pp-item.nao{ opacity:.72 }
+.pp-item.nao .pp-sinal{ border-style:dashed }
+.pp-miolo{ flex:1; min-width:0 }
+.pp-tit{ font-size:14px; color:var(--txt) }
+.pp-etiq{ display:inline-block; font-size:11.5px; font-weight:600; color:var(--txt2);
+  border:1px solid var(--borda); border-radius:var(--r-pill, 999px); padding:1px 8px; margin-left:4px; vertical-align:1px }
+.pp-txt{ margin:3px 0 0; font-size:13px; line-height:1.45; color:var(--txt2) }
+.pp-acoes{ display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin-top:8px }
+.pp-item.feito .pp-acoes .btn{ background:transparent }
+.pp-marca, .pp-link{ font:inherit; font-size:12.5px; font-weight:600; color:var(--ac-700, var(--ac-600));
+  background:none; border:0; padding:4px 6px; cursor:pointer; text-decoration:underline; text-underline-offset:2px }
+.pp-dicas{ margin:6px 0 0; padding-left:18px; display:grid; gap:6px; font-size:13px; line-height:1.45; color:var(--txt2) }
+.pp-dicas b{ color:var(--txt) }
+.pp-faixa-bts{ display:flex; gap:6px; flex-wrap:wrap }
+/* O que já está feito fica curto: o título e o botão. A explicação é para o que falta. */
+.pp-item.feito .pp-txt{ display:none }
+.pp-item.feito .pp-acoes{ margin-top:6px }
