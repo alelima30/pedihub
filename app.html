@@ -2402,7 +2402,7 @@ function ligarViradaDoDia(){
 
    Sobe a cada correção publicada. É o mesmo número do `sw.js`, e é de
    propósito: se os dois discordassem, o carimbo mentiria. */
-const VERSAO_APP = 'v9.64c984';
+const VERSAO_APP = 'v9.f6274a';
 
 function recarregarDeVerdade(){
   /* Recarregar com F5 pode devolver a mesma página do cache. Isto derruba o
@@ -26610,7 +26610,8 @@ function desenharPedidos(){
           tem <b>número</b> (01, 02, 03…), como no cardápio impresso. Dentro do item ficam os
           <b>complementos</b>: tamanho, sabores, adicionais e quantos deles saem de graça.
           <button class="btn btn-peq btn-p" onclick="irPara('produtos')">Abrir o Cardápio</button></li>
-        <li><b>Diga como entrega.</b> Taxa por bairro, pedido mínimo, formas de pagamento e a chave Pix.
+        <li><b>Diga como entrega.</b> Taxa por bairro, pedido mínimo e formas de pagamento. A chave Pix fica em
+          <b>Meu negócio → Dados</b>.
           <button class="btn btn-peq" onclick="abrirConfigPedidos()">Entrega e pagamento</button></li>
         <li><b>Cadastre o horário de funcionamento.</b> Fora dele o link não aceita pedido.
           <button class="btn btn-peq" onclick="irPara('salao'); trocarAbaSalao('dados')">Abrir Meu negócio</button></li>
