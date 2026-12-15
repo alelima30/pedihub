@@ -219,6 +219,7 @@
 .p2-pag{ display:inline-flex }
 .p2-pago{ color:var(--p2-verde-txt); font-weight:700 }
 .p2-total{ margin-left:auto; font-size:14.5px; color:var(--txt); font-variant-numeric:tabular-nums }
+.p2-total small{ font-size:12px; font-weight:600; color:var(--p2-atencao) }
 .p2-chips{ display:flex; flex-wrap:wrap; gap:6px; min-width:0 }
 .p2-chips:empty{ display:none }
 .p2-chip{

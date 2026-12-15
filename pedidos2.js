@@ -333,6 +333,8 @@ function chipsDo(p){
   } else if(p.status === 'cancelado'){
     chip('cancelado ' + horaDoPedido(p.cancelado_em || p.criado_em), 'p2-chip-erro', 'alerta');
   }
+  // 97: bairro fora da lista. Ao aceitar, a casa diz a taxa.
+  if(p.taxaACombinar) chip('taxa a combinar', 'p2-chip-atencao', 'moto');
   const z = prazoDoPedido(p);
   if(z){
     if(z.atraso > 0) chip('atrasado ' + duracaoCurta(z.atraso), 'p2-chip-erro', 'alerta');
@@ -384,7 +386,7 @@ function cartao(p, niver){
     <div class="p2-meta">
       <span class="p2-modo">${modoDo(p)}</span>
       <span class="p2-pag">${pagamentoDo(p)}</span>
-      <b class="p2-total">${real(Number(p.total))}</b>
+      <b class="p2-total">${real(Number(p.total))}${p.taxaACombinar ? ' <small>+ taxa</small>' : ''}</b>
     </div>
     <div class="p2-chips">${chipsDo(p)}</div>
     <div class="p2-acoes">
@@ -528,6 +530,7 @@ function detalhes(id){
       <span class="p2-det-preco">${real(Number(i.preco) * i.quantidade)}</span></li>`).join('');
   const entrega = p.entrega === 'entrega'
     ? '<b>Entrega</b>: ' + escapar(enderecoDoPedido(p)) + (p.entregador ? ' · com <b>' + escapar(p.entregador) + '</b>' : '')
+      + (mapaDoPedido(p) ? ' · <a href="' + mapaDoPedido(p) + '" target="_blank" rel="noopener">Ver no mapa</a>' : '')
     : p.entrega === 'mesa' ? '<b>Mesa ' + escapar(p.mesa || '') + '</b>' + (p.garcom ? ' · garçom <b>' + escapar(p.garcom) + '</b>' : '')
     : '<b>Retirada</b> no balcão';
   const corpo = `<div class="p2-det">
@@ -551,6 +554,8 @@ function detalhes(id){
     <section class="p2-det-bloco">
       <h4>${ico(p.entrega === 'entrega' ? 'moto' : p.entrega === 'mesa' ? 'mesa' : 'loja')}Como recebe</h4>
       <p>${entrega}</p>
+      ${p.taxaACombinar ? '<p class="p2-det-fora">Bairro fora da lista de entrega: a taxa está <b>a combinar</b>. Ao aceitar, você diz o valor e o cliente vê na tela do pedido.</p>'
+        : p.taxaCombinada ? '<p class="p2-det-nota">Bairro fora da lista: a taxa de entrega foi combinada (' + real(Number(p.taxa)) + ').</p>' : ''}
       ${z ? `<p class="${z.atraso > 0 ? 'p2-det-fora' : 'p2-det-nota'}">${z.atraso > 0
         ? 'Atrasado ' + duracaoCurta(z.atraso) + ': o prometido ao cliente era até <b>' + z.hora + '</b> (' + escapar(z.tempo) + ').'
         : 'Prometido ao cliente até <b>' + z.hora + '</b> (' + escapar(z.tempo) + ').'}</p>` : ''}
@@ -560,7 +565,7 @@ function detalhes(id){
       <p>${p.pagoOnline ? '<b class="p2-pago">PAGO · Pix online</b>' : escapar(PEDIDO_PAGAMENTO[p.pagamento] || p.pagamento || '')}${
         p.troco ? ' · troco para ' + real(Number(p.troco)) + ' (levar ' + real(Number(p.troco) - Number(p.total)) + ')' : ''}</p>
       <p class="p2-det-conta">${Number(p.desconto) ? '<span>Cupom ' + escapar(p.cupom || '') + ' − ' + real(Number(p.desconto)) + '</span> ' : ''}${
-        Number(p.taxa) ? '<span>Taxa de entrega ' + real(Number(p.taxa)) + '</span> ' : ''}<b>Total ${real(Number(p.total))}</b></p>
+        p.taxaACombinar ? '<span>Taxa de entrega a combinar</span> ' : Number(p.taxa) ? '<span>Taxa de entrega ' + real(Number(p.taxa)) + '</span> ' : ''}<b>Total ${real(Number(p.total))}${p.taxaACombinar ? ' + taxa' : ''}</b></p>
       ${p.vendaErro ? `<p class="p2-det-fora">${escapar(p.vendaErro)}</p>` : ''}
     </section>
     ${caixaZapDoPedido(p)}

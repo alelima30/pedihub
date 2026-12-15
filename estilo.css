@@ -5304,6 +5304,19 @@ body.tem-cor-produtos .loja-cat.on{
 .pd-total{ border-top:1px solid var(--borda); margin-top:6px; padding-top:9px; font-size:16.5px }
 .pd-total span, .pd-total b{ color:var(--txt); font-weight:700 }
 .pd-alerta{ margin:8px 0 0; font-size:13px; color:var(--erro) }
+/* Bairro fora da lista (97): a taxa a combinar e a localização do celular. */
+.pd-fora{ margin:-2px 0 12px; padding:12px 14px; border:1px dashed var(--borda-forte); border-radius:var(--r);
+  background:var(--painel2); font-size:13.5px; color:var(--txt2) }
+.pd-fora > p{ margin:0 0 10px }
+.pd-fora b{ color:var(--txt) }
+.pd-local-bt{ flex:none; width:100%; margin:0 }
+.pd-local-ok{ margin:0; color:var(--txt) }
+.pd-local-ok a, .pd-local-ok .link{ font-weight:600; color:var(--ac-600, var(--marca)) }
+.pd-fora-aviso{ margin:0 0 12px }
+/* Painel: a janela "Taxa de entrega do pedido" (97). */
+.pt-onde{ padding:10px 12px; border-radius:10px; background:var(--painel2); margin:0 0 12px; overflow-wrap:anywhere }
+.pt-onde p{ margin:4px 0 }
+.pt-onde a{ font-weight:700; color:var(--marca) }
 /* A escolha dos complementos (67): grupos de opções numa folha. */
 .op-grupo{ margin:0 0 16px }
 .op-cabeca{ display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 8px; margin-bottom:8px }

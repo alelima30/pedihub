@@ -2425,7 +2425,7 @@ function ligarViradaDoDia(){
 
    Sobe a cada correção publicada. É o mesmo número do `sw.js`, e é de
    propósito: se os dois discordassem, o carimbo mentiria. */
-const VERSAO_APP = 'v9.c5049f';
+const VERSAO_APP = 'v9.c2c4be';
 
 function recarregarDeVerdade(){
   /* Recarregar com F5 pode devolver a mesma página do cache. Isto derruba o
@@ -8457,6 +8457,7 @@ function fecharModal(){
      e o botão daquele pedido não respondia mais. */
   if(typeof _respostaCancelar === 'function' && _respostaCancelar){ _respostaCancelar(null); return; }
   if(typeof _respostaRapida === 'function' && _respostaRapida){ _respostaRapida(null); return; }
+  if(typeof _respostaTaxa === 'function' && _respostaTaxa){ _respostaTaxa(null); return; }
   document.getElementById('fundo').classList.remove('on'); pdVoltarDaJanela();
   // A folha dos adicionais (Novo pedido, garçom) mora fora da janela: sai junto.
   const f = document.getElementById('npFolha'); if(f) f.remove();
@@ -25833,6 +25834,8 @@ function cfgPedidosDoSalao(){
     segmento: window.Funcionamento ? Funcionamento.segmento(p.segmento).cod : 'restaurante',
     // 84: perguntar o aniversário no pedido do link (o cliente pode pular). Ligado por padrão.
     aniversario: p.aniversario !== false,
+    // 97: cliente de bairro fora da lista pode pedir, com a taxa a combinar. Ligado por padrão.
+    foraDaLista: p.foraDaLista !== false,
   };
 }
 /* ── O PIX ONLINE (81) ─────────────────────────────────────────────────
@@ -26816,8 +26819,79 @@ function perguntaRapida(titulo, texto, opcoes){
   });
 }
 
+/* O BAIRRO FORA DA LISTA (97): o cliente pediu de um bairro que não está na
+   lista de entrega. Antes de aceitar, quem está com o pedido diz a taxa; o
+   banco refaz o total e o cliente vê o valor na tela do pedido. Devolve o
+   que o banco respondeu, ou null (desistiu: o pedido fica como estava). */
+let _respostaTaxa = null, _taxaDoPedido = null;
+function mapaDoPedido(p){
+  const l = p && p.local;
+  if(!l || !isFinite(Number(l.lat)) || !isFinite(Number(l.lng))) return '';
+  return 'https://www.google.com/maps?q=' + Number(l.lat) + ',' + Number(l.lng);
+}
+function perguntarTaxa(ped, aceitar){
+  const c = cfgPedidosDoSalao();
+  const valores = [...new Set(c.taxas.map(t => Number(t.taxa) || 0).concat(c.taxaPadrao ? [Number(c.taxaPadrao)] : []))]
+    .filter(v => v > 0).sort((a, b) => a - b).slice(0, 8);
+  const tel = String(ped.telefone || '').replace(/\D/g, '');
+  const zap = tel ? 'https://wa.me/' + (tel.length > 11 ? tel : '55' + tel) : '';
+  const mapa = mapaDoPedido(ped), l = ped.local || {};
+  const perto = Number(l.precisao) > 0 ? ' (com precisão de ' + (Number(l.precisao) >= 1000
+    ? (Number(l.precisao) / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + ' km' : Math.round(Number(l.precisao)) + ' m') + ')' : '';
+  const html = `
+    <p class="secao-sub">O bairro <b>${escapar(ped.bairro || '')}</b> não está na sua lista de entrega.
+      Diga a taxa deste pedido: o cliente vê o valor na tela do pedido.</p>
+    <div class="pt-onde">
+      <p><b>Entrega</b>: ${escapar(enderecoDoPedido(ped))}</p>
+      ${mapa ? `<p><a href="${mapa}" target="_blank" rel="noopener">Ver no mapa onde o cliente está</a>${escapar(perto)}</p>`
+        : '<p class="ajuda">O cliente não mandou a localização.</p>'}
+      ${zap ? `<p><a href="${zap}" target="_blank" rel="noopener">Falar com o cliente no WhatsApp</a></p>` : ''}
+    </div>
+    <div class="campo"><label for="ptValor">Taxa de entrega (R$)</label>
+      <input id="ptValor" type="number" min="0" max="999" step="0.5" inputmode="decimal" placeholder="0 = grátis"
+        onkeydown="if(event.key === 'Enter') confirmarTaxa()">
+      ${valores.length ? `<div class="tempo-atalhos">${valores.map(v => `<button type="button" class="btn btn-peq" data-v="${v}"
+        onclick="document.getElementById('ptValor').value = this.dataset.v">${real(v)}</button>`).join('')}</div>` : ''}
+      <p class="ajuda">Itens: ${real(Number(ped.subtotal) || Math.max(0, Number(ped.total) + Number(ped.desconto || 0)))}${
+        Number(ped.desconto) ? ' · cupom −' + real(Number(ped.desconto)) : ''}. O total é refeito com a taxa.</p></div>
+    <p id="ptAviso" class="cn-erro" role="alert"></p>`;
+  _taxaDoPedido = ped;
+  return new Promise(ok => {
+    _respostaTaxa = v => { _respostaTaxa = null; _taxaDoPedido = null; fecharModal(); ok(v); };
+    abrirModal('Taxa de entrega do pedido #' + ped.numero, html, [
+      ['Cancelar', '_respostaTaxa ? _respostaTaxa(null) : fecharModal()', ''],
+      [aceitar ? 'Salvar e aceitar' : 'Salvar a taxa', 'confirmarTaxa()', 'btn-p']]);
+    setTimeout(() => { const i = document.getElementById('ptValor'); if(i) i.focus(); }, 50);
+  });
+}
+async function confirmarTaxa(){
+  const ped = _taxaDoPedido, i = document.getElementById('ptValor'), aviso = document.getElementById('ptAviso');
+  if(!ped || !i) return;
+  const txt = String(i.value || '').replace(',', '.').trim(), v = Number(txt);
+  if(txt === '' || !isFinite(v) || v < 0 || v > 999){
+    aviso.textContent = 'Digite a taxa de entrega, de 0 a 999 reais (0 = grátis).'; i.focus(); return;
+  }
+  const bts = [...document.querySelectorAll('#modalPe button')];
+  bts.forEach(b => b.disabled = true);
+  try{
+    const r = await Dados.chamar('definir_taxa_pedido', { p_pedido: ped.id, p_taxa: v });
+    Object.assign(ped, { taxa: Number(r.taxa), total: Number(r.total), taxaACombinar: false, taxaCombinada: true });
+    if(_respostaTaxa) _respostaTaxa(r);
+  }catch(e){
+    bts.forEach(b => b.disabled = false);
+    aviso.textContent = 'Não deu para guardar a taxa: ' + limparRecusa(e.message);
+  }
+}
+
 async function mudarPedidoAgora(id, status){
   const ped = (pedidosLista || []).find(x => x.id === id) || {};
+  /* Bairro fora da lista (97): a taxa vem antes do aceite. */
+  if(status === 'em_preparo' && ped.taxaACombinar){
+    const r = await perguntarTaxa(ped, true);
+    if(!r) return;
+    if(r.trocoBaixo) alert('Atenção: o troco que o cliente pediu (' + real(Number(ped.troco)) + ') ficou menor que o total novo ('
+      + real(Number(r.total)) + '). Combine com o cliente.');
+  }
   /* Saiu para entrega: quem levou (71). Só pergunta se há entregadores. */
   if(status === 'saiu' && ped.entrega === 'entrega'){
     const quem = cfgPedidosDoSalao().entregadores;
@@ -26893,7 +26967,8 @@ function imprimirPedido(id){
       : p.entrega === 'mesa' ? '*** MESA ' + (p.mesa || '') + ' ***' + (p.garcom ? '  garçom: ' + p.garcom : '') : 'RETIRADA no balcão',
     (p.pagoOnline ? 'PAGO - Pix online' : (PEDIDO_PAGAMENTO[p.pagamento] || p.pagamento)) + (p.troco ? ' · troco para ' + real(Number(p.troco)) : ''),
     Number(p.desconto) ? 'Cupom ' + (p.cupom || '') + ': -' + real(Number(p.desconto)) : '',
-    Number(p.taxa) ? 'Taxa de entrega: ' + real(Number(p.taxa)) : '', 'TOTAL: ' + real(Number(p.total))]
+    p.taxaACombinar ? 'TAXA DE ENTREGA: A COMBINAR' : Number(p.taxa) ? 'Taxa de entrega: ' + real(Number(p.taxa)) : '',
+    'TOTAL: ' + real(Number(p.total)) + (p.taxaACombinar ? ' + taxa' : '')]
     .filter((l, i, a) => l !== '' || a[i - 1] !== '');
   /* Num quadro invisível da própria página, e não numa janela nova: o
      navegador bloqueia janela aberta sem clique, e a impressão automática
@@ -26943,7 +27018,9 @@ function abrirConfigPedidos(){
       <p class="ajuda">Se preencher a lista de bairros abaixo, só esses bairros recebem entrega, cada um com a sua taxa.</p></div>
     <div class="campo"><label>Bairros onde entrega</label>
       <div id="pcTaxas">${c.taxas.map(linhaTaxa).join('')}</div>
-      <button type="button" class="btn btn-peq" onclick="document.getElementById('pcTaxas').insertAdjacentHTML('beforeend', linhaTaxaVazia())">+ Bairro</button></div>
+      <button type="button" class="btn btn-peq" onclick="document.getElementById('pcTaxas').insertAdjacentHTML('beforeend', linhaTaxaVazia())">+ Bairro</button>
+      <label class="check" style="margin-top:8px"><input type="checkbox" id="pcForaDaLista" ${marcado(c.foraDaLista)}>
+        <span>Cliente de bairro fora da lista pode pedir, com a taxa a combinar. Você diz a taxa antes de aceitar.</span></label></div>
     <div class="dupla">
       <div class="campo"><label for="pcMinimo">Pedido mínimo (R$)</label>
         <input id="pcMinimo" type="number" min="0" step="1" value="${c.minimo || ''}" placeholder="sem mínimo"></div>
@@ -27033,6 +27110,7 @@ function salvarConfigPedidos(){
     tempo: String(v('pcTempo').value || '').trim().slice(0, 40), pagamentos,
     avisarCliente: !!v('pcAvisaCliente').checked, avisarCasa: !!v('pcAvisaCasa').checked,
     aniversario: !!v('pcAniversario').checked,
+    foraDaLista: !!v('pcForaDaLista').checked,
     // 81: sem a caixa (Mercado Pago desconectado), fica como estava.
     pixOnline: document.getElementById('pcPixOnline') ? !!v('pcPixOnline').checked : cfgPedidosDoSalao().pixOnline,
     mesas: Math.min(200, Math.floor(num('pcMesas'))),

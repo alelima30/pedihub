@@ -88,6 +88,9 @@
 .ps-etiquetas{ display:flex; gap:6px; flex-wrap:wrap }
 .ps-etapa{ font-size:12.5px; font-weight:700; padding:3px 10px; border-radius:999px; background:var(--ps-suave); color:var(--txt) }
 .ps-etapa-atraso{ background:var(--ps-atraso-fundo); color:var(--ps-atraso-txt) }
+.ps-etapa-taxa{ background:var(--ps-atencao-soft); color:var(--ps-atencao) }
+.ps-fora{ margin:0; font-size:13.5px; color:var(--txt2) }
+.ps-fora a{ font-weight:700; white-space:nowrap; color:var(--marca) }
 
 .ps-itens{ list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:5px; font-size:15px; line-height:1.4 }
 .ps-itens li{ display:flex; gap:8px; align-items:baseline; overflow-wrap:anywhere }
@@ -100,6 +103,7 @@
   padding-top:10px; border-top:1px dashed var(--borda) }
 .ps-ponto{ color:var(--borda-forte) }
 .ps-total{ margin-left:auto; font-size:18px; color:var(--txt); font-variant-numeric:tabular-nums }
+.ps-total small{ font-size:13px; font-weight:600; color:var(--ps-atencao) }
 .ps-pago{ color:var(--ps-ok); font-weight:700 }
 
 .ps-acoes{ display:flex; gap:8px }

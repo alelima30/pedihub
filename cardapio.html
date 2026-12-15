@@ -2345,7 +2345,7 @@ function desenhar(){
                                bp.disabled = pedidoEnviando || !itensDoPedido().length || !pedidosAbertos();
                                bp.textContent = pedidoEnviando ? 'Mandando o pedido…'
                                  : !pedidosAbertos() ? 'Fechado agora'
-                                 : 'Confirmar pedido · ' + real(totalDoPedido()); }
+                                 : 'Confirmar pedido · ' + totalDoBotao(); }
   if(tela === 'acompanhar')  { desenharAcompanhar(); trilhaAte(0); bp.textContent = 'Voltar ao início'; }
   if(tela === 'servico')     { desenharServicos();  trilhaAte(1);
                                bp.disabled = !escolha.servicos.length;
@@ -6776,6 +6776,10 @@ function formDoPedido(){
     troco: '', obs: '' });
   if(pedidoForm.entrega === null && c.entrega !== false && eu.rua) pedidoForm.entrega = 'entrega';
   if(mesaDoLink()){ pedidoForm.entrega = 'mesa'; pedidoForm.pagamento = 'na_mesa'; }
+  // (97) Da última vez o bairro estava fora da lista: só continua assim se a
+  // casa ainda deixa e se o bairro não entrou na lista desde então.
+  if(pedidoForm.foraDaLista && (!aceitaForaDaLista() || bairroDaLista(pedidoForm.bairro))) pedidoForm.foraDaLista = false;
+  pedidoForm.local = null;
   return pedidoForm;
 }
 function anotarPedido(campo, valor){ formDoPedido()[campo] = valor; atualizarContaDoPedido(); }
@@ -6787,9 +6791,84 @@ function taxaDoPedido(){
   if(f.entrega !== 'entrega') return 0;   // retirada e mesa: sem taxa
   const taxas = Array.isArray(c.taxas) ? c.taxas : [];
   if(!taxas.length) return Number(c.taxaPadrao) || 0;
-  const t = taxas.find(x => semAcento(x.bairro).trim() === semAcento(f.bairro).trim());
+  const t = bairroDaLista(f.bairro);
   return t ? Number(t.taxa) || 0 : null;
 }
+const bairroDaLista = b => {
+  const taxas = Array.isArray((pedidosCasa || {}).taxas) ? pedidosCasa.taxas : [];
+  return taxas.find(x => semAcento(x.bairro).trim() === semAcento(b || '').trim()) || null;
+};
+
+/* ── BAIRRO FORA DA LISTA (97_taxa_a_combinar.sql) ──────────────────────────
+   "Se o cliente não tem o bairro dele cadastrado, que é longe, como faço?"
+   Com a lista de bairros preenchida, a última opção é "Meu bairro não está
+   na lista": o cliente escreve o bairro e, se quiser, manda a localização do
+   celular. O pedido vai com a taxa A COMBINAR; a casa diz o valor antes de
+   aceitar, e ele aparece no acompanhamento. Só aparece com o banco que sabe
+   disso (o pedidos_da_casa diz `foraDaLista: true`). Pix online não, porque
+   sem a taxa não há total para cobrar. */
+const FORA_DA_LISTA = '__fora__';
+const DICA_DA_LISTA = 'Entregamos nestes bairros.';
+const DICA_FORA_DA_LISTA = 'Não achou o seu? Escolha "Meu bairro não está na lista".';
+const aceitaForaDaLista = () => (pedidosCasa || {}).foraDaLista === true
+  && Array.isArray((pedidosCasa || {}).taxas) && pedidosCasa.taxas.length > 0;
+function taxaACombinar(){
+  const f = formDoPedido();
+  return f.entrega === 'entrega' && !!f.foraDaLista && aceitaForaDaLista() && !bairroDaLista(f.bairro);
+}
+function escolherBairro(v){
+  const f = formDoPedido();
+  if(v === FORA_DA_LISTA){
+    f.foraDaLista = true;
+    f.bairro = bairroDaLista(f.bairro) ? '' : f.bairro;
+    if(f.pagamento === 'pix_online') f.pagamento = null;
+  }else{
+    f.foraDaLista = false;
+    f.local = null;
+    f.bairro = v;
+  }
+  pedidoErro = '';
+  desenhar();
+  if(v === FORA_DA_LISTA){ const el = document.getElementById('pdBairroFora'); if(el) setTimeout(() => { try{ el.focus(); }catch(e){} }, 50); }
+}
+/* A localização do celular: o navegador pergunta ao cliente se deixa. Vai
+   no pedido só como latitude, longitude e precisão; a casa abre no mapa. */
+function usarMinhaLocalizacao(){
+  const f = formDoPedido();
+  if(!navigator.geolocation){
+    f.localMsg = 'Este navegador não manda a localização. Capriche no ponto de referência.';
+    return desenharLocal();
+  }
+  f.localBuscando = true; f.localMsg = '';
+  desenharLocal();
+  navigator.geolocation.getCurrentPosition(pos => {
+    const c = pos.coords;
+    f.local = { lat: Number(c.latitude.toFixed(6)), lng: Number(c.longitude.toFixed(6)),
+                precisao: Math.round(Number(c.accuracy) || 0) };
+    f.localBuscando = false;
+    desenharLocal();
+  }, err => {
+    f.localBuscando = false;
+    f.localMsg = err && err.code === 1
+      ? 'O celular não deixou pegar a localização. Tudo bem: capriche no ponto de referência.'
+      : 'Não consegui achar a localização agora. Tente de novo ou capriche no ponto de referência.';
+    desenharLocal();
+  }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 });
+}
+function tirarLocalizacao(){ const f = formDoPedido(); f.local = null; f.localMsg = ''; desenharLocal(); }
+const mapaDoLocal = l => 'https://www.google.com/maps?q=' + Number(l.lat) + ',' + Number(l.lng);
+function localHtml(){
+  const f = formDoPedido(), l = f.local;
+  if(f.localBuscando) return '<p class="pista">Procurando a sua localização…</p>';
+  if(l) return `<p class="pd-local-ok"><b>Localização marcada</b>${l.precisao ? ` (precisão de uns ${
+      l.precisao >= 1000 ? (l.precisao / 1000).toFixed(1).replace('.', ',') + ' km' : l.precisao + ' m'})` : ''}.
+      <a href="${mapaDoLocal(l)}" target="_blank" rel="noopener">Ver no mapa</a> ·
+      <button type="button" class="link" onclick="tirarLocalizacao()">Tirar</button></p>${
+      l.precisao > 500 ? '<p class="pista">A localização ficou imprecisa. Capriche no ponto de referência.</p>' : ''}`;
+  return `<button type="button" class="pd-op pd-local-bt" onclick="usarMinhaLocalizacao()">Usar minha localização</button>
+    <p class="pista">${f.localMsg ? escapar(f.localMsg) : 'Opcional. Ajuda a achar o caminho até você.'}</p>`;
+}
+function desenharLocal(){ const el = document.getElementById('pdLocal'); if(el) el.innerHTML = localHtml(); }
 const itensDoPedido = () => produtosDaLoja().filter(p => carrinho[p.id] > 0).concat(linhasComOpcoes());
 
 /* ── O CUPOM NO PEDIDO (68_cupom_no_pedido.sql) ─────────────────────────────
@@ -6850,14 +6929,15 @@ function campoDoCupomHtml(){
 function contaDoPedidoHtml(){
   const sub = totalDoCarrinho(), taxa = taxaDoPedido(), c = pedidosCasa || {};
   const minimo = Number(c.minimo) || 0;
-  const taxaEscrita = taxa === null ? 'escolha o bairro' : taxa ? real(taxa) : 'grátis';
+  const combinar = taxaACombinar();
+  const taxaEscrita = combinar ? 'a combinar' : taxa === null ? 'escolha o bairro' : taxa ? real(taxa) : 'grátis';
   return `
     <div class="pd-linha"><span>Subtotal</span><b>${real(sub)}</b></div>
     ${descontoDoPedido() ? `<div class="pd-linha pd-desconto"><span>Cupom ${escapar(cupomPedido.codigo)}</span>
       <b>− ${real(descontoDoPedido())}</b></div>` : ''}
     ${formDoPedido().entrega === 'entrega' ? `<div class="pd-linha"><span>Taxa de entrega</span>
       <b>${taxaEscrita}</b></div>` : ''}
-    <div class="pd-linha pd-total"><span>Total</span><b>${real(sub - descontoDoPedido() + (taxa || 0))}</b></div>
+    <div class="pd-linha pd-total"><span>Total</span><b>${real(sub - descontoDoPedido() + (taxa || 0))}${combinar ? ' + taxa' : ''}</b></div>
     ${minimo && sub < minimo ? `<p class="pd-alerta">O pedido mínimo é de ${real(minimo)}. Faltam
       ${real(minimo - sub)}.</p>` : ''}`;
 }
@@ -6867,8 +6947,9 @@ function atualizarContaDoPedido(){
   // O total do botão também: trocar o bairro muda a taxa.
   const bp = document.getElementById('btPrincipal');
   if(bp && tela === 'pedido' && !pedidoEnviando && pedidosAbertos())
-    bp.textContent = 'Confirmar pedido · ' + real(totalDoPedido());
+    bp.textContent = 'Confirmar pedido · ' + totalDoBotao();
 }
+const totalDoBotao = () => real(totalDoPedido()) + (taxaACombinar() ? ' + taxa' : '');
 
 function desenharPedido(){
   const alvo = document.getElementById('pedidoCorpo');
@@ -6892,12 +6973,13 @@ function desenharPedido(){
     : [c.entrega !== false && ['entrega', 'Entrega'], c.retirada !== false && ['retirada', 'Retirar no local']].filter(Boolean);
   const pags = mesa ? ['na_mesa'].concat(c.pagamentos || ['pix', 'dinheiro', 'debito', 'credito'])
     // 81: o Pix online (pago na hora) vem primeiro, quando o restaurante conectou o Mercado Pago.
-    : (c.pixOnline ? ['pix_online'] : []).concat(c.pagamentos || ['pix', 'dinheiro', 'debito', 'credito']);
+    : (c.pixOnline && !taxaACombinar() ? ['pix_online'] : []).concat(c.pagamentos || ['pix', 'dinheiro', 'debito', 'credito']);
   /* Montados fora do HTML de baixo: o `campo()` já escapa o que escreve, e o
      varredor do seguranca.test não precisa de exceção para isso. */
   const linhaDoNumero = campo('pdNumero', 'Número <span class="obrig">*</span>', 'numero', 'inputmode="numeric"')
     + campo('pdComplemento', 'Complemento', 'complemento', 'placeholder="Apto, bloco"');
-  const opcaoEscolhida = t => semAcento(t.bairro) === semAcento(f.bairro) ? ' selected' : '';
+  const fora = aceitaForaDaLista() && !!f.foraDaLista;
+  const opcaoEscolhida = t => !fora && semAcento(t.bairro) === semAcento(f.bairro) ? ' selected' : '';
   alvo.innerHTML = `
     ${pedidosAbertos() ? '' : `<div class="recado erro"><b>Fechado agora.</b> Os pedidos voltam quando abrir.</div>`}
     <div class="pd-bloco">
@@ -6922,12 +7004,19 @@ function desenharPedido(){
       ${campo('pdRua', 'Rua <span class="obrig">*</span>', 'rua', 'autocomplete="address-line1"')}
       <div class="pd-dupla">${linhaDoNumero}</div>
       ${taxas.length ? `<div class="campo"><label for="pdBairro">Bairro <span class="obrig">*</span></label>
-          <select id="pdBairro" onchange="anotarPedido('bairro', this.value)">
+          <select id="pdBairro" onchange="escolherBairro(this.value)">
             <option value="">Escolha o bairro</option>
             ${taxas.map(t => `<option value="${escapar(t.bairro)}"${opcaoEscolhida(t)}>${
               escapar(t.bairro)}, ${Number(t.taxa) ? real(Number(t.taxa)) : 'grátis'}</option>`).join('')}
+            ${aceitaForaDaLista() ? `<option value="${FORA_DA_LISTA}"${fora ? ' selected' : ''}>Meu bairro não está na lista</option>` : ''}
           </select>
-          <p class="pista">Entregamos nestes bairros.</p></div>`
+          <p class="pista">${aceitaForaDaLista() ? DICA_FORA_DA_LISTA : DICA_DA_LISTA}</p></div>
+          ${fora ? `${campo('pdBairroFora', 'Qual é o seu bairro? <span class="obrig">*</span>', 'bairro', 'autocomplete="address-level3"')}
+          <div class="pd-fora">
+            <p><b>Taxa de entrega a combinar.</b> ${Casa('o')} vê onde fica, diz a taxa e só depois aceita o pedido.
+              O valor aparece na tela do pedido.</p>
+            <div id="pdLocal">${localHtml()}</div>
+          </div>` : ''}`
         : campo('pdBairro', 'Bairro <span class="obrig">*</span>', 'bairro')}
       ${campo('pdReferencia', 'Ponto de referência', 'referencia', 'placeholder="Portão azul, perto da praça"')}`
     : f.entrega === 'retirada' ? `<p class="pista">Você retira em ${escapar(salao.nome)}${
@@ -6995,7 +7084,7 @@ function conferirPedido(){
   if(!f.entrega) return falta('Escolha entre entrega e retirada.', 'pdOpsEntrega');
   if(f.entrega === 'entrega' && (!f.rua.trim() || !f.numero.trim() || !f.bairro.trim()))
     return falta('Para entregar, preencha a rua, o número e o bairro.',
-      !f.rua.trim() ? 'pdRua' : !f.numero.trim() ? 'pdNumero' : 'pdBairro');
+      !f.rua.trim() ? 'pdRua' : !f.numero.trim() ? 'pdNumero' : taxaACombinar() || f.foraDaLista ? 'pdBairroFora' : 'pdBairro');
   if(!f.nome.trim()) return falta('Diga o seu nome para o pedido.', 'pdNome');
   const d = (f.tel || '').replace(/\D/g, '');
   if((f.entrega !== 'mesa' || d) && (d.length < 10 || d.length > 11)) return falta('Confira o WhatsApp: precisa do DDD.', 'pdTel');
@@ -7058,6 +7147,9 @@ async function confirmarPedido(){
       mesa: f.entrega === 'mesa' ? mesaDoLink() : null,
       endereco: f.entrega === 'entrega' ? { rua: f.rua, numero: f.numero, complemento: f.complemento,
                                             bairro: f.bairro, referencia: f.referencia } : null,
+      // 97: bairro fora da lista (taxa a combinar) e a localização, se o cliente mandou.
+      foraDaLista: taxaACombinar(),
+      local: taxaACombinar() && f.local ? f.local : null,
       itens: itensDoPedido().map(p => ({ produto: p.produtoId || p.id, quantidade: carrinho[p.id],
                                          opcoes: p.opcoes || [] })) } });
   }catch(e){
@@ -7078,7 +7170,7 @@ async function confirmarPedido(){
   }
   try{ localStorage.setItem('pedihub.pedido.eu', JSON.stringify({ nome: f.nome.trim(), tel: f.tel,
     rua: f.rua, numero: f.numero, complemento: f.complemento, bairro: f.bairro, referencia: f.referencia,
-    nasc: nasc || f.nasc || '' })); }catch(e){}
+    foraDaLista: !!f.foraDaLista, nasc: nasc || f.nasc || '' })); }catch(e){}
   guardarPedido(r.token, r.numero);
   carrinho = {}; gravarCarrinho();
   pedidoForm = null;
@@ -7221,7 +7313,8 @@ function desenharAcompanhar(){
         d.cancelado_por === 'cliente' ? 'Você cancelou este pedido.'
         : 'Motivo: ' + escapar(d.motivo || 'não informado') + '.'}</div>`
     : d.status === 'aguardando_pagamento' ? blocoDoPix(d)
-    : `<ol class="pd-etapas">${caminho.map((e, i) => `<li class="${i < aqui ? 'feito' : i === aqui ? 'agora' : ''}">
+    : `${d.taxaACombinar && d.status === 'recebido' ? `<div class="recado pd-fora-aviso"><b>Taxa de entrega a combinar.</b>
+        O seu bairro não está na lista de entrega. ${Casa('o')} vai dizer a taxa, e ela aparece aqui antes de o pedido ir para a cozinha.</div>` : ''}<ol class="pd-etapas">${caminho.map((e, i) => `<li class="${i < aqui ? 'feito' : i === aqui ? 'agora' : ''}">
           <span class="pd-bola">${i < aqui ? '✓' : i + 1}</span>
           <span>${e === 'entregue' && d.entrega === 'retirada' ? 'Retirado'
                 : e === 'entregue' && d.entrega === 'mesa' ? 'Servido'
@@ -7239,8 +7332,9 @@ function desenharAcompanhar(){
         <b>${real(Number(i.preco) * i.quantidade)}</b></div>`).join('')}
       ${Number(d.desconto) ? `<div class="pd-linha pd-desconto"><span>${d.cupom === 'FIDELIDADE' ? 'Desconto fidelidade'
           : 'Cupom ' + escapar(d.cupom || '')}</span><b>− ${real(Number(d.desconto))}</b></div>` : ''}
-      ${Number(d.taxa) ? `<div class="pd-linha"><span>Taxa de entrega</span><b>${real(Number(d.taxa))}</b></div>` : ''}
-      <div class="pd-linha pd-total"><span>Total</span><b>${real(Number(d.total))}</b></div>
+      ${d.taxaACombinar ? '<div class="pd-linha"><span>Taxa de entrega</span><b>a combinar</b></div>'
+        : Number(d.taxa) ? `<div class="pd-linha"><span>Taxa de entrega${d.taxaCombinada ? ' <small>combinada com ' + casa('o') + '</small>' : ''}</span><b>${real(Number(d.taxa))}</b></div>` : ''}
+      <div class="pd-linha pd-total"><span>Total</span><b>${real(Number(d.total))}${d.taxaACombinar ? ' + taxa' : ''}</b></div>
       <p class="pista">${d.entrega === 'entrega' ? 'Entrega' + (d.bairro ? ' · ' + escapar(d.bairro) : '')
         : d.entrega === 'mesa' ? 'Mesa ' + escapar(d.mesa || '') : 'Retirada no local'}
         · ${d.pixOnline ? (d.pagoEm ? '<b class="pago-online">✓ Pago pelo Pix</b>' : 'Pix online')
