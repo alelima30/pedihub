@@ -6487,6 +6487,12 @@ body.tem-fundo .pd-aviso{
   stroke-linecap:round; stroke-linejoin:round }
 .modo-pedidos button:focus-visible{ outline:2px solid #C2410C; outline-offset:2px }
 #tela-pedidos2 .p2 > .modo-pedidos-lugar{ margin:0 }
+/* Três jeitos (Lista, Quadro, Simples) num celular estreito: o "Ver em"
+   sai para os três botões caberem inteiros, lado a lado. O grupo continua
+   com nome para o leitor de tela (aria-label no pintarModoPedidos). */
+@media (max-width:420px){
+  .modo-pedidos-rot{ display:none }
+}
 
 /* ── Pedidos (a tela Lista) no celular: só a arrumação ───────────────────
    Os mesmos controles, na mesma ordem, cada um com o seu lugar: as chaves
@@ -6495,7 +6501,7 @@ body.tem-fundo .pd-aviso{
 @media (max-width:700px){
   .modo-pedidos-lugar{ justify-content:stretch }
   .modo-pedidos{ display:flex; width:100% }
-  .modo-pedidos button{ flex:1 1 0; min-height:40px }
+  .modo-pedidos button{ flex:1 1 0; min-width:0; min-height:40px; padding:0 8px; gap:5px }
 
   /* Grade de duas colunas: as chaves e os botões ficam alinhados em
      metades iguais. "Imprimir sozinho" e o "?" dele ganham a terceira linha

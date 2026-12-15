@@ -36,7 +36,7 @@ cd "$(dirname "${BASH_SOURCE[0]}")"
 ARQUIVOS=(app.html cardapio.html criar.html entrar.html index.html
           nova-senha.html estilo.css dados.js demo.js icones.js
           imagens.js endereco.js funcionamento.js exportar.js
-          pedidos2.js pedidos2.css)
+          pedidos2.js pedidos2.css pedidos-simples.js pedidos-simples.css)
 
 RELEASE="${1:-}"
 if [ -z "$RELEASE" ]; then

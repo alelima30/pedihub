@@ -143,7 +143,7 @@ secao('1. O menu');
     const antes = { tela: telaAtual, chave: [...document.querySelectorAll('#pdModo button')].map(b => b.textContent.trim()) };
     irPara('pedidos2'); return { menu, antes, tela: telaAtual, titulo: document.getElementById('tituloTela').textContent }; });
   verdade('para todos: um item "Pedidos" só no menu, no lugar de sempre', !r.menu.includes('pedidos2') && r.menu[0] === 'pedidos', r.menu.join(','));
-  igual('para todos: o aparelho novo começa na Lista, com a chave Lista | Quadro', r.antes, { tela:'pedidos', chave:['Lista', 'Quadro'] });
+  igual('para todos: o aparelho novo começa na Lista, com a chave Lista | Quadro | Simples', r.antes, { tela:'pedidos', chave:['Lista', 'Quadro', 'Simples'] });
   verdade('para todos: o Quadro abre, com o título "Pedidos"', r.tela === 'pedidos2' && r.titulo === 'Pedidos', JSON.stringify(r));
   await h.context().close();
 }
@@ -155,8 +155,8 @@ const chave = async () => p.evaluate(() => ({ tela: telaAtual,
     b.textContent.trim() + (b.getAttribute('aria-pressed') === 'true' ? '*' : '')),
   guardado: localStorage.getItem('pedihub.pedidos.modo'), titulo: document.getElementById('tituloTela').textContent,
   aceso: [...document.querySelectorAll('#abas .aba.on')].map(a => a.dataset.chave) }));
-igual('a tela Lista começa com a chave "Ver em: Lista | Quadro", na Lista', await chave(),
-  { tela:'pedidos', botoes:['Lista*', 'Quadro'], guardado:null, titulo:'Pedidos', aceso:['pedidos'] });
+igual('a tela Lista começa com a chave "Ver em: Lista | Quadro | Simples", na Lista', await chave(),
+  { tela:'pedidos', botoes:['Lista*', 'Quadro', 'Simples'], guardado:null, titulo:'Pedidos', aceso:['pedidos'] });
 const originalAntes = await p.evaluate(() => ({
   grupos: [...document.querySelectorAll('#listaPedidos h3.secao')].map(h => h.textContent.replace(/\s+/g, ' ').trim()),
   cartoes: document.querySelectorAll('#listaPedidos .pedido-cartao').length,
@@ -168,7 +168,7 @@ igual('a tela original abre como sempre, com os 3 novos', originalAntes.grupos,
 await p.click('#pdModo button:has-text("Quadro")');
 await p.waitForFunction(() => document.querySelectorAll('#tela-pedidos2 .p2-card').length >= 3, null, { timeout: 10000 }).catch(() => {});
 igual('tocou em Quadro: abre o quadro, guarda no aparelho, e o menu segue em "Pedidos"', await chave(),
-  { tela:'pedidos2', botoes:['Lista', 'Quadro*'], guardado:'quadro', titulo:'Pedidos', aceso:['pedidos'] });
+  { tela:'pedidos2', botoes:['Lista', 'Quadro*', 'Simples'], guardado:'quadro', titulo:'Pedidos', aceso:['pedidos'] });
 await p.click('#abas .aba[data-chave="pedidos"]');
 igual('e o item "Pedidos" do menu abre o Quadro (a escolha deste aparelho)', await p.evaluate(() => telaAtual), 'pedidos2');
 await p.reload();
@@ -177,7 +177,7 @@ await p.waitForFunction(() => typeof irPara === 'function' && telaAtual === 'ped
 igual('recarregou a página: abre direto no Quadro', await p.evaluate(() => telaAtual), 'pedidos2');
 await p.click('#p2Modo button:has-text("Lista")');
 igual('tocou em Lista: volta para a tela de sempre', await chave(),
-  { tela:'pedidos', botoes:['Lista*', 'Quadro'], guardado:'lista', titulo:'Pedidos', aceso:['pedidos'] });
+  { tela:'pedidos', botoes:['Lista*', 'Quadro', 'Simples'], guardado:'lista', titulo:'Pedidos', aceso:['pedidos'] });
 await p.click('#pdModo button:has-text("Quadro")');
 await p.waitForFunction(() => document.querySelectorAll('#tela-pedidos2 .p2-card').length >= 3, null, { timeout: 10000 }).catch(() => {});
 await p.evaluate(() => {
@@ -506,7 +506,7 @@ const entregaEPagamento = q => q.evaluate(() => {
       duasColunas: Math.abs(rec.top - som.top) < 4 && Math.abs(rec.width - som.width) < 2,
       interrogacaoJunto: Math.abs(imp.top + imp.height / 2 - (aj.top + aj.height / 2)) < 6
         && aj.left >= imp.right - 1 && aj.left - imp.right < 40 && umaLinha('#tela-pedidos .barra label:has(#pdAutoImprimir) span'),
-      tempoNumaLinha: new Set(tempo).size === 1, modoDivide: modo.length === 2 && Math.abs(modo[0] - modo[1]) < 2 };
+      tempoNumaLinha: new Set(tempo).size === 1, modoDivide: modo.length === 3 && Math.max(...modo) - Math.min(...modo) < 2 };
   });
   igual('celular, na Lista: chaves em duas colunas, "Imprimir sozinho" inteiro com o "?" ao lado, o tempo numa linha, nada fora', lista,
     { tela:'pedidos', rola:false, fora:0, duasColunas:true, interrogacaoJunto:true, tempoNumaLinha:true, modoDivide:true });

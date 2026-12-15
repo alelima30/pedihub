@@ -1,0 +1,142 @@
+/* ===========================================================================
+   PediHub — Pedidos Simples (pedidos-simples.js)
+   ---------------------------------------------------------------------------
+   Tudo aqui está preso em #tela-pedidos3 ou nas classes ps-*. Nenhuma regra
+   daqui alcança a tela Pedidos original, o Quadro ou as outras telas.
+
+   Pouca cor, de propósito: o laranja marca o que pede ação (os novos e o
+   botão do próximo passo), o vermelho só o atraso, e o resto fica no tom do
+   painel. O laranja de FUNDO de botão é o #C2410C (letra branca a 5,2:1).
+   =========================================================================== */
+#tela-pedidos3{
+  --ps-botao:#C2410C; --ps-botao-hover:#9A3412;
+  --ps-novo:#F97316;  --ps-novo-soft:#FFF3E8; --ps-novo-txt:#C2410C;
+  --ps-erro:#DC2626;  --ps-erro-soft:#FEF0F0;
+  --ps-ok:#15803D;    --ps-atencao-soft:#FFF7E6; --ps-atencao:#B45309;
+  /* Fundo neutro das etiquetas e do contador, o trilho da chave desligada e
+     a etiqueta de atraso: cada tema com os seus (a escala --n- do estilo.css
+     é só do tema claro). */
+  --ps-suave:#F1EEEA; --ps-trilho:#D6D3D1; --ps-atraso-fundo:#DC2626; --ps-atraso-txt:#FFFFFF;
+}
+[data-tema="escuro"] #tela-pedidos3{
+  --ps-suave:#302A26; --ps-trilho:#4A423C; --ps-atraso-fundo:#7F1D1D; --ps-atraso-txt:#FECACA;
+  --ps-novo:#FB923C; --ps-novo-soft:rgba(251,146,60,.10); --ps-novo-txt:#FDBA74;
+  --ps-erro:#F87171; --ps-erro-soft:rgba(248,113,113,.12);
+  --ps-ok:#86EFAC;   --ps-atencao-soft:rgba(251,191,36,.12); --ps-atencao:#FBBF24;
+}
+
+.ps{ display:flex; flex-direction:column; gap:14px; color:var(--txt); min-width:0 }
+#tela-pedidos3 .ps > .modo-pedidos-lugar{ margin:0 }
+
+/* ── O alto: recebendo, ajustes, novo pedido ─────────────────────────────── */
+.ps-topo{ display:flex; align-items:center; gap:8px; flex-wrap:wrap }
+.ps-espaco{ flex:1 }
+.ps-btn{
+  display:inline-flex; align-items:center; justify-content:center; gap:6px; min-height:40px; padding:0 16px;
+  border:1px solid var(--borda); border-radius:999px; background:var(--painel); color:var(--txt);
+  font:inherit; font-size:14px; font-weight:650; cursor:pointer; white-space:nowrap;
+}
+.ps-btn:hover{ border-color:var(--borda-forte) }
+.ps-btn:focus-visible{ outline:2px solid var(--ps-botao); outline-offset:2px }
+.ps-btn-p{ background:var(--ps-botao); border-color:var(--ps-botao); color:#fff }
+.ps-btn-p:hover{ background:var(--ps-botao-hover); border-color:var(--ps-botao-hover) }
+.ps-btn:disabled{ opacity:.6; cursor:default }
+.ps-btn-peq{ min-height:32px; padding:0 12px; font-size:13px }
+
+.ps-chave{ display:inline-flex; align-items:center; gap:10px; cursor:pointer; font-size:15px; font-weight:700;
+  padding:6px 14px 6px 8px; border-radius:999px; background:var(--painel); border:1px solid var(--borda) }
+.ps-chave input{ position:absolute; opacity:0; width:1px; height:1px }
+.ps-trilho{ position:relative; width:42px; height:24px; border-radius:999px; background:var(--ps-trilho); flex:none; transition:background .2s }
+.ps-trilho::after{ content:''; position:absolute; top:3px; left:3px; width:18px; height:18px; border-radius:50%;
+  background:#fff; box-shadow:0 1px 2px rgba(0,0,0,.25); transition:transform .2s }
+.ps-chave input:checked + .ps-trilho{ background:var(--ps-ok) }
+.ps-chave input:checked + .ps-trilho::after{ transform:translateX(18px) }
+.ps-chave input:focus-visible + .ps-trilho{ outline:2px solid var(--ps-botao); outline-offset:2px }
+.ps-chave.ps-pausado{ color:var(--ps-erro); border-color:var(--ps-erro) }
+
+/* ── Avisos ──────────────────────────────────────────────────────────────── */
+.ps-avisos{ display:flex; flex-direction:column; gap:8px }
+.ps-avisos[hidden]{ display:none }
+.ps-aviso{ display:flex; align-items:center; gap:10px; flex-wrap:wrap; padding:10px 14px; border-radius:12px;
+  font-size:14px; line-height:1.4; border:1px solid var(--borda); background:var(--painel) }
+.ps-aviso-erro{ background:var(--ps-erro-soft); border-color:transparent; color:var(--ps-erro) }
+.ps-aviso-atencao{ background:var(--ps-atencao-soft); border-color:transparent }
+.ps-aviso-info{ color:var(--txt2) }
+
+/* ── Os blocos e os cartões ──────────────────────────────────────────────── */
+.ps-bloco{ display:flex; flex-direction:column; gap:10px }
+.ps-bloco + .ps-bloco{ margin-top:8px }
+.ps-tit{ margin:0; display:flex; align-items:center; gap:8px; font-size:17px; font-weight:800 }
+.ps-conta{ display:inline-grid; place-items:center; min-width:26px; height:26px; padding:0 8px; border-radius:999px;
+  font-size:13px; font-weight:800; background:var(--ps-suave); color:var(--txt) }
+.ps-bloco-novos .ps-conta{ background:var(--ps-botao); color:#fff }
+.ps-grade{ display:grid; grid-template-columns:repeat(auto-fill, minmax(300px, 1fr)); gap:12px; align-items:start }
+
+.ps-card{ display:flex; flex-direction:column; gap:10px; padding:14px 16px; border-radius:16px;
+  background:var(--painel); border:1px solid var(--borda); box-shadow:0 1px 2px rgba(60,48,30,.05); min-width:0 }
+.ps-card.ps-novo{ border:2px solid var(--ps-novo); background:linear-gradient(var(--ps-novo-soft), var(--ps-novo-soft)), var(--painel) }
+.ps-card.ps-chegou{ animation:ps-pisca 1.2s ease-in-out 3 }
+@keyframes ps-pisca{ 50%{ box-shadow:0 0 0 6px var(--ps-novo-soft) } }
+@media (prefers-reduced-motion: reduce){ .ps-card.ps-chegou{ animation:none } }
+.ps-card.ps-atrasado{ border-color:var(--ps-erro) }
+
+.ps-cab{ display:flex; align-items:baseline; gap:10px; min-width:0 }
+.ps-num{ font-size:22px; font-weight:800; letter-spacing:-.01em; font-variant-numeric:tabular-nums; flex:none }
+.ps-nome{ flex:1; min-width:0; font-size:16px; font-weight:700; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.ps-quando{ flex:none; font-size:13px; color:var(--txt2); font-weight:600 }
+
+.ps-etiquetas{ display:flex; gap:6px; flex-wrap:wrap }
+.ps-etapa{ font-size:12.5px; font-weight:700; padding:3px 10px; border-radius:999px; background:var(--ps-suave); color:var(--txt) }
+.ps-etapa-atraso{ background:var(--ps-atraso-fundo); color:var(--ps-atraso-txt) }
+
+.ps-itens{ list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:5px; font-size:15px; line-height:1.4 }
+.ps-itens li{ display:flex; gap:8px; align-items:baseline; overflow-wrap:anywhere }
+.ps-itens b{ flex:none; font-variant-numeric:tabular-nums }
+.ps-itens small{ display:block; color:var(--txt2); font-size:13px }
+.ps-itens .ps-item-obs{ color:var(--ps-atencao); font-weight:600 }
+.ps-obs{ margin:0; font-size:14px; padding:8px 10px; border-radius:10px; background:var(--ps-atencao-soft); overflow-wrap:anywhere }
+
+.ps-linha{ display:flex; align-items:baseline; gap:6px; flex-wrap:wrap; font-size:14px; color:var(--txt2);
+  padding-top:10px; border-top:1px dashed var(--borda) }
+.ps-ponto{ color:var(--borda-forte) }
+.ps-total{ margin-left:auto; font-size:18px; color:var(--txt); font-variant-numeric:tabular-nums }
+.ps-pago{ color:var(--ps-ok); font-weight:700 }
+
+.ps-acoes{ display:flex; gap:8px }
+.ps-passo{ flex:1 1 auto; min-height:48px; font-size:16px }
+.ps-detalhes{ flex:none; min-height:48px }
+
+.ps-vazio{ color:var(--txt2); margin:8px 0 }
+.ps-nada{ display:flex; flex-direction:column; align-items:center; gap:6px; text-align:center;
+  padding:48px 20px; border:1px dashed var(--borda-forte); border-radius:16px; color:var(--txt2); font-size:15px }
+.ps-nada b{ color:var(--txt); font-size:18px }
+
+/* ── Os concluídos ───────────────────────────────────────────────────────── */
+.ps-fim-linha{ width:100%; display:flex; align-items:center; gap:10px; text-align:left; cursor:pointer;
+  padding:12px 16px; border-radius:14px; border:1px solid var(--borda); background:var(--painel);
+  font:inherit; font-size:14px; color:var(--txt2) }
+.ps-fim-linha b{ color:var(--txt) }
+.ps-fim-ver{ margin-left:auto; font-weight:700; color:var(--ps-botao); flex:none }
+.ps-fim-lista{ list-style:none; margin:8px 0 0; padding:0; display:flex; flex-direction:column; gap:6px }
+.ps-fim-item{ width:100%; display:flex; align-items:center; gap:10px; text-align:left; cursor:pointer;
+  padding:10px 14px; border-radius:12px; border:1px solid var(--borda); background:var(--painel); font:inherit; font-size:14px; color:var(--txt) }
+.ps-fim-nome{ flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.ps-fim-st{ color:var(--txt2); font-size:13px; flex:none }
+.ps-fim-item.ps-cancelado .ps-fim-st{ color:var(--ps-erro) }
+.ps-fim-val{ font-weight:700; font-variant-numeric:tabular-nums; flex:none }
+
+/* ── A janela Ajustes (mora no #fundo, fora da tela) ─────────────────────── */
+.ps-ajustes{ display:flex; flex-direction:column; gap:8px }
+.ps-ajustes h4{ margin:8px 0 0; font-size:13px; font-weight:700; text-transform:uppercase; letter-spacing:.04em; color:var(--txt2) }
+.ps-ajustes h4:first-child{ margin-top:0 }
+.ps-ajustes .ajuda{ margin:0 }
+.ps-ajustes-tempo, .ps-ajustes-bts{ display:flex; gap:6px; flex-wrap:wrap; align-items:center }
+
+/* ── Celular ─────────────────────────────────────────────────────────────── */
+@media (max-width:700px){
+  .ps-topo{ display:grid; grid-template-columns:1fr 1fr; }
+  .ps-chave{ grid-column:1 / -1; justify-content:flex-start }
+  .ps-espaco{ display:none }
+  .ps-grade{ grid-template-columns:1fr }
+  .ps-fim-st{ display:none }
+}

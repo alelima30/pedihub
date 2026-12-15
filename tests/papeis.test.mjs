@@ -126,8 +126,8 @@ const abasDona = await abasDe(pgDona);
 /* "Todas" contado a partir da própria regra da tela (minhasTelas), e não
    escrito à mão: número escrito num teste envelhece. O que importa é que ela
    veja as do dia a dia E as da gestão. */
-// O Quadro (pedidos2) não tem item próprio: é o modo Quadro de "Pedidos".
-igual('vê todas as abas do sistema', abasDona.length, await pgDona.evaluate(() => minhasTelas().filter(t => t[0] !== 'pedidos2').length));
+// Quadro (pedidos2) e Simples (pedidos3) não têm item próprio: são modos de "Pedidos".
+igual('vê todas as abas do sistema', abasDona.length, await pgDona.evaluate(() => minhasTelas().filter(t => t[0] !== 'pedidos2' && t[0] !== 'pedidos3').length));
 verdade('Pedidos, Mesas e Caixa', ['pedidos','mesas','caixa'].every(k => abasDona.includes(k)), JSON.stringify(abasDona));
 verdade('e a gestão: Relatórios, Equipe, Meu negócio e Plano',
   ['relatorios','equipe','salao','plano'].every(k => abasDona.includes(k)), JSON.stringify(abasDona));
