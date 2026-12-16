@@ -5312,6 +5312,10 @@ body.tem-cor-produtos .loja-cat.on{
 .pd-local-bt{ flex:none; width:100%; margin:0 }
 .pd-local-ok{ margin:0; color:var(--txt) }
 .pd-local-ok a, .pd-local-ok .link{ font-weight:600; color:var(--ac-600, var(--marca)) }
+/* O endereço que o mapa achou e é diferente do escrito: o cliente decide. */
+.pd-local-sug{ margin:8px 0 0; padding:10px 12px; border-radius:var(--r); background:var(--ac-soft); border:1px solid var(--ac-line); color:var(--txt) }
+.pd-local-sug .link{ font-weight:700; color:var(--ac-600, var(--marca)) }
+.pd-do-mapa{ margin-top:6px }
 .pd-fora-aviso{ margin:0 0 12px }
 /* Painel: a janela "Taxa de entrega do pedido" (97). */
 .pt-onde{ padding:10px 12px; border-radius:10px; background:var(--painel2); margin:0 0 12px; overflow-wrap:anywhere }

@@ -80,7 +80,8 @@ const A = await casa('Lanche Longe ' + m);
 const B = await casa('Outra Casa ' + m);
 const xId = (await A.inserir('produtos', { salaoId: A.salao, nome:'X-Burger', preco:25, custo:0, estoque:0,
   ativo:true, vendaOnline:true, categoria:'Lanches' })).id;
-await A.atualizar('saloes', A.salao, { cfg:{ pedidos:{ tempo:'40 min',
+// 'fora': a localização só no bairro fora da lista (a de toda entrega tem o localizacao-tela).
+await A.atualizar('saloes', A.salao, { cfg:{ pedidos:{ tempo:'40 min', localizacao:'fora',
   taxas:[{ bairro:'Centro', taxa:5 }, { bairro:'Jardim', taxa:8 }] } } });
 const casaCfg = await aba().chamar('pedidos_da_casa', { p_slug: A.slug });
 igual('quem nunca mexeu nisto já aceita bairro fora da lista', casaCfg && casaCfg.foraDaLista, true);

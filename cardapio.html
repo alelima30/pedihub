@@ -6783,7 +6783,18 @@ function formDoPedido(){
   return pedidoForm;
 }
 function anotarPedido(campo, valor){ formDoPedido()[campo] = valor; atualizarContaDoPedido(); }
-function escolherNoPedido(campo, valor){ formDoPedido()[campo] = valor; pedidoErro = ''; desenhar(); }
+function escolherNoPedido(campo, valor){
+  const f = formDoPedido();
+  f[campo] = valor; pedidoErro = ''; desenhar();
+  /* "Quando clica no endereço, já aparecer para colocar a localização."
+     Tocou em Entrega: o celular já pergunta, e com o ponto o endereço se
+     preenche. Uma vez só: quem disse não, ou tirou, toca no botão se quiser. */
+  if(campo === 'entrega' && valor === 'entrega' && localEmTodaEntrega() && pedidosAbertos()
+     && !f.local && !f.localBuscando && !f.localPerguntou){
+    f.localPerguntou = true;
+    usarMinhaLocalizacao(true);
+  }
+}
 
 // A taxa que a tela MOSTRA — a mesma regra do banco. Nulo = ainda não dá para saber.
 function taxaDoPedido(){
@@ -6821,6 +6832,15 @@ const localEmTodaEntrega = () => modoDaLocalizacao() !== 'fora';
 const localObrigatorio = () => modoDaLocalizacao() === 'exigir';
 // A localização vai no pedido? Entrega, e (em toda entrega ou no bairro fora da lista).
 const vaiALocalizacao = () => formDoPedido().entrega === 'entrega' && (localEmTodaEntrega() || taxaACombinar());
+/* Embaixo da lista de bairros: o de sempre, ou o bairro que o mapa achou e
+   que não está na lista (o cliente escolhe; nunca vai sozinho para "fora"). */
+function dicaDaListaDeEntrega(fora){
+  const f = formDoPedido();
+  if(!fora && f.bairroDoMapa && !String(f.bairro || '').trim())
+    return 'Pelo mapa, o seu bairro é <b>' + escapar(f.bairroDoMapa) + '</b>. Escolha na lista'
+      + (aceitaForaDaLista() ? ' ou "Meu bairro não está na lista".' : '.');
+  return aceitaForaDaLista() ? DICA_FORA_DA_LISTA : DICA_DA_LISTA;
+}
 function taxaACombinar(){
   const f = formDoPedido();
   return f.entrega === 'entrega' && !!f.foraDaLista && aceitaForaDaLista() && !bairroDaLista(f.bairro);
@@ -6841,11 +6861,16 @@ function escolherBairro(v){
   if(v === FORA_DA_LISTA){ const el = document.getElementById('pdBairroFora'); if(el) setTimeout(() => { try{ el.focus(); }catch(e){} }, 50); }
 }
 /* A localização do celular: o navegador pergunta ao cliente se deixa. Vai
-   no pedido só como latitude, longitude e precisão; a casa abre no mapa. */
-function usarMinhaLocalizacao(){
+   no pedido só como latitude, longitude e precisão; a casa abre no mapa.
+   `auto`: foi o toque em "Entrega" que pediu, e não o botão. Aí, se o
+   celular não deixar, só avisa quando a localização é obrigatória. */
+function usarMinhaLocalizacao(auto){
   const f = formDoPedido();
+  auto = auto === true;
+  const avisa = !auto || localObrigatorio();
+  f.sugestao = null;
   if(!navigator.geolocation){
-    f.localMsg = localObrigatorio()
+    if(avisa) f.localMsg = localObrigatorio()
       ? 'Este navegador não manda a localização, e para entrega ela é obrigatória. Tente pelo celular ou escolha retirar.'
       : 'Este navegador não manda a localização. Capriche no ponto de referência.';
     return desenharLocal();
@@ -6858,20 +6883,133 @@ function usarMinhaLocalizacao(){
                 precisao: Math.round(Number(c.accuracy) || 0) };
     f.localBuscando = false;
     desenharLocal();
+    enderecoDoLocal(f, f.local);
   }, err => {
     f.localBuscando = false;
-    f.localMsg = err && err.code === 1
+    if(avisa) f.localMsg = err && err.code === 1
       ? (localObrigatorio()
         ? 'O celular não deixou pegar a localização. Para entrega ela é obrigatória: libere a localização para este site e toque de novo.'
-        : 'O celular não deixou pegar a localização. Tudo bem: capriche no ponto de referência.')
+        : 'O celular não deixou pegar a localização. Tudo bem: escreva o endereço e capriche no ponto de referência.')
       : (localObrigatorio()
         ? 'Não consegui achar a localização agora. Confira se o GPS está ligado e toque de novo.'
-        : 'Não consegui achar a localização agora. Tente de novo ou capriche no ponto de referência.');
+        : 'Não consegui achar a localização agora. Tente de novo ou escreva o endereço.');
     desenharLocal();
   }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 });
 }
-function tirarLocalizacao(){ const f = formDoPedido(); f.local = null; f.localMsg = ''; desenharLocal(); }
+function tirarLocalizacao(){
+  const f = formDoPedido();
+  f.local = null; f.localMsg = ''; f.sugestao = null; f.doMapa = false; f.enderecoBuscando = false;
+  desenharLocal();
+}
 const mapaDoLocal = l => 'https://www.google.com/maps?q=' + Number(l.lat) + ',' + Number(l.lng);
+
+/* O ENDEREÇO PELA LOCALIZAÇÃO. "Quando clica no endereço, não tem como já
+   aparecer para colocar a localização? E preencher o endereço?" Com o
+   ponto, o mapa aberto do OpenStreetMap (Nominatim, sem chave e sem custo)
+   diz a rua, o número (quando sabe) e o bairro.
+   - Endereço em branco: preenche.
+   - Já escrito (cliente que voltou) e na mesma rua: só completa o que falta.
+   - Já escrito e noutra rua: não apaga nada, sugere "Usar este endereço".
+     O GPS pode cair na rua do lado, e o cliente é quem sabe.
+   O bairro só é escolhido sozinho quando bate com um da lista da casa; senão
+   a tela diz o que o mapa achou e o cliente escolhe. Nunca escolhe "fora da
+   lista" sozinho: o nome no mapa pode ser outro que o da lista.
+   Na bancada fica desligado, a não ser que o teste ligue (PEDIHUB.geocoder). */
+const NOMINATIM = 'https://nominatim.openstreetmap.org/reverse';
+function enderecoPeloMapaUrl(){
+  const P = window.PEDIHUB || {};
+  if(P.geocoder !== undefined) return P.geocoder || '';
+  return P.ambiente === 'bancada' ? '' : NOMINATIM;
+}
+async function enderecoDoLocal(f, l){
+  const url = enderecoPeloMapaUrl();
+  if(!url || !l) return;
+  f.enderecoBuscando = true; desenharLocal();
+  let a = null;
+  try{
+    const ctl = typeof AbortController === 'function' ? new AbortController() : null;
+    const t = ctl ? setTimeout(() => ctl.abort(), 8000) : 0;
+    const r = await fetch(url + '?format=jsonv2&addressdetails=1&zoom=18&accept-language=pt-BR&lat='
+      + encodeURIComponent(l.lat) + '&lon=' + encodeURIComponent(l.lng), ctl ? { signal: ctl.signal } : {});
+    clearTimeout(t);
+    if(r.ok){ const j = await r.json(); a = j && typeof j.address === 'object' ? j.address : null; }
+  }catch(e){ console.info('[PediHub] endereço pelo mapa:', e && e.message); }
+  f.enderecoBuscando = false;
+  // Enquanto buscava, o cliente tirou a localização, marcou outra ou saiu da tela.
+  if(pedidoForm !== f || f.local !== l || tela !== 'pedido'){ return; }
+  const e = a ? lerEnderecoDoMapa(a) : null;
+  if(!e || (!e.rua && !e.bairros.length)){ desenharLocal(); return; }
+  aplicarEnderecoDoMapa(f, e, false);
+}
+function lerEnderecoDoMapa(a){
+  const t = v => String(v || '').trim().slice(0, 120);
+  return {
+    rua: t(a.road || a.pedestrian),
+    numero: t(a.house_number).split(/[;,]/)[0].trim().slice(0, 10),
+    bairros: [a.suburb, a.neighbourhood, a.quarter, a.city_district].map(t).filter(Boolean),
+  };
+}
+/* "Jd. América" no mapa e "Jardim América" na lista são o mesmo bairro. */
+const ABREV_ENDERECO = { jd: 'jardim', jdm: 'jardim', vl: 'vila', pq: 'parque', prq: 'parque', res: 'residencial',
+  resid: 'residencial', cj: 'conjunto', conj: 'conjunto', cid: 'cidade', r: 'rua', av: 'avenida', al: 'alameda',
+  tv: 'travessa', trav: 'travessa', est: 'estrada', rod: 'rodovia', pc: 'praca', pca: 'praca', dr: 'doutor', sto: 'santo', sta: 'santa' };
+const chaveDoEndereco = s => semAcento(s).replace(/[^a-z0-9]+/g, ' ').trim().split(' ')
+  .map(p => ABREV_ENDERECO[p] || p).filter(p => p && p !== 'bairro').join(' ');
+function bairroDoMapaNaLista(e){
+  const taxas = Array.isArray((pedidosCasa || {}).taxas) ? pedidosCasa.taxas : [];
+  const chaves = e.bairros.map(chaveDoEndereco);
+  return taxas.find(t => chaves.includes(chaveDoEndereco(t.bairro))) || null;
+}
+function aplicarEnderecoDoMapa(f, e, trocar){
+  const temLista = Array.isArray((pedidosCasa || {}).taxas) && pedidosCasa.taxas.length > 0;
+  const novo = !String(f.rua || '').trim();
+  const mesmaRua = !e.rua || chaveDoEndereco(f.rua) === chaveDoEndereco(e.rua);
+  if(!novo && !trocar && !mesmaRua){ f.sugestao = e; desenharLocal(); return; }
+  const vaiTrocar = novo || trocar;
+  if(vaiTrocar && e.rua) f.rua = e.rua;
+  if(trocar && !mesmaRua){ f.numero = e.numero || ''; f.complemento = ''; }
+  else if(e.numero && !String(f.numero || '').trim()) f.numero = e.numero;
+  const daLista = bairroDoMapaNaLista(e);
+  const semBairro = !String(f.bairro || '').trim();
+  f.bairroDoMapa = '';
+  if(temLista){
+    if(daLista && (vaiTrocar || semBairro || f.foraDaLista)){ f.bairro = daLista.bairro; f.foraDaLista = false; }
+    else if(!daLista && (vaiTrocar || semBairro)){
+      if(f.foraDaLista && aceitaForaDaLista()){ f.bairro = e.bairros[0] || ''; }
+      else{ f.bairro = ''; f.foraDaLista = false; f.bairroDoMapa = e.bairros[0] || ''; }
+    }
+  }else if(e.bairros[0] && (vaiTrocar || semBairro)) f.bairro = e.bairros[0];
+  if(f.pagamento === 'pix_online' && taxaACombinar()) f.pagamento = null;
+  f.sugestao = null; f.doMapa = true;
+  redesenharGuardandoFoco();
+  // Falta só o número? O cursor já vai para ele (no celular, o teclado abre).
+  const ativo = document.activeElement;
+  if(!String(f.numero || '').trim() && (!ativo || !/^(INPUT|SELECT|TEXTAREA)$/.test(ativo.tagName))){
+    const n = document.getElementById('pdNumero');
+    if(n) setTimeout(() => { try{ n.focus({ preventScroll: true }); }catch(x){} }, 50);
+  }
+}
+function usarEnderecoDoMapa(){
+  const f = formDoPedido();
+  if(f.sugestao) aplicarEnderecoDoMapa(f, f.sugestao, true);
+}
+/* Redesenha a tela do pedido sem tirar o cursor de onde o cliente digitava:
+   o endereço chega do mapa um ou dois segundos depois do toque. */
+function redesenharGuardandoFoco(){
+  const a = document.activeElement, id = a && a.id;
+  let ini = null, fim = null;
+  try{ ini = a.selectionStart; fim = a.selectionEnd; }catch(e){}
+  desenhar();
+  const el = id && document.getElementById(id);
+  if(el && el !== document.activeElement){
+    try{ el.focus({ preventScroll: true }); if(ini != null && el.setSelectionRange) el.setSelectionRange(ini, fim); }catch(e){}
+  }
+}
+const linhaDoMapa = e => [e.rua, e.numero, e.bairros[0]].filter(Boolean).join(', ');
+const DICA_LOCAL_EXIGE = 'Obrigatória para entrega. Toque e o endereço já se preenche.';
+const DICA_LOCAL_PEDE = 'Toque e o endereço já se preenche. Se preferir, escreva abaixo.';
+const DICA_LOCAL_FORA = 'Opcional. Ajuda a achar o caminho até você.';
+const DICA_DO_MAPA = 'Endereço preenchido pelo mapa (OpenStreetMap). Confira a rua e o número.';
 function localHtml(){
   const f = formDoPedido(), l = f.local;
   if(f.localBuscando) return '<p class="pista">Procurando a sua localização…</p>';
@@ -6879,11 +7017,14 @@ function localHtml(){
       l.precisao >= 1000 ? (l.precisao / 1000).toFixed(1).replace('.', ',') + ' km' : l.precisao + ' m'})` : ''}.
       <a href="${mapaDoLocal(l)}" target="_blank" rel="noopener">Conferir no mapa</a> ·
       <button type="button" class="link" onclick="tirarLocalizacao()">Tirar</button></p>${
-      l.precisao > 500 ? '<p class="pista">A localização ficou imprecisa. Capriche no ponto de referência.</p>' : ''}`;
+      l.precisao > 500 ? '<p class="pista">A localização ficou imprecisa. Capriche no ponto de referência.</p>' : ''}${
+      f.enderecoBuscando ? '<p class="pista">Buscando o endereço…</p>' : ''}${
+      f.sugestao ? `<p class="pd-local-sug">Pelo mapa: <b>${escapar(linhaDoMapa(f.sugestao))}</b>.
+        <button type="button" class="link" onclick="usarEnderecoDoMapa()">Usar este endereço</button></p>` : ''}${
+      f.doMapa && !f.sugestao ? `<p class="pista pd-do-mapa">${DICA_DO_MAPA}</p>` : ''}`;
   return `<button type="button" class="pd-op pd-local-bt" id="pdLocalBt" onclick="usarMinhaLocalizacao()">Usar minha localização</button>
-    <p class="pista">${f.localMsg ? escapar(f.localMsg) : localObrigatorio()
-      ? 'Obrigatória para entrega: é por ela que o pedido chega certinho até você.'
-      : 'Opcional. Ajuda a achar o caminho até você.'}</p>`;
+    <p class="pista">${f.localMsg ? escapar(f.localMsg) : !localEmTodaEntrega() ? DICA_LOCAL_FORA
+      : localObrigatorio() ? DICA_LOCAL_EXIGE : DICA_LOCAL_PEDE}</p>`;
 }
 const FALTA_LOCAL = 'Toque em "Usar minha localização": para entrega, ela é obrigatória.';
 function desenharLocal(){
@@ -7038,6 +7179,9 @@ function desenharPedido(){
     ${c.tempo && (f.entrega === 'entrega' || f.entrega === 'retirada') ? `<p class="pista tempo-pista">🛵 ${
       f.entrega === 'entrega' ? 'A entrega leva' : 'Fica pronto em'} cerca de <b>${escapar(c.tempo)}</b>.</p>` : ''}
     ${f.entrega === 'entrega' ? `
+      ${localEmTodaEntrega() ? `<div class="campo pd-local-campo"><label for="pdLocalBt">Sua localização ${localObrigatorio()
+          ? '<span class="obrig">*</span>' : '<small>(opcional)</small>'}</label>
+        <div id="pdLocal">${localHtml()}</div></div>` : ''}
       ${campo('pdRua', 'Rua <span class="obrig">*</span>', 'rua', 'autocomplete="address-line1"')}
       <div class="pd-dupla">${linhaDoNumero}</div>
       ${taxas.length ? `<div class="campo"><label for="pdBairro">Bairro <span class="obrig">*</span></label>
@@ -7047,7 +7191,7 @@ function desenharPedido(){
               escapar(t.bairro)}, ${Number(t.taxa) ? real(Number(t.taxa)) : 'grátis'}</option>`).join('')}
             ${aceitaForaDaLista() ? `<option value="${FORA_DA_LISTA}"${fora ? ' selected' : ''}>Meu bairro não está na lista</option>` : ''}
           </select>
-          <p class="pista">${aceitaForaDaLista() ? DICA_FORA_DA_LISTA : DICA_DA_LISTA}</p></div>
+          <p class="pista">${dicaDaListaDeEntrega(fora)}</p></div>
           ${fora ? `${campo('pdBairroFora', 'Qual é o seu bairro? <span class="obrig">*</span>', 'bairro', 'autocomplete="address-level3"')}
           <div class="pd-fora">
             <p><b>Taxa de entrega a combinar.</b> ${Casa('o')} vê onde fica, diz a taxa e só depois aceita o pedido.
@@ -7055,10 +7199,7 @@ function desenharPedido(){
             ${localEmTodaEntrega() ? '' : `<div id="pdLocal">${localHtml()}</div>`}
           </div>` : ''}`
         : campo('pdBairro', 'Bairro <span class="obrig">*</span>', 'bairro')}
-      ${campo('pdReferencia', 'Ponto de referência', 'referencia', 'placeholder="Portão azul, perto da praça"')}
-      ${localEmTodaEntrega() ? `<div class="campo pd-local-campo"><label for="pdLocalBt">Sua localização ${localObrigatorio()
-          ? '<span class="obrig">*</span>' : '<small>(opcional)</small>'}</label>
-        <div id="pdLocal">${localHtml()}</div></div>` : ''}`
+      ${campo('pdReferencia', 'Ponto de referência', 'referencia', 'placeholder="Portão azul, perto da praça"')}`
     : f.entrega === 'retirada' ? `<p class="pista">Você retira em ${escapar(salao.nome)}${
         Endereco.linha(salao.endereco) ? ' · ' + escapar(Endereco.linha(salao.endereco)) : ''}.</p>` : ''}
 
@@ -7098,6 +7239,12 @@ function desenharPedido(){
     ${pedidoErro ? `<div class="recado erro" id="pdErro" role="alert">${escapar(pedidoErro)}</div>` : ''}`;
   const pn = document.getElementById('pdNasc');
   if(pn && window.Documento) Documento.dataDigitavel(pn);
+  /* A Entrega já veio marcada (a casa só entrega, ou o cliente voltou): o
+     link pede a localização ao abrir, uma vez, como se tivesse tocado nela. */
+  if(f.entrega === 'entrega' && localEmTodaEntrega() && pedidosAbertos() && !f.local && !f.localBuscando && !f.localPerguntou){
+    f.localPerguntou = true;
+    setTimeout(() => { if(pedidoForm === f && tela === 'pedido' && f.entrega === 'entrega') usarMinhaLocalizacao(true); }, 0);
+  }
 }
 
 /* O ANIVERSÁRIO NO PEDIDO (84). Opcional para o cliente, e o dono escolhe se
@@ -7122,11 +7269,11 @@ function conferirPedido(){
   const f = formDoPedido();
   const falta = (msg, campo) => ({ msg, campo });
   if(!f.entrega) return falta('Escolha entre entrega e retirada.', 'pdOpsEntrega');
+  if(f.entrega === 'entrega' && localObrigatorio() && !f.local)
+    return falta(FALTA_LOCAL, 'pdLocalBt');
   if(f.entrega === 'entrega' && (!f.rua.trim() || !f.numero.trim() || !f.bairro.trim()))
     return falta('Para entregar, preencha a rua, o número e o bairro.',
       !f.rua.trim() ? 'pdRua' : !f.numero.trim() ? 'pdNumero' : taxaACombinar() || f.foraDaLista ? 'pdBairroFora' : 'pdBairro');
-  if(f.entrega === 'entrega' && localObrigatorio() && !f.local)
-    return falta(FALTA_LOCAL, 'pdLocalBt');
   if(!f.nome.trim()) return falta('Diga o seu nome para o pedido.', 'pdNome');
   const d = (f.tel || '').replace(/\D/g, '');
   if((f.entrega !== 'mesa' || d) && (d.length < 10 || d.length > 11)) return falta('Confira o WhatsApp: precisa do DDD.', 'pdTel');

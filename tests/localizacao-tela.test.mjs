@@ -72,7 +72,7 @@ const cr = await A.chamar('criar_salao', { p_nome_salao: 'Lanche do Ponto ' + m,
 const salao = cr[0].salao_id, SLUG = cr[0].slug;
 const xId = (await A.inserir('produtos', { salaoId: salao, nome:'X-Burger', preco:25, custo:0, estoque:0,
   ativo:true, vendaOnline:true, categoria:'Lanches' })).id;
-await A.atualizar('saloes', salao, { cfg:{ pedidos:{ tempo:'40 min', taxas:[{ bairro:'Centro', taxa:5 }],
+await A.atualizar('saloes', salao, { cfg:{ pedidos:{ tempo:'40 min', taxas:[{ bairro:'Centro', taxa:5 }, { bairro:'Jardim América', taxa:7 }],
   entregadores:['Beto'] } } });
 const cfgDoBanco = async () => (await um(`select cfg->'pedidos' p from public.saloes where id = $1`, [salao])).p;
 
@@ -125,69 +125,149 @@ await p.evaluate(() => salvarCadastroSalao());
 await p.waitForTimeout(1500);
 const c1 = await cfgDoBanco();
 igual('Salvar grava "exigir", e a lista de bairros e os entregadores continuam',
-  [c1.localizacao, (c1.taxas || []).length, c1.entregadores], ['exigir', 1, ['Beto']]);
+  [c1.localizacao, (c1.taxas || []).length, c1.entregadores], ['exigir', 2, ['Beto']]);
 await abrirNegocio();
 igual('reabriu: a escolha salva continua marcada', (await regua()).botoes[1], 'Obrigatória em toda entrega*');
 
 /* ══════════════════════════════════════════════════════════════════════════
    2. O LINK, COM A LOCALIZAÇÃO OBRIGATÓRIA
    ══════════════════════════════════════════════════════════════════════════ */
-secao('2. Obrigatória: o link não deixa pedir entrega sem a localização');
-const ctxC = await nav.newContext({ viewport:{ width:412, height:870 }, isMobile:true, hasTouch:true,
-  geolocation:{ latitude:-23.548943, longitude:-46.638818, accuracy:12 }, permissions:['geolocation'] });
-const c = await ctxC.newPage();
-vigiar(c, 'link');
-c.on('dialog', d => d.accept());
-const abrirPedido = async (q, bairro) => {
+secao('2. Obrigatória, e o celular não deixa: o link não deixa pedir entrega');
+const NOMINATIM = 'https://nominatim.openstreetmap.org/reverse';
+const abrirPedido = async (q, bairro, antes) => {
   await q.goto(BASE + '/cardapio.html?salao=' + SLUG);
   await q.waitForFunction(() => typeof mudarNoCarrinho === 'function' && typeof pedidosCasa !== 'undefined' && pedidosCasa,
     null, { timeout: 15000 });
-  await q.evaluate(id => { localStorage.removeItem('pedihub.pedido.eu'); pedidoForm = null; mudarNoCarrinho(id, 1); irPara('pedido'); }, xId);
+  await q.evaluate(([id, geo, eu]) => {
+    if(geo) PEDIHUB.geocoder = geo;
+    if(eu) localStorage.setItem('pedihub.pedido.eu', JSON.stringify(eu)); else localStorage.removeItem('pedihub.pedido.eu');
+    pedidoForm = null; mudarNoCarrinho(id, 1); irPara('pedido');
+  }, [xId, (antes || {}).geo || null, (antes || {}).eu || null]);
   await q.waitForTimeout(400);
-  await q.evaluate(() => escolherNoPedido('entrega', 'entrega'));
-  await q.waitForTimeout(250);
+  if(!(antes || {}).eu) await q.evaluate(() => escolherNoPedido('entrega', 'entrega'));
+  await q.waitForTimeout(300);
   if(bairro) await q.selectOption('#pdBairro', bairro);
 };
-await abrirPedido(c, 'Centro');
-igual('o link sabe que é obrigatória', await c.evaluate(() => pedidosCasa.localizacao), 'exigir');
-const rot = limpo(await c.textContent('.pd-local-campo label').catch(() => ''));
-igual('o campo "Sua localização *", depois do endereço', rot, 'Sua localização *');
-verdade('com o botão e a dica de obrigatória', await c.isVisible('#pdLocalBt')
-  && /Obrigatória para entrega/.test(limpo(await c.textContent('#pdLocal'))));
-await c.fill('#pdRua', 'Rua das Flores');
-await c.fill('#pdNumero', '45').catch(() => {});
-await c.fill('#pdNome', 'Paula Ponto');
-await c.fill('#pdTel', fmt(novoTel()));
-await c.evaluate(() => escolherNoPedido('pagamento', 'pix'));
-await c.waitForTimeout(200);
-await c.evaluate(() => confirmarPedido());
-await c.waitForTimeout(600);
+const ctxN = await nav.newContext({ viewport:{ width:412, height:870 }, isMobile:true, hasTouch:true });
+const n = await ctxN.newPage();
+vigiar(n, 'link sem permissão');
+await abrirPedido(n, null);
+igual('o link sabe que é obrigatória', await n.evaluate(() => pedidosCasa.localizacao), 'exigir');
+igual('o campo "Sua localização *" vem primeiro, antes da rua', await n.evaluate(() => {
+  const l = document.querySelector('.pd-local-campo'), r = document.getElementById('pdRua');
+  return [l && l.querySelector('label').textContent.replace(/\s+/g, ' ').trim(),
+          !!(l && r && (l.compareDocumentPosition(r) & Node.DOCUMENT_POSITION_FOLLOWING))]; }), ['Sua localização *', true]);
+await n.waitForFunction(() => !formDoPedido().localBuscando, null, { timeout: 20000 }).catch(() => {});
+const negou = limpo(await n.textContent('#pdLocal'));
+verdade('tocou em Entrega, o link já pediu; o celular não deixou: a tela diz que é obrigatória',
+  /Para entrega ela é obrigatória|Confira se o GPS está ligado/.test(negou) && await n.isVisible('#pdLocalBt'), negou);
+await n.fill('#pdRua', 'Rua das Flores');
+await n.fill('#pdNumero', '45');
+await n.selectOption('#pdBairro', 'Centro');
+await n.fill('#pdNome', 'Paula Ponto');
+await n.fill('#pdTel', fmt(novoTel()));
+await n.evaluate(() => escolherNoPedido('pagamento', 'pix'));
+await n.waitForTimeout(200);
+await n.evaluate(() => confirmarPedido());
+await n.waitForTimeout(600);
 verdade('sem a localização: a tela pede, junto do campo', /Toque em "Usar minha localização": para entrega, ela é obrigatória\./.test(
-  limpo(await c.textContent('.pd-local-campo + .falta-msg').catch(() => ''))), limpo(await c.textContent('#pedidoCorpo')).slice(-300));
+  limpo(await n.textContent('.pd-local-campo + .falta-msg').catch(() => ''))), limpo(await n.textContent('#pedidoCorpo')).slice(-300));
 igual('e nada foi para o banco', (await um(`select count(*)::int n from public.pedidos where salao_id = $1`, [salao])).n, 0);
 let recusa = '';
 try{ await aba().chamar('fazer_pedido', { p_slug: SLUG, p_pedido: { nome:'Pulou a Tela', telefone: novoTel(), entrega:'entrega',
   pagamento:'pix', endereco:{ rua:'Rua X', numero:'1', bairro:'Centro' }, itens:[{ produto: xId, quantidade: 1 }] } }); }
 catch(e){ recusa = e.message; }
 verdade('quem pular a tela e for direto ao banco também é recusado', /pede a sua localização/.test(recusa), recusa);
-if(SAIDA){ await c.locator('.pd-local-campo').scrollIntoViewIfNeeded(); await c.waitForTimeout(500);
-  await c.screenshot({ path: path.join(SAIDA, 'loc-link-antes.png') }); }
-await c.click('#pdLocalBt');
-await c.waitForSelector('.pd-local-ok', { timeout: 5000 }).catch(() => {});
+if(SAIDA){ await n.locator('.pd-local-campo').scrollIntoViewIfNeeded(); await n.waitForTimeout(500);
+  await n.screenshot({ path: path.join(SAIDA, 'loc-link-negou.png') }); }
+
+secao('2b. Tocou em Entrega: a localização e o endereço já vêm');
+const ctxC = await nav.newContext({ viewport:{ width:412, height:870 }, isMobile:true, hasTouch:true,
+  geolocation:{ latitude:-23.548943, longitude:-46.638818, accuracy:12 }, permissions:['geolocation'] });
+const c = await ctxC.newPage();
+vigiar(c, 'link');
+c.on('dialog', d => d.accept());
+/* O mapa (Nominatim) simulado: a bancada não sai para a internet. */
+let geoResp = null, geoStatus = 200;
+const geoPedidos = [];
+await ctxC.route(NOMINATIM + '*', rota => {
+  geoPedidos.push(rota.request().url());
+  return rota.fulfill({ status: geoStatus, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' },
+    body: JSON.stringify(geoResp || {}) });
+});
+const endereco = q => q.evaluate(() => ({ rua: document.getElementById('pdRua').value, numero: document.getElementById('pdNumero').value,
+  complemento: document.getElementById('pdComplemento').value, bairro: (document.getElementById('pdBairro') || {}).value }));
+const esperarMapa = q => q.waitForFunction(() => { const f = formDoPedido();
+  return !!f.local && !f.localBuscando && !f.enderecoBuscando && (f.doMapa || f.sugestao); }, null, { timeout: 10000 }).catch(() => {});
+geoResp = { address: { road:'Rua das Flores', house_number:'45', suburb:'Centro', city:'São Paulo', state:'São Paulo', country_code:'br' } };
+await abrirPedido(c, null, { geo: NOMINATIM });
+await esperarMapa(c);
+igual('o endereço se preencheu: rua, número e o bairro da lista', await endereco(c),
+  { rua:'Rua das Flores', numero:'45', complemento:'', bairro:'Centro' });
+const u0 = new URL(geoPedidos[0] || 'http://x/');
+igual('o mapa foi perguntado no ponto do celular, em português', [u0.searchParams.get('lat'), u0.searchParams.get('lon'),
+  u0.searchParams.get('format'), u0.searchParams.get('accept-language')], ['-23.548943', '-46.638818', 'jsonv2', 'pt-BR']);
 const loc = limpo(await c.textContent('#pdLocal'));
-verdade('tocou: "Localização marcada", com a precisão, e o "Conferir no mapa"',
-  /Localização marcada \(precisão de uns 12 m\)/.test(loc) && /Conferir no mapa/.test(loc), loc);
+verdade('"Localização marcada", o "Conferir no mapa" e o aviso para conferir', /Localização marcada \(precisão de uns 12 m\)/.test(loc)
+  && /Conferir no mapa/.test(loc) && /Endereço preenchido pelo mapa \(OpenStreetMap\)\. Confira a rua e o número\./.test(loc), loc);
 igual('o "Conferir no mapa" abre o ponto', await c.getAttribute('#pdLocal a', 'href'), 'https://www.google.com/maps?q=-23.548943,-46.638818');
-igual('marcou: o aviso vermelho sai, o do campo e o de baixo', await c.evaluate(() => ({
-  msg: document.querySelectorAll('.falta-msg').length, campo: document.querySelectorAll('.falta-aqui').length,
-  baixo: !!document.getElementById('pdErro') })), { msg: 0, campo: 0, baixo: false });
+igual('com a taxa do bairro no total', limpo(await c.textContent('#btPrincipal')), 'Confirmar pedido · R$ 30,00');
 if(SAIDA){ await c.locator('.pd-local-campo').scrollIntoViewIfNeeded(); await c.waitForTimeout(400);
-  await c.screenshot({ path: path.join(SAIDA, 'loc-link-obrigatoria.png') }); }
+  await c.screenshot({ path: path.join(SAIDA, 'loc-link-preenchido.png') }); }
+await c.fill('#pdNome', 'Paula Ponto');
+await c.fill('#pdTel', fmt(novoTel()));
+await c.evaluate(() => escolherNoPedido('pagamento', 'pix'));
+await c.waitForTimeout(200);
 await c.evaluate(() => confirmarPedido());
 await c.waitForFunction(() => tela === 'acompanhar', null, { timeout: 8000 }).catch(() => {});
-const ped = await um(`select id, numero, bairro, taxa_a_combinar, localizacao from public.pedidos where salao_id = $1`, [salao]);
-igual('o pedido entra no bairro da lista, sem taxa a combinar, com o ponto',
-  ped && [ped.bairro, ped.taxa_a_combinar, ped.localizacao], ['Centro', false, { lat:-23.548943, lng:-46.638818, precisao:12 }]);
+const ped = await um(`select id, numero, bairro, endereco, taxa_a_combinar, localizacao from public.pedidos where salao_id = $1`, [salao]);
+igual('o pedido entra com o endereço do mapa, no bairro da lista, com o ponto',
+  ped && [ped.bairro, (ped.endereco || {}).rua, (ped.endereco || {}).numero, ped.taxa_a_combinar, ped.localizacao],
+  ['Centro', 'Rua das Flores', '45', false, { lat:-23.548943, lng:-46.638818, precisao:12 }]);
+
+secao('2c. O mapa sem o número, e o bairro escrito de outro jeito');
+geoResp = { address: { road:'Avenida Brasil', suburb:'Jd. América', city:'São Paulo' } };
+await abrirPedido(c, null, { geo: NOMINATIM });
+await esperarMapa(c);
+await c.waitForTimeout(150);
+igual('"Jd. América" no mapa vira "Jardim América" da lista; o número fica em branco', await endereco(c),
+  { rua:'Avenida Brasil', numero:'', complemento:'', bairro:'Jardim América' });
+igual('e o cursor já vai para o número', await c.evaluate(() => document.activeElement && document.activeElement.id), 'pdNumero');
+
+secao('2d. O bairro do mapa não está na lista: o cliente escolhe');
+geoResp = { address: { road:'Praça da Sé', house_number:'10', suburb:'Sé', city:'São Paulo' } };
+await abrirPedido(c, null, { geo: NOMINATIM });
+await esperarMapa(c);
+igual('a rua e o número vêm; o bairro fica para escolher', await endereco(c), { rua:'Praça da Sé', numero:'10', complemento:'', bairro:'' });
+verdade('e a dica diz o que o mapa achou', /Pelo mapa, o seu bairro é Sé\. Escolha na lista ou "Meu bairro não está na lista"\./.test(
+  limpo(await c.textContent('#pdBairro + .pista').catch(() => ''))),
+  limpo(await c.textContent('#pedidoCorpo')).slice(0, 600));
+igual('nunca vai sozinho para "fora da lista"', await c.evaluate(() => !!formDoPedido().foraDaLista), false);
+
+secao('2e. O cliente que voltou, com outro endereço guardado');
+geoResp = { address: { road:'Rua das Flores', house_number:'45', suburb:'Centro' } };
+geoPedidos.length = 0;
+await abrirPedido(c, null, { geo: NOMINATIM, eu: { nome:'Paula Ponto', tel:'', rua:'Rua Velha', numero:'9', complemento:'casa 2', bairro:'Centro' } });
+await esperarMapa(c);
+verdade('a Entrega já veio marcada, e o link pediu a localização ao abrir', geoPedidos.length === 1
+  && await c.evaluate(() => formDoPedido().entrega === 'entrega' && !!formDoPedido().local));
+igual('não apaga o que o cliente tinha escrito', await endereco(c), { rua:'Rua Velha', numero:'9', complemento:'casa 2', bairro:'Centro' });
+const sug = limpo(await c.textContent('.pd-local-sug').catch(() => ''));
+igual('sugere o endereço do mapa', sug, 'Pelo mapa: Rua das Flores, 45, Centro. Usar este endereço');
+if(SAIDA){ await c.locator('.pd-local-campo').scrollIntoViewIfNeeded(); await c.waitForTimeout(400);
+  await c.screenshot({ path: path.join(SAIDA, 'loc-link-sugestao.png') }); }
+await c.click('.pd-local-sug button');
+await c.waitForTimeout(200);
+igual('"Usar este endereço": troca a rua e o número, e limpa o complemento', await endereco(c),
+  { rua:'Rua das Flores', numero:'45', complemento:'', bairro:'Centro' });
+
+secao('2f. O mapa fora do ar: a localização fica, o endereço o cliente escreve');
+geoStatus = 503; geoResp = { erro: 'fora' };
+await abrirPedido(c, null, { geo: NOMINATIM });
+await c.waitForFunction(() => { const f = formDoPedido(); return !!f.local && !f.enderecoBuscando; }, null, { timeout: 10000 }).catch(() => {});
+igual('nada preenchido, nada quebrado', [await endereco(c), /Localização marcada/.test(limpo(await c.textContent('#pdLocal')))],
+  [{ rua:'', numero:'', complemento:'', bairro:'' }, true]);
+geoStatus = 200;
 
 secao('3. Retirada continua sem pedir nada');
 await abrirPedido(c, null);
@@ -243,7 +323,10 @@ const c2 = await ctxC2.newPage();
 vigiar(c2, 'link 2');
 await abrirPedido(c2, 'Centro');
 igual('o campo diz "(opcional)"', limpo(await c2.textContent('.pd-local-campo label').catch(() => '')), 'Sua localização (opcional)');
-verdade('e a dica: ajuda a achar o caminho', /Opcional\. Ajuda a achar o caminho até você\./.test(limpo(await c2.textContent('#pdLocal'))));
+await c2.waitForFunction(() => !formDoPedido().localBuscando, null, { timeout: 20000 }).catch(() => {});
+verdade('o celular não deixou, e como é opcional a tela não reclama: só a dica de tocar',
+  /^Usar minha localização Toque e o endereço já se preenche\. Se preferir, escreva abaixo\.$/.test(limpo(await c2.textContent('#pdLocal'))),
+  limpo(await c2.textContent('#pdLocal')));
 igual('celular estreito: nada sai da tela', await c2.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0);
 await c2.fill('#pdRua', 'Rua das Flores');
 await c2.fill('#pdNumero', '50').catch(() => {});
