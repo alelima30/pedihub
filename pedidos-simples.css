@@ -4,9 +4,11 @@
    Tudo aqui está preso em #tela-pedidos3 ou nas classes ps-*. Nenhuma regra
    daqui alcança a tela Pedidos original, o Quadro ou as outras telas.
 
-   Pouca cor, de propósito: o laranja marca o que pede ação (os novos e o
-   botão do próximo passo), o vermelho só o atraso, e o resto fica no tom do
-   painel. O laranja de FUNDO de botão é o #C2410C (letra branca a 5,2:1).
+   Uma cor por etapa, as mesmas da opção "Cores" da Lista: novo laranja, em
+   preparo azul, saiu ou pronto roxo, entregue verde, cancelado cinza. O
+   vermelho fica só para o atraso, por cima da cor da etapa. A cor nunca vem
+   sozinha: a etiqueta escreve a etapa. Etiqueta com letra branca: os tons
+   --ps-f-* passam de 4,5:1 (o laranja #C2410C, 5,2:1).
    =========================================================================== */
 #tela-pedidos3{
   --ps-botao:#C2410C; --ps-botao-hover:#9A3412;
@@ -17,13 +19,22 @@
      a etiqueta de atraso: cada tema com os seus (a escala --n- do estilo.css
      é só do tema claro). */
   --ps-suave:#F1EEEA; --ps-trilho:#D6D3D1; --ps-atraso-fundo:#DC2626; --ps-atraso-txt:#FFFFFF;
+  /* As etapas: a faixa e o tom do cartão (--ps-c-*), e o fundo da etiqueta (--ps-f-*). */
+  --ps-c-novo:#F97316; --ps-c-preparo:#2563EB; --ps-c-caminho:#7C3AED; --ps-c-fim:#16A34A; --ps-c-cancelado:#9CA3AF;
+  --ps-f-novo:#C2410C; --ps-f-preparo:#1D4ED8; --ps-f-caminho:#6D28D9; --ps-f-fim:#15803D; --ps-f-cancelado:#6B7280;
 }
 [data-tema="escuro"] #tela-pedidos3{
   --ps-suave:#302A26; --ps-trilho:#4A423C; --ps-atraso-fundo:#7F1D1D; --ps-atraso-txt:#FECACA;
   --ps-novo:#FB923C; --ps-novo-soft:rgba(251,146,60,.10); --ps-novo-txt:#FDBA74;
   --ps-erro:#F87171; --ps-erro-soft:rgba(248,113,113,.12);
   --ps-ok:#86EFAC;   --ps-atencao-soft:rgba(251,191,36,.12); --ps-atencao:#FBBF24;
+  --ps-c-novo:#FB923C; --ps-c-preparo:#60A5FA; --ps-c-caminho:#A78BFA; --ps-c-fim:#4ADE80; --ps-c-cancelado:#6B7280;
 }
+#tela-pedidos3 .ps-novo{ --ps-cor:var(--ps-c-novo); --ps-cor-forte:var(--ps-f-novo) }
+#tela-pedidos3 .ps-preparo{ --ps-cor:var(--ps-c-preparo); --ps-cor-forte:var(--ps-f-preparo) }
+#tela-pedidos3 .ps-caminho{ --ps-cor:var(--ps-c-caminho); --ps-cor-forte:var(--ps-f-caminho) }
+#tela-pedidos3 .ps-fim{ --ps-cor:var(--ps-c-fim); --ps-cor-forte:var(--ps-f-fim) }
+#tela-pedidos3 .ps-cancelado{ --ps-cor:var(--ps-c-cancelado); --ps-cor-forte:var(--ps-f-cancelado) }
 
 .ps{ display:flex; flex-direction:column; gap:14px; color:var(--txt); min-width:0 }
 #tela-pedidos3 .ps > .modo-pedidos-lugar{ margin:0 }
@@ -74,11 +85,14 @@
 
 .ps-card{ display:flex; flex-direction:column; gap:10px; padding:14px 16px; border-radius:16px;
   background:var(--painel); border:1px solid var(--borda); box-shadow:0 1px 2px rgba(60,48,30,.05); min-width:0 }
-.ps-card.ps-novo{ border:2px solid var(--ps-novo); background:linear-gradient(var(--ps-novo-soft), var(--ps-novo-soft)), var(--painel) }
+/* A faixa da etapa à esquerda e o cartão levemente tingido da mesma cor. */
+.ps-card{ border-left:6px solid var(--ps-cor, var(--borda)); background:color-mix(in srgb, var(--ps-cor, transparent) 7%, var(--painel)) }
+.ps-card.ps-novo{ border:2px solid var(--ps-novo); border-left-width:6px; background:linear-gradient(var(--ps-novo-soft), var(--ps-novo-soft)), var(--painel) }
 .ps-card.ps-chegou{ animation:ps-pisca 1.2s ease-in-out 3 }
 @keyframes ps-pisca{ 50%{ box-shadow:0 0 0 6px var(--ps-novo-soft) } }
 @media (prefers-reduced-motion: reduce){ .ps-card.ps-chegou{ animation:none } }
 .ps-card.ps-atrasado{ border-color:var(--ps-erro) }
+.ps-card.ps-cancelado{ opacity:.85 }
 
 .ps-cab{ display:flex; align-items:baseline; gap:10px; min-width:0 }
 .ps-num{ font-size:22px; font-weight:800; letter-spacing:-.01em; font-variant-numeric:tabular-nums; flex:none }
@@ -87,6 +101,7 @@
 
 .ps-etiquetas{ display:flex; gap:6px; flex-wrap:wrap }
 .ps-etapa{ font-size:12.5px; font-weight:700; padding:3px 10px; border-radius:999px; background:var(--ps-suave); color:var(--txt) }
+.ps-etapa-st{ background:var(--ps-cor-forte, var(--ps-suave)); color:#fff }
 .ps-etapa-atraso{ background:var(--ps-atraso-fundo); color:var(--ps-atraso-txt) }
 .ps-etapa-taxa{ background:var(--ps-atencao-soft); color:var(--ps-atencao) }
 .ps-fora{ margin:0; font-size:13.5px; color:var(--txt2) }
@@ -123,10 +138,12 @@
 .ps-fim-ver{ margin-left:auto; font-weight:700; color:var(--ps-botao); flex:none }
 .ps-fim-lista{ list-style:none; margin:8px 0 0; padding:0; display:flex; flex-direction:column; gap:6px }
 .ps-fim-item{ width:100%; display:flex; align-items:center; gap:10px; text-align:left; cursor:pointer;
-  padding:10px 14px; border-radius:12px; border:1px solid var(--borda); background:var(--painel); font:inherit; font-size:14px; color:var(--txt) }
+  padding:10px 14px; border-radius:12px; border:1px solid var(--borda); border-left:5px solid var(--ps-cor, var(--borda));
+  background:var(--painel); font:inherit; font-size:14px; color:var(--txt) }
 .ps-fim-nome{ flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
 .ps-fim-st{ color:var(--txt2); font-size:13px; flex:none }
 .ps-fim-item.ps-cancelado .ps-fim-st{ color:var(--ps-erro) }
+.ps-fim-item.ps-fim .ps-fim-st{ color:var(--ps-ok) }
 .ps-fim-val{ font-weight:700; font-variant-numeric:tabular-nums; flex:none }
 
 /* ── A janela Ajustes (mora no #fundo, fora da tela) ─────────────────────── */

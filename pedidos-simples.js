@@ -149,9 +149,9 @@ function cartao(p){
       <span class="ps-nome">${escapar(p.nome || '')}</span>
       <span class="ps-quando">${concluido(p) ? horaDoPedido(p.criado_em) : haTempo(p.criado_em)}</span>
     </div>
-    ${etapa !== 'novo' || atrasado || p.taxaACombinar ? `<div class="ps-etiquetas">${etapa !== 'novo' ? `<span class="ps-etapa">${escapar(rotEtapa)}</span>` : ''}${
+    <div class="ps-etiquetas"><span class="ps-etapa ps-etapa-st">${escapar(rotEtapa)}</span>${
       atrasado ? `<span class="ps-etapa ps-etapa-atraso">Atrasado ${duracaoCurta(z.atraso)}</span>` : ''}${
-      p.taxaACombinar ? '<span class="ps-etapa ps-etapa-taxa">Taxa a combinar</span>' : ''}</div>` : ''}
+      p.taxaACombinar ? '<span class="ps-etapa ps-etapa-taxa">Taxa a combinar</span>' : ''}</div>
     <ul class="ps-itens">${itens}</ul>
     ${p.observacao ? `<p class="ps-obs"><b>Obs.:</b> ${escapar(p.observacao)}</p>` : ''}
     <div class="ps-linha">

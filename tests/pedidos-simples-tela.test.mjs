@@ -277,6 +277,43 @@ igual('aparece em Novos, em destaque', chegou, { destaque: true, novo: true });
 igual('e os blocos contam certo', (await p.locator('#tela-pedidos3 .ps-tit').allTextContents()).map(limpo), ['Novos 2', 'Em andamento 1']);
 verdade('o pedido da outra casa continua de fora', !(await p.textContent('#tela-pedidos3')).includes('Zélia'));
 
+secao('7b. Uma cor por etapa');
+/* Um pedido de cada etapa, montado só na memória da tela (nada vai ao
+   banco), e a tela desenhada de novo. Depois a lista volta do banco. */
+const cores = async () => p.evaluate(() => {
+  const base = pedidosLista.find(x => x.status !== 'cancelado') || pedidosLista[0];
+  const guardada = pedidosLista;
+  const um = (st, entrega, n) => Object.assign({}, base, { id: 'cor-' + n, numero: 900 + n, status: st, entrega,
+    criado_em: new Date().toISOString(), aceito_em: new Date().toISOString(), itens: base.itens });
+  pedidosLista = [um('recebido', 'retirada', 1), um('em_preparo', 'retirada', 2), um('saiu', 'entrega', 3),
+    um('pronto', 'retirada', 4), um('entregue', 'retirada', 5), um('cancelado', 'retirada', 6)];
+  PS.concluidos = true; PS.desenhar();
+  const cartoes = [...document.querySelectorAll('#psLista .ps-card')].map(c => ({
+    etapa: c.querySelector('.ps-etapa-st').textContent.trim(),
+    faixa: getComputedStyle(c).borderLeftColor, largura: getComputedStyle(c).borderLeftWidth,
+    etiqueta: getComputedStyle(c.querySelector('.ps-etapa-st')).backgroundColor,
+    letra: getComputedStyle(c.querySelector('.ps-etapa-st')).color }));
+  const fim = [...document.querySelectorAll('#psFim .ps-fim-item')].map(b => ({
+    etapa: b.querySelector('.ps-fim-st').textContent.split('·')[0].trim(), faixa: getComputedStyle(b).borderLeftColor }));
+  pedidosLista = guardada; PS.concluidos = false; PS.desenhar();
+  return { cartoes, fim };
+});
+const cr = await cores();
+igual('cada cartão escreve a etapa numa etiqueta', cr.cartoes.map(c => c.etapa),
+  ['Novo', 'Em preparo', 'Saiu para entrega', 'Pronto para retirar']);
+igual('a faixa colorida à esquerda, larga', [...new Set(cr.cartoes.map(c => c.largura))], ['6px']);
+const faixa = Object.fromEntries(cr.cartoes.map(c => [c.etapa, c.faixa]));
+igual('novo laranja, em preparo azul, saiu e pronto roxo (as cores da Lista)',
+  [faixa['Novo'], faixa['Em preparo'], faixa['Saiu para entrega'], faixa['Pronto para retirar']],
+  ['rgb(249, 115, 22)', 'rgb(37, 99, 235)', 'rgb(124, 58, 237)', 'rgb(124, 58, 237)']);
+igual('a etiqueta na cor da etapa, com letra branca', cr.cartoes.map(c => [c.etiqueta, c.letra]),
+  [['rgb(194, 65, 12)', 'rgb(255, 255, 255)'], ['rgb(29, 78, 216)', 'rgb(255, 255, 255)'],
+   ['rgb(109, 40, 217)', 'rgb(255, 255, 255)'], ['rgb(109, 40, 217)', 'rgb(255, 255, 255)']]);
+igual('nos concluídos: entregue verde, cancelado cinza', cr.fim.map(f => [f.etapa, f.faixa]).sort(),
+  [['Cancelado', 'rgb(156, 163, 175)'], ['Retirado', 'rgb(22, 163, 74)']]);
+await p.evaluate(() => carregarPedidos());
+await p.waitForTimeout(400);
+
 secao('8. Tamanhos e tema escuro');
 const medir = async q => q.evaluate(() => {
   const larg = document.documentElement.clientWidth;
