@@ -105,7 +105,7 @@
 .ps-etapa-atraso{ background:var(--ps-atraso-fundo); color:var(--ps-atraso-txt) }
 .ps-etapa-taxa{ background:var(--ps-atencao-soft); color:var(--ps-atencao) }
 .ps-fora{ margin:0; font-size:13.5px; color:var(--txt2) }
-.ps-fora a{ font-weight:700; white-space:nowrap; color:var(--marca) }
+.ps-mapa{ font-weight:700; white-space:nowrap; color:var(--marca) }
 
 .ps-itens{ list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:5px; font-size:15px; line-height:1.4 }
 .ps-itens li{ display:flex; gap:8px; align-items:baseline; overflow-wrap:anywhere }

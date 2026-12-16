@@ -6812,6 +6812,15 @@ const DICA_DA_LISTA = 'Entregamos nestes bairros.';
 const DICA_FORA_DA_LISTA = 'Não achou o seu? Escolha "Meu bairro não está na lista".';
 const aceitaForaDaLista = () => (pedidosCasa || {}).foraDaLista === true
   && Array.isArray((pedidosCasa || {}).taxas) && pedidosCasa.taxas.length > 0;
+/* A LOCALIZAÇÃO EM TODA ENTREGA (97, Meu negócio): 'fora' só no bairro fora
+   da lista; 'pedir' em toda entrega, o cliente pode pular; 'exigir' toda
+   entrega pelo link vai com ela. Banco sem a chave: como antes ('fora'). */
+const modoDaLocalizacao = () => ['fora', 'pedir', 'exigir'].includes((pedidosCasa || {}).localizacao)
+  ? pedidosCasa.localizacao : 'fora';
+const localEmTodaEntrega = () => modoDaLocalizacao() !== 'fora';
+const localObrigatorio = () => modoDaLocalizacao() === 'exigir';
+// A localização vai no pedido? Entrega, e (em toda entrega ou no bairro fora da lista).
+const vaiALocalizacao = () => formDoPedido().entrega === 'entrega' && (localEmTodaEntrega() || taxaACombinar());
 function taxaACombinar(){
   const f = formDoPedido();
   return f.entrega === 'entrega' && !!f.foraDaLista && aceitaForaDaLista() && !bairroDaLista(f.bairro);
@@ -6824,7 +6833,7 @@ function escolherBairro(v){
     if(f.pagamento === 'pix_online') f.pagamento = null;
   }else{
     f.foraDaLista = false;
-    f.local = null;
+    if(!localEmTodaEntrega()) f.local = null;
     f.bairro = v;
   }
   pedidoErro = '';
@@ -6836,7 +6845,9 @@ function escolherBairro(v){
 function usarMinhaLocalizacao(){
   const f = formDoPedido();
   if(!navigator.geolocation){
-    f.localMsg = 'Este navegador não manda a localização. Capriche no ponto de referência.';
+    f.localMsg = localObrigatorio()
+      ? 'Este navegador não manda a localização, e para entrega ela é obrigatória. Tente pelo celular ou escolha retirar.'
+      : 'Este navegador não manda a localização. Capriche no ponto de referência.';
     return desenharLocal();
   }
   f.localBuscando = true; f.localMsg = '';
@@ -6850,8 +6861,12 @@ function usarMinhaLocalizacao(){
   }, err => {
     f.localBuscando = false;
     f.localMsg = err && err.code === 1
-      ? 'O celular não deixou pegar a localização. Tudo bem: capriche no ponto de referência.'
-      : 'Não consegui achar a localização agora. Tente de novo ou capriche no ponto de referência.';
+      ? (localObrigatorio()
+        ? 'O celular não deixou pegar a localização. Para entrega ela é obrigatória: libere a localização para este site e toque de novo.'
+        : 'O celular não deixou pegar a localização. Tudo bem: capriche no ponto de referência.')
+      : (localObrigatorio()
+        ? 'Não consegui achar a localização agora. Confira se o GPS está ligado e toque de novo.'
+        : 'Não consegui achar a localização agora. Tente de novo ou capriche no ponto de referência.');
     desenharLocal();
   }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 });
 }
@@ -6862,13 +6877,35 @@ function localHtml(){
   if(f.localBuscando) return '<p class="pista">Procurando a sua localização…</p>';
   if(l) return `<p class="pd-local-ok"><b>Localização marcada</b>${l.precisao ? ` (precisão de uns ${
       l.precisao >= 1000 ? (l.precisao / 1000).toFixed(1).replace('.', ',') + ' km' : l.precisao + ' m'})` : ''}.
-      <a href="${mapaDoLocal(l)}" target="_blank" rel="noopener">Ver no mapa</a> ·
+      <a href="${mapaDoLocal(l)}" target="_blank" rel="noopener">Conferir no mapa</a> ·
       <button type="button" class="link" onclick="tirarLocalizacao()">Tirar</button></p>${
       l.precisao > 500 ? '<p class="pista">A localização ficou imprecisa. Capriche no ponto de referência.</p>' : ''}`;
-  return `<button type="button" class="pd-op pd-local-bt" onclick="usarMinhaLocalizacao()">Usar minha localização</button>
-    <p class="pista">${f.localMsg ? escapar(f.localMsg) : 'Opcional. Ajuda a achar o caminho até você.'}</p>`;
+  return `<button type="button" class="pd-op pd-local-bt" id="pdLocalBt" onclick="usarMinhaLocalizacao()">Usar minha localização</button>
+    <p class="pista">${f.localMsg ? escapar(f.localMsg) : localObrigatorio()
+      ? 'Obrigatória para entrega: é por ela que o pedido chega certinho até você.'
+      : 'Opcional. Ajuda a achar o caminho até você.'}</p>`;
 }
-function desenharLocal(){ const el = document.getElementById('pdLocal'); if(el) el.innerHTML = localHtml(); }
+const FALTA_LOCAL = 'Toque em "Usar minha localização": para entrega, ela é obrigatória.';
+function desenharLocal(){
+  const el = document.getElementById('pdLocal');
+  if(!el) return;
+  el.innerHTML = localHtml();
+  /* Marcou: o aviso vermelho de "falta a localização" sai, o de junto do
+     campo e o lá de baixo, perto do botão. */
+  if(formDoPedido().local){
+    const campo = el.closest('.campo');
+    if(campo){
+      campo.classList.remove('falta-aqui');
+      const prox = campo.nextElementSibling;
+      if(prox && prox.classList.contains('falta-msg')) prox.remove();
+    }
+    if(pedidoErro === FALTA_LOCAL){
+      pedidoErro = '';
+      const pe = document.getElementById('pdErro');
+      if(pe) pe.remove();
+    }
+  }
+}
 const itensDoPedido = () => produtosDaLoja().filter(p => carrinho[p.id] > 0).concat(linhasComOpcoes());
 
 /* ── O CUPOM NO PEDIDO (68_cupom_no_pedido.sql) ─────────────────────────────
@@ -7015,10 +7052,13 @@ function desenharPedido(){
           <div class="pd-fora">
             <p><b>Taxa de entrega a combinar.</b> ${Casa('o')} vê onde fica, diz a taxa e só depois aceita o pedido.
               O valor aparece na tela do pedido.</p>
-            <div id="pdLocal">${localHtml()}</div>
+            ${localEmTodaEntrega() ? '' : `<div id="pdLocal">${localHtml()}</div>`}
           </div>` : ''}`
         : campo('pdBairro', 'Bairro <span class="obrig">*</span>', 'bairro')}
-      ${campo('pdReferencia', 'Ponto de referência', 'referencia', 'placeholder="Portão azul, perto da praça"')}`
+      ${campo('pdReferencia', 'Ponto de referência', 'referencia', 'placeholder="Portão azul, perto da praça"')}
+      ${localEmTodaEntrega() ? `<div class="campo pd-local-campo"><label for="pdLocalBt">Sua localização ${localObrigatorio()
+          ? '<span class="obrig">*</span>' : '<small>(opcional)</small>'}</label>
+        <div id="pdLocal">${localHtml()}</div></div>` : ''}`
     : f.entrega === 'retirada' ? `<p class="pista">Você retira em ${escapar(salao.nome)}${
         Endereco.linha(salao.endereco) ? ' · ' + escapar(Endereco.linha(salao.endereco)) : ''}.</p>` : ''}
 
@@ -7085,6 +7125,8 @@ function conferirPedido(){
   if(f.entrega === 'entrega' && (!f.rua.trim() || !f.numero.trim() || !f.bairro.trim()))
     return falta('Para entregar, preencha a rua, o número e o bairro.',
       !f.rua.trim() ? 'pdRua' : !f.numero.trim() ? 'pdNumero' : taxaACombinar() || f.foraDaLista ? 'pdBairroFora' : 'pdBairro');
+  if(f.entrega === 'entrega' && localObrigatorio() && !f.local)
+    return falta(FALTA_LOCAL, 'pdLocalBt');
   if(!f.nome.trim()) return falta('Diga o seu nome para o pedido.', 'pdNome');
   const d = (f.tel || '').replace(/\D/g, '');
   if((f.entrega !== 'mesa' || d) && (d.length < 10 || d.length > 11)) return falta('Confira o WhatsApp: precisa do DDD.', 'pdTel');
@@ -7149,7 +7191,7 @@ async function confirmarPedido(){
                                             bairro: f.bairro, referencia: f.referencia } : null,
       // 97: bairro fora da lista (taxa a combinar) e a localização, se o cliente mandou.
       foraDaLista: taxaACombinar(),
-      local: taxaACombinar() && f.local ? f.local : null,
+      local: vaiALocalizacao() && f.local ? f.local : null,
       itens: itensDoPedido().map(p => ({ produto: p.produtoId || p.id, quantidade: carrinho[p.id],
                                          opcoes: p.opcoes || [] })) } });
   }catch(e){

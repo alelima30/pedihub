@@ -31761,7 +31761,13 @@ grant execute on function public.fechar_chamado_plataforma(uuid) to authenticate
 --   5. a trava: pedido com a taxa a combinar não sai de "recebido" (a não ser
 --      cancelado) sem a taxa dita;
 --   6. pedidos_da_loja(), meu_pedido(), o texto do WhatsApp e o aviso no
---      celular contam que a taxa está a combinar.
+--      celular contam que a taxa está a combinar;
+--   7. A LOCALIZAÇÃO EM TODA ENTREGA. "No pedido é bom sempre confirmar a
+--      localização, em todos os pedidos, configurável no Meu negócio."
+--      cfg_pedidos(): 'localizacao' = 'fora' (só no bairro fora da lista),
+--      'pedir' (em toda entrega, o cliente pode pular; o padrão) ou 'exigir'
+--      (o pedido de entrega do link só vai com ela). O entregador recebe a
+--      localização no link dele (Google Maps e Waze vão direto ao ponto).
 --
 -- Pode rodar mais de uma vez.
 -- ===========================================================================
@@ -31822,6 +31828,11 @@ returns jsonb language sql stable security definer set search_path = public as $
        combinar: a casa diz a taxa antes de aceitar. Ligado se não disser nada. */
     'foraDaLista', coalesce(case when p->>'foraDaLista' in ('true','false')
                                  then (p->>'foraDaLista')::boolean end, true),
+    /* 97: a localização do cliente nos pedidos de entrega do link: 'fora'
+       (só no bairro fora da lista), 'pedir' (em toda entrega, pode pular) ou
+       'exigir' (toda entrega vai com ela). Em Meu negócio. Padrão: pedir. */
+    'localizacao', case when p->>'localizacao' in ('fora', 'pedir', 'exigir')
+                        then p->>'localizacao' else 'pedir' end,
     'avisarCliente', coalesce((p->>'avisarCliente')::boolean, true),
     'avisarCasa',    coalesce((p->>'avisarCasa')::boolean, true),
     'mesas', least(greatest(coalesce(case when p->>'mesas' ~ '^[0-9]{1,3}$' then (p->>'mesas')::int end, 0), 0), 200),
@@ -31995,6 +32006,12 @@ begin
           'precisao', case when coalesce(p_pedido->'local'->>'precisao', '') ~ '^[0-9]{1,7}([.][0-9]+)?$'
                            then least(round((p_pedido->'local'->>'precisao')::numeric), 100000) end);
       end if;
+    end if;
+    /* (97) A casa exige a localização em toda entrega do link (Meu negócio).
+       O balcão não: quem digita o pedido é a equipe. */
+    if v_link and v_local is null and c->>'localizacao' = 'exigir' then
+      raise exception 'Para entregar, o % pede a sua localização. Toque em "Usar minha localização" e confirme de novo.', s.nome
+        using errcode = 'check_violation';
     end if;
     -- No balcão a taxa pode ser combinada na hora, e vale a digitada.
     if not v_link and coalesce(p_pedido->>'taxa', '') <> '' then
@@ -32218,6 +32235,44 @@ begin
 end $$;
 revoke all on function public.definir_taxa_pedido(uuid, numeric) from public, anon;
 grant execute on function public.definir_taxa_pedido(uuid, numeric) to authenticated;
+
+-- ── 4b) O entregador vê onde o cliente está ────────────────────────────────
+/* O mesmo do 75, com a localização que o cliente mandou: no link do
+   entregador, o Google Maps e o Waze abrem no ponto, e não na busca pelo
+   endereço escrito (que erra rua de nome repetido e bairro novo). */
+create or replace function public.entregas_do_entregador(p_token uuid)
+returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare l public.entregador_links; s public.saloes; v_hoje date;
+begin
+  l := public.entregador_do_link(p_token);
+  if l.salao_id is null then return jsonb_build_object('ok', false); end if;
+  select * into s from public.saloes where id = l.salao_id;
+  v_hoje := (now() at time zone coalesce(s.fuso, 'America/Sao_Paulo'))::date;
+  return jsonb_build_object(
+    'ok', true, 'entregador', l.nome, 'casa', s.nome,
+    'telefoneCasa', coalesce(s.whatsapp, s.telefone),
+    'cidade', concat_ws(' - ', nullif(btrim(s.endereco->>'cidade'), ''), nullif(btrim(s.endereco->>'uf'), '')),
+    'caminho', coalesce((select jsonb_agg(jsonb_build_object(
+        'id', p.id, 'numero', p.numero, 'nome', p.nome, 'telefone', p.telefone,
+        'endereco', p.endereco, 'bairro', p.bairro, 'total', p.total, 'pagamento', p.pagamento,
+        'troco', p.troco_para, 'observacao', p.observacao, 'saiuEm', p.saiu_em,
+        -- 97: onde o cliente está, se ele mandou (o Maps e o Waze vão direto ao ponto).
+        'local', p.localizacao,
+        'itens', (select coalesce(jsonb_agg(jsonb_build_object('nome', i.nome, 'quantidade', i.quantidade)
+                    order by i.ordem), '[]'::jsonb) from public.pedido_itens i where i.pedido_id = p.id))
+        order by p.saiu_em, p.numero)
+      from public.pedidos p
+     where p.salao_id = l.salao_id and p.status = 'saiu' and p.tipo_entrega = 'entrega' and p.entregador = l.nome), '[]'::jsonb),
+    'hoje', coalesce(public.contas_dos_entregadores(l.salao_id, v_hoje, v_hoje, l.nome)->0, jsonb_build_object(
+        'entregador', l.nome, 'entregas', 0, 'dinheiro', 0, 'ganha', 0, 'saldo', 0)),
+    'entregues', coalesce((select jsonb_agg(jsonb_build_object('numero', p.numero, 'bairro', p.bairro,
+        'total', p.total, 'pagamento', p.pagamento, 'entregueEm', p.entregue_em) order by p.entregue_em desc)
+      from public.pedidos p
+     where p.salao_id = l.salao_id and p.status = 'entregue' and p.tipo_entrega = 'entrega' and p.entregador = l.nome
+       and (p.entregue_em at time zone coalesce(s.fuso, 'America/Sao_Paulo'))::date = v_hoje), '[]'::jsonb));
+end $$;
+revoke all on function public.entregas_do_entregador(uuid) from public;
+grant execute on function public.entregas_do_entregador(uuid) to anon, authenticated;
 
 -- ── 5) A trava: sem a taxa, não aceita ──────────────────────────────────────
 /* Vale para qualquer caminho que mude o status (a tela de sempre, o Quadro,

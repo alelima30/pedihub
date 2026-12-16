@@ -1954,15 +1954,19 @@ with conferencia(ordem, item, veredito, detalhe) as (
               then 'cole o 96_chamados.sql' else '' end
   union all
   /* PediHub (97): bairro fora da lista, com a taxa a combinar e a localização. */
-  select 114, 'Bairro fora da lista (taxa a combinar)',
+  /* 97, e a versão nova dele: a localização em toda entrega (o entregador
+     recebe o ponto). Quem colou a primeira versão vê FALTA e cola de novo. */
+  select 114, 'Bairro fora da lista e localização na entrega',
          case when to_regprocedure('public.definir_taxa_pedido(uuid,numeric)') is null
                 or not exists (select 1 from information_schema.columns
                                 where table_schema = 'public' and table_name = 'pedidos' and column_name = 'taxa_a_combinar')
+                or position('localizacao' in pg_get_functiondef('public.entregas_do_entregador(uuid)'::regprocedure)) = 0
               then 'FALTA' else 'certo' end,
          case when to_regprocedure('public.definir_taxa_pedido(uuid,numeric)') is null
                 or not exists (select 1 from information_schema.columns
                                 where table_schema = 'public' and table_name = 'pedidos' and column_name = 'taxa_a_combinar')
-              then 'cole o 97_taxa_a_combinar.sql' else '' end
+                or position('localizacao' in pg_get_functiondef('public.entregas_do_entregador(uuid)'::regprocedure)) = 0
+              then 'cole o 97_taxa_a_combinar.sql (a versão nova)' else '' end
   union all
   /* OS ACENTOS. Colado com a codificação errada, o banco fica com "Ã£" no
      lugar de "ã" — no nome do plano que o dono vê e em todo texto das

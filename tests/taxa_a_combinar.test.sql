@@ -13,7 +13,10 @@
 --   6. definir_taxa_pedido(): só a equipe da casa, antes de aceitar, refaz o
 --      total e avisa o troco curto;
 --   7. o painel, o acompanhamento do cliente, o WhatsApp e o aviso no
---      celular contam que a taxa está a combinar.
+--      celular contam que a taxa está a combinar;
+--   8. a localização em toda entrega (Meu negócio): pedir é o padrão,
+--      exigir recusa entrega do link sem ela (balcão e retirada não), e o
+--      entregador recebe o ponto.
 -- ===========================================================================
 \set ON_ERROR_STOP on
 
@@ -189,3 +192,52 @@ select t_texto('e o cliente vê a taxa e o total novo',
   'false · true · 7.00 · 37.00');
 select t_texto('o "pedido confirmado" sai com o total certo',
   (public.texto_pedido(:'p7', 'pedido_confirmado') like '%(R$ 37,00)%')::text, 'true');
+
+\echo ''
+\echo '8. A localização em toda entrega (Meu negócio)'
+select t_texto('o padrão é pedir a localização em toda entrega (o link fica sabendo)',
+  (t_como(null, $$select public.pedidos_da_casa('lanche-97')$$)->>'localizacao'), 'pedir');
+update public.saloes set cfg = jsonb_set(cfg, '{pedidos,localizacao}', '"qualquer"') where id = '59700000-0000-0000-0000-00000000000a';
+select t_texto('valor estranho vale o padrão',
+  (t_como(null, $$select public.pedidos_da_casa('lanche-97')$$)->>'localizacao'), 'pedir');
+select t_pedir('Centro', '{"local":{"lat":-23.51,"lng":-46.61,"precisao":12}}') as r8 \gset
+select t_texto('bairro da lista também guarda a localização',
+  (select localizacao::text from public.pedidos where id = t_id(:'r8')), '{"lat": -23.510000, "lng": -46.610000, "precisao": 12}');
+select t_pedir('Centro') as r9 \gset
+select t_texto('pedir: sem a localização, o pedido entra assim mesmo',
+  (select coalesce(localizacao::text, 'sem') from public.pedidos where id = t_id(:'r9')), 'sem');
+update public.saloes set cfg = jsonb_set(cfg, '{pedidos,localizacao}', '"exigir"') where id = '59700000-0000-0000-0000-00000000000a';
+select t_texto('exigir: o link fica sabendo',
+  (t_como(null, $$select public.pedidos_da_casa('lanche-97')$$)->>'localizacao'), 'exigir');
+select t_texto('exigir: entrega do link sem a localização é recusada',
+  erro_de($$select t_pedir('Centro')$$),
+  'Para entregar, o Lanche do 97 pede a sua localização. Toque em "Usar minha localização" e confirme de novo.');
+select t_texto('localização com lixo conta como sem',
+  (erro_de($$select t_pedir('Centro', '{"local":{"lat":"x","lng":2}}')$$) like 'Para entregar%')::text, 'true');
+select t_pedir('Centro', '{"local":{"lat":-23.52,"lng":-46.62}}') as r10 \gset
+select t_texto('com a localização, entra', (select status from public.pedidos where id = t_id(:'r10')), 'recebido');
+select t_texto('retirada não pede localização',
+  (t_como(null, $$select public.fazer_pedido('lanche-97', '{"nome":"Rita","telefone":"11963650111","entrega":"retirada",
+     "pagamento":"dinheiro","itens":[{"produto":"59710000-0000-0000-0000-0000000000b1","quantidade":1}]}'::jsonb)$$) ? 'numero')::text, 'true');
+select t_texto('o balcão também não (quem digita é a equipe)',
+  (t_como('a9700000-0000-0000-0000-00000000000b', $$select public.lancar_pedido('59700000-0000-0000-0000-00000000000a',
+     '{"nome":"Seu Zé","telefone":"11963650222","entrega":"entrega","pagamento":"dinheiro",
+       "endereco":{"rua":"Rua A","numero":"1","bairro":"Centro"},
+       "itens":[{"produto":"59710000-0000-0000-0000-0000000000b1","quantidade":1}]}'::jsonb)$$) ? 'numero')::text, 'true');
+update public.saloes set cfg = jsonb_set(cfg, '{pedidos,localizacao}', '"fora"') where id = '59700000-0000-0000-0000-00000000000a';
+select t_texto('só no bairro fora da lista: sem exigir, entra sem localização',
+  (t_pedir('Centro') ? 'numero')::text, 'true');
+
+\echo ''
+\echo '9. O entregador recebe o ponto'
+update public.saloes set cfg = jsonb_set(cfg, '{pedidos,entregadores}', '["Beto"]') where id = '59700000-0000-0000-0000-00000000000a';
+select t_mudar('a', t_id(:'r10'), 'em_preparo') as x1 \gset
+update public.pedidos set entregador = 'Beto' where id = t_id(:'r10');
+select t_mudar('a', t_id(:'r10'), 'saiu') as x2 \gset
+insert into public.entregador_links (salao_id, nome) values ('59700000-0000-0000-0000-00000000000a', 'Beto');
+select token as tk from public.entregador_links where nome = 'Beto' and salao_id = '59700000-0000-0000-0000-00000000000a' \gset
+select t_texto('no link do entregador, a localização do cliente',
+  (select x->'local'->>'lat' || ',' || (x->'local'->>'lng')
+     from jsonb_array_elements(t_como(null, format('select public.entregas_do_entregador(%L::uuid)', :'tk'))->'caminho') x
+    where x->>'id' = t_id(:'r10')::text), '-23.520000,-46.620000');
+

@@ -159,6 +159,7 @@ rodar "recados do WhatsApp: lanchonete, link do cardápio e o editor" node "$AQU
 rodar "Pedidos 2: a tela em quadro, ao lado da original" node "$AQUI/pedidos2-tela.test.mjs"
 rodar "Pedidos Simples: só os pedidos, um botão por pedido" node "$AQUI/pedidos-simples-tela.test.mjs"
 rodar "bairro fora da lista: a taxa a combinar" node "$AQUI/taxa-a-combinar-tela.test.mjs"
+rodar "a localização do cliente em toda entrega" node "$AQUI/localizacao-tela.test.mjs"
 rodar "passo a passo do restaurante" node "$AQUI/passo-a-passo-tela.test.mjs"
 rodar "passo a passo do restaurante, na nuvem" node "$AQUI/passo-a-passo-nuvem.test.mjs"
 rodar "suporte por chamado: painel, sino e admin" node "$AQUI/chamados-tela.test.mjs"

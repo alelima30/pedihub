@@ -124,13 +124,21 @@ function cartao(p){
   const msg = `Olá${primeiro ? ', ' + primeiro : ''}! Sou ${dados.entregador}, da ${dados.casa}. Estou a caminho com o seu pedido #${p.numero}.`;
   const q = encodeURIComponent(buscaDoMapa(p));
   const ref = (p.endereco || {}).referencia;
+  /* 97: a localização que o cliente mandou do celular. Com ela, o Maps e o
+     Waze abrem no ponto, e não na busca pelo endereço escrito. */
+  const l = p.local && isFinite(Number(p.local.lat)) && isFinite(Number(p.local.lng)) ? p.local : null;
+  const ponto = l ? Number(l.lat) + ',' + Number(l.lng) : '';
+  const maps = l ? 'https://www.google.com/maps/search/?api=1&query=' + ponto
+                 : 'https://www.google.com/maps/search/?api=1&query=' + q;
+  const waze = l ? 'https://waze.com/ul?ll=' + ponto + '&navigate=yes' : 'https://waze.com/ul?q=' + q + '&navigate=yes';
   return `<div class="ent-cartao" data-pedido="${esc(p.id)}">
     <div class="ent-cab"><b>#${esc(p.numero)} · ${esc(p.nome)}</b><small>saiu ${esc(hora(p.saiuEm))}</small></div>
     <div class="ent-end">${esc(enderecoEmLinha(p))}</div>
     ${ref ? `<div class="ent-ref">Referência: ${esc(ref)}</div>` : ''}
+    ${l ? '<div class="ent-ref ent-ponto">O cliente mandou a localização: o mapa abre no ponto exato.</div>' : ''}
     <div class="ent-botoes">
-      <a href="https://www.google.com/maps/search/?api=1&query=${q}" target="_blank" rel="noopener noreferrer">Google Maps</a>
-      <a href="https://waze.com/ul?q=${q}&navigate=yes" target="_blank" rel="noopener noreferrer">Waze</a>
+      <a href="${maps}" target="_blank" rel="noopener noreferrer">Google Maps</a>
+      <a href="${waze}" target="_blank" rel="noopener noreferrer">Waze</a>
       ${tel ? `<a href="https://wa.me/${tel}?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener noreferrer">WhatsApp</a>
                <a href="tel:+${tel}">Ligar</a>` : ''}
     </div>

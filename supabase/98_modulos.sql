@@ -16900,6 +16900,8 @@ returns jsonb language sql stable security definer set search_path = public as $
                                  then (p->>'aniversario')::boolean end, true),
     'foraDaLista', coalesce(case when p->>'foraDaLista' in ('true','false')
                                  then (p->>'foraDaLista')::boolean end, true),
+    'localizacao', case when p->>'localizacao' in ('fora', 'pedir', 'exigir')
+                        then p->>'localizacao' else 'pedir' end,
     'avisarCliente', coalesce((p->>'avisarCliente')::boolean, true),
     'avisarCasa',    coalesce((p->>'avisarCasa')::boolean, true),
     'mesas', least(greatest(coalesce(case when p->>'mesas' ~ '^[0-9]{1,3}$' then (p->>'mesas')::int end, 0), 0), 200),
@@ -17054,6 +17056,10 @@ begin
           'precisao', case when coalesce(p_pedido->'local'->>'precisao', '') ~ '^[0-9]{1,7}([.][0-9]+)?$'
                            then least(round((p_pedido->'local'->>'precisao')::numeric), 100000) end);
       end if;
+    end if;
+    if v_link and v_local is null and c->>'localizacao' = 'exigir' then
+      raise exception 'Para entregar, o % pede a sua localização. Toque em "Usar minha localização" e confirme de novo.', s.nome
+        using errcode = 'check_violation';
     end if;
     if not v_link and coalesce(p_pedido->>'taxa', '') <> '' then
       if not (p_pedido->>'taxa') ~ '^[0-9]+([.,][0-9]{1,2})?$' then
@@ -17245,6 +17251,38 @@ begin
 end $$;
 revoke all on function public.definir_taxa_pedido(uuid, numeric) from public, anon;
 grant execute on function public.definir_taxa_pedido(uuid, numeric) to authenticated;
+create or replace function public.entregas_do_entregador(p_token uuid)
+returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare l public.entregador_links; s public.saloes; v_hoje date;
+begin
+  l := public.entregador_do_link(p_token);
+  if l.salao_id is null then return jsonb_build_object('ok', false); end if;
+  select * into s from public.saloes where id = l.salao_id;
+  v_hoje := (now() at time zone coalesce(s.fuso, 'America/Sao_Paulo'))::date;
+  return jsonb_build_object(
+    'ok', true, 'entregador', l.nome, 'casa', s.nome,
+    'telefoneCasa', coalesce(s.whatsapp, s.telefone),
+    'cidade', concat_ws(' - ', nullif(btrim(s.endereco->>'cidade'), ''), nullif(btrim(s.endereco->>'uf'), '')),
+    'caminho', coalesce((select jsonb_agg(jsonb_build_object(
+        'id', p.id, 'numero', p.numero, 'nome', p.nome, 'telefone', p.telefone,
+        'endereco', p.endereco, 'bairro', p.bairro, 'total', p.total, 'pagamento', p.pagamento,
+        'troco', p.troco_para, 'observacao', p.observacao, 'saiuEm', p.saiu_em,
+        'local', p.localizacao,
+        'itens', (select coalesce(jsonb_agg(jsonb_build_object('nome', i.nome, 'quantidade', i.quantidade)
+                    order by i.ordem), '[]'::jsonb) from public.pedido_itens i where i.pedido_id = p.id))
+        order by p.saiu_em, p.numero)
+      from public.pedidos p
+     where p.salao_id = l.salao_id and p.status = 'saiu' and p.tipo_entrega = 'entrega' and p.entregador = l.nome), '[]'::jsonb),
+    'hoje', coalesce(public.contas_dos_entregadores(l.salao_id, v_hoje, v_hoje, l.nome)->0, jsonb_build_object(
+        'entregador', l.nome, 'entregas', 0, 'dinheiro', 0, 'ganha', 0, 'saldo', 0)),
+    'entregues', coalesce((select jsonb_agg(jsonb_build_object('numero', p.numero, 'bairro', p.bairro,
+        'total', p.total, 'pagamento', p.pagamento, 'entregueEm', p.entregue_em) order by p.entregue_em desc)
+      from public.pedidos p
+     where p.salao_id = l.salao_id and p.status = 'entregue' and p.tipo_entrega = 'entrega' and p.entregador = l.nome
+       and (p.entregue_em at time zone coalesce(s.fuso, 'America/Sao_Paulo'))::date = v_hoje), '[]'::jsonb));
+end $$;
+revoke all on function public.entregas_do_entregador(uuid) from public;
+grant execute on function public.entregas_do_entregador(uuid) to anon, authenticated;
 create or replace function public.tg_taxa_antes_de_aceitar()
 returns trigger language plpgsql security definer set search_path = public as $$
 begin

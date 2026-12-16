@@ -155,11 +155,11 @@ function cartao(p){
     <ul class="ps-itens">${itens}</ul>
     ${p.observacao ? `<p class="ps-obs"><b>Obs.:</b> ${escapar(p.observacao)}</p>` : ''}
     <div class="ps-linha">
-      <span>${comoRecebe(p)}</span><span class="ps-ponto" aria-hidden="true">·</span><span>${pagamento(p)}</span>
+      <span>${comoRecebe(p)}${mapaDoPedido(p) && p.entrega === 'entrega'
+        ? ` <a class="ps-mapa" href="${mapaDoPedido(p)}" target="_blank" rel="noopener">Ver no mapa</a>` : ''}</span><span class="ps-ponto" aria-hidden="true">·</span><span>${pagamento(p)}</span>
       <b class="ps-total">${real(Number(p.total))}${p.taxaACombinar ? ' <small>+ taxa</small>' : ''}</b>
     </div>
-    ${p.taxaACombinar ? `<p class="ps-fora">Bairro fora da lista: ao aceitar, você diz a taxa de entrega.${
-      mapaDoPedido(p) ? ` <a href="${mapaDoPedido(p)}" target="_blank" rel="noopener">Ver no mapa</a>` : ''}</p>` : ''}
+    ${p.taxaACombinar ? '<p class="ps-fora">Bairro fora da lista: ao aceitar, você diz a taxa de entrega.</p>' : ''}
     <div class="ps-acoes">
       ${passo ? `<button type="button" class="ps-btn ps-btn-p ps-passo" ${mexendo ? 'disabled' : ''}
         onclick="PS.mudar('${p.id}', '${passo[0]}')">${mexendo ? 'Um momento…' : passo[1]}</button>` : ''}

@@ -200,7 +200,7 @@ const cardS = p.locator(`#psLista .ps-card[data-pedido="${ped.id}"]`);
 const tCard = limpo(await cardS.textContent().catch(() => ''));
 verdade('o cartão diz "Taxa a combinar" e o total "R$ 25,00 + taxa"', /Taxa a combinar/.test(tCard) && /R\$ 25,00 \+ taxa/.test(tCard), tCard);
 verdade('e explica: ao aceitar, você diz a taxa', /Bairro fora da lista: ao aceitar, você diz a taxa de entrega\./.test(tCard));
-igual('o "Ver no mapa" do cartão abre onde o cliente está', await cardS.locator('.ps-fora a').getAttribute('href').catch(() => ''),
+igual('o "Ver no mapa" do cartão abre onde o cliente está', await cardS.locator('.ps-mapa').getAttribute('href').catch(() => ''),
   'https://www.google.com/maps?q=-23.561414,-46.655881');
 await p.evaluate(id => imprimirPedido(id), ped.id);
 await p.waitForTimeout(200);

@@ -2425,7 +2425,7 @@ function ligarViradaDoDia(){
 
    Sobe a cada correção publicada. É o mesmo número do `sw.js`, e é de
    propósito: se os dois discordassem, o carimbo mentiria. */
-const VERSAO_APP = 'v9.5c451b';
+const VERSAO_APP = 'v9.29181c';
 
 function recarregarDeVerdade(){
   /* Recarregar com F5 pode devolver a mesma página do cache. Isto derruba o
@@ -12704,6 +12704,20 @@ function pintarSalao(){
       </div>
       <p class="secao-sub" id="explicaModulos" style="margin-top:10px"></p>
 
+      <!-- A LOCALIZACAO DO CLIENTE NA ENTREGA (97). So restaurante: o link
+           pede a localizacao em toda entrega, exige, ou so no bairro fora da
+           lista. Vale no Salvar, como a comanda logo abaixo.
+           (Sem crase e sem acento: comentario dentro de template literal.) -->
+      ${sl.tipo === 'restaurante' ? `<div id="blocoLocalizacao">
+      <div class="linha-fina" style="margin:18px 0"></div>
+      <h3 class="secao">Localização do cliente na entrega</h3>
+      <p class="secao-sub">No pedido de entrega pelo link, o cliente toca em "Usar minha localização"
+        e você vê no mapa onde ele está. O entregador também, direto no Google Maps ou no Waze.</p>
+      <div class="regua" id="reguaLocalizacao" role="group" aria-label="Localização do cliente na entrega"
+           style="justify-content:flex-start"></div>
+      <p class="secao-sub" id="explicaLocalizacao" style="margin-top:9px"></p>
+      </div>` : ''}
+
       <!-- COMO O SALAO TRABALHA. Vem antes das regras da agenda de proposito:
            e a pergunta mais larga das tres, e a resposta muda o menu inteiro.
            (Sem crase e sem acento: comentario dentro de template literal.) -->
@@ -13706,6 +13720,7 @@ function pintarSalao(){
   pintarFuncionamento();
   pintarPagamentosEditor();
   pintarComanda();
+  pintarLocalizacao();
   pintarConfirma();
   pintarSenha();
   pintarTetoOnline();
@@ -17519,6 +17534,39 @@ function pintarComanda(){
 
 function escolherComanda(v){ comandaEscolhida = !!v; pintarComanda(); }
 
+/* A LOCALIZAÇÃO DO CLIENTE NA ENTREGA (97), em Meu negócio → Dados. "No
+   pedido é bom sempre confirmar a localização, em todos os pedidos,
+   configurável." Fica numa variável até o Salvar, como a comanda. */
+const LOCALIZACAO_OPCOES = [
+  ['pedir', 'Pedir em toda entrega'],
+  ['exigir', 'Obrigatória em toda entrega'],
+  ['fora', 'Só bairro fora da lista'],
+];
+const TXT_LOCALIZACAO = {
+  pedir: 'Todo pedido de entrega mostra o botão <b>Usar minha localização</b>. O cliente pode pular, e aí vale o endereço escrito.',
+  exigir: 'O pedido de entrega pelo link só vai com a localização. Quem não liberar a localização no celular não consegue pedir entrega, só retirar. O pedido do balcão não precisa.',
+  fora: 'O link só pede a localização quando o bairro do cliente não está na sua lista de entrega.',
+};
+let localEscolhida = null, localDoSalao = null;
+function pintarLocalizacao(){
+  const alvo = document.getElementById('reguaLocalizacao');
+  if(!alvo) return;
+  if(localEscolhida === null || localDoSalao !== salaoAtual){
+    localEscolhida = cfgPedidosDoSalao().localizacao;
+    localDoSalao = salaoAtual;
+  }
+  alvo.innerHTML = LOCALIZACAO_OPCOES.map(([v, rot]) => `<button type="button" class="${v === localEscolhida ? 'on' : ''}"
+      aria-pressed="${v === localEscolhida}" data-v="${v}" onclick="escolherLocalizacao(this.dataset.v)">${escapar(rot)}</button>`).join('');
+  const ex = document.getElementById('explicaLocalizacao');
+  if(ex) ex.innerHTML = TXT_LOCALIZACAO[localEscolhida] || '';
+}
+function escolherLocalizacao(v){
+  if(!TXT_LOCALIZACAO[v]) return;
+  localEscolhida = v;
+  localDoSalao = salaoAtual;
+  pintarLocalizacao();
+}
+
 /* ═══════════════════════════════════════════════════════════════════════════
    SUA CONTA — O E-MAIL COM QUE VOCÊ ENTRA, E A SENHA
 
@@ -18557,8 +18605,11 @@ function salvarCadastroSalao(){
     tetoOnlineRajada: aparar(v('cTetoRajada'),  1, 100, 10),
     /* 83: o tipo do estabelecimento mora em `pedidos`, junto do resto que o
        link lê pelo pedidos_da_casa(). Sem o campo na tela, fica o que estava. */
-    ...(document.getElementById('cSegmento') ? { pedidos: Object.assign({}, (sl.cfg || {}).pedidos || {},
-        { segmento: v('cSegmento') || 'restaurante' }) } : {}),
+    ...(document.getElementById('cSegmento') || document.getElementById('reguaLocalizacao')
+      ? { pedidos: Object.assign({}, (sl.cfg || {}).pedidos || {},
+          document.getElementById('cSegmento') ? { segmento: v('cSegmento') || 'restaurante' } : {},
+          // 97: a localização do cliente na entrega (a régua desta tela).
+          document.getElementById('reguaLocalizacao') && localEscolhida ? { localizacao: localEscolhida } : {}) } : {}),
   });
   if(window.Funcionamento)
     levarHorarioParaEquipe(funcAntes, Funcionamento.normalizar(sl.cfg.funcionamento));
@@ -25836,6 +25887,8 @@ function cfgPedidosDoSalao(){
     aniversario: p.aniversario !== false,
     // 97: cliente de bairro fora da lista pode pedir, com a taxa a combinar. Ligado por padrão.
     foraDaLista: p.foraDaLista !== false,
+    // 97: a localização do cliente na entrega (Meu negócio): pedir (padrão), exigir ou só fora da lista.
+    localizacao: ['fora', 'pedir', 'exigir'].includes(p.localizacao) ? p.localizacao : 'pedir',
   };
 }
 /* ── O PIX ONLINE (81) ─────────────────────────────────────────────────
