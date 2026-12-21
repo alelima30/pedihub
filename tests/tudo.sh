@@ -162,6 +162,7 @@ rodar "bairro fora da lista: a taxa a combinar" node "$AQUI/taxa-a-combinar-tela
 rodar "a localização do cliente em toda entrega" node "$AQUI/localizacao-tela.test.mjs"
 rodar "o brinde do combo já vem marcado" node "$AQUI/brinde-combo-tela.test.mjs"
 rodar "a faixa de promoções anda sozinha" node "$AQUI/promo-faixa-anda-tela.test.mjs"
+rodar "a chave Pix no pedido"        node "$AQUI/pix-chave-pedido-tela.test.mjs"
 rodar "passo a passo do restaurante" node "$AQUI/passo-a-passo-tela.test.mjs"
 rodar "passo a passo do restaurante, na nuvem" node "$AQUI/passo-a-passo-nuvem.test.mjs"
 rodar "suporte por chamado: painel, sino e admin" node "$AQUI/chamados-tela.test.mjs"

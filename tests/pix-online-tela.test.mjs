@@ -117,7 +117,8 @@ await pd.evaluate(() => fecharModal());
 
 /* ══════════════════════════════════════════════════════════════════════════ */
 secao('2. No link: o Pix online e o QR');
-const ctxC = await nav.newContext({ viewport:{ width:412, height:915 }, isMobile:true, hasTouch:true });
+const ctxC = await nav.newContext({ viewport:{ width:412, height:915 }, isMobile:true, hasTouch:true,
+  permissions:['clipboard-read', 'clipboard-write'] });
 const c = await ctxC.newPage();
 c.on('pageerror', e => erros.push('link: ' + e.message));
 await c.goto(BASE + '/cardapio.html?salao=' + SLUG);
@@ -143,6 +144,12 @@ const caixa = await c.evaluate(() => {
 });
 verdade('aparece "Pague o Pix", com o valor e a imagem do QR', /Pague o Pix/.test(caixa.texto) && /R\$ 35,00/.test(caixa.texto) && caixa.img, caixa.texto);
 verdade('o copia-e-cola do Mercado Pago', /^00020126/.test(caixa.codigo), caixa.codigo);
+/* Havia duas copiarPix (a do copia e cola e a da chave do restaurante): a de
+   baixo apagava esta, e o botão copiava a chave. Agora é o código mesmo. */
+await c.click('#pixCaixa .pix-copiar');
+await c.waitForTimeout(300);
+igual('"Copiar código Pix" copia o copia-e-cola (e não a chave do restaurante)',
+  await c.evaluate(() => navigator.clipboard.readText()), caixa.codigo);
 verdade('e o tempo que falta (29 minutos e pouco)', /vence em 29:\d\d|vence em 30:00/.test(caixa.texto), caixa.texto);
 const token = await c.evaluate(() => pedidoAcomp.token);
 await foto(c, 'pix-1-qr');

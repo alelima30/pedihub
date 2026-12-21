@@ -7300,7 +7300,7 @@ function desenharPedido(){
     <div class="cat">Pagamento</div>
     <div class="pd-ops" id="pdOpsPagamento">${pags.map(v => opcao('pagamento', v, PAGAMENTOS_PEDIDO[v] || v)).join('')}</div>
     ${f.pagamento === 'dinheiro' ? campo('pdTroco', 'Troco para quanto?', 'troco', 'inputmode="decimal" placeholder="Deixe em branco se não precisar"') : ''}
-    ${f.pagamento === 'pix' ? `<p class="pista">${Casa('o')} passa a chave Pix quando confirmar.</p>` : ''}
+    ${f.pagamento === 'pix' ? pixNoPedido() : ''}
     ${f.pagamento === 'pix_online' ? '<p class="pista">Na próxima tela aparece o Pix para pagar. Pagou, o pedido vai direto para a cozinha.</p>' : ''}
 
     <div class="campo" style="margin-top:14px">
@@ -7316,6 +7316,8 @@ function desenharPedido(){
     ${pedidoErro ? `<div class="recado erro" id="pdErro" role="alert">${escapar(pedidoErro)}</div>` : ''}`;
   const pn = document.getElementById('pdNasc');
   if(pn && window.Documento) Documento.dataDigitavel(pn);
+  // O ícone da chave Pix: tocar em Pix redesenha só aqui, sem passar pelo irPara().
+  if(window.aplicarIcones) aplicarIcones(alvo);
   /* A Entrega já veio marcada (a casa só entrega, ou o cliente voltou): o
      link pede a localização ao abrir, uma vez, como se tivesse tocado nela. */
   if(f.entrega === 'entrega' && localEmTodaEntrega() && pedidosAbertos() && !f.local && !f.localBuscando && !f.localPerguntou){
@@ -7592,6 +7594,7 @@ function desenharAcompanhar(){
                     + ' (' + escapar(d.tempo) + ')'
                   : 'Previsão: ' + escapar(d.tempo)) + '.</small>' : ''}</span>
         </li>`).join('')}</ol>`}
+    ${pixDoAcompanhar(d, zap)}
     <div class="pd-bloco">
       ${(d.itens || []).map(i => `<div class="pd-linha"><span>${i.quantidade}× ${itemDoAcompanhar(i)}${
         i.observacao ? `<small>${escapar(i.observacao)}</small>` : ''}</span>
@@ -7614,6 +7617,8 @@ function desenharAcompanhar(){
     ${zapUrl ? `<a class="link" href="${zapUrl}" target="_blank" rel="noopener">Falar com ${casa('o')} no WhatsApp</a>` : ''}
     ${d.status === 'recebido' ? `<p style="margin-top:14px">
         <button class="link" style="color:var(--erro)" onclick="cancelarPedidoDaCliente()">Cancelar este pedido</button></p>` : ''}`;
+  // O pedido chega do banco depois do irPara(): os ícones (o Pix, o WhatsApp) entram aqui.
+  if(window.aplicarIcones) aplicarIcones(alvo);
 }
 
 /* ── A AVALIAÇÃO DO PEDIDO (80) ──────────────────────────────────────────
@@ -9352,21 +9357,64 @@ async function instalarSalao(){
 
 /* Para colar no Chrome, quando o navegador de dentro do WhatsApp não deixa
    abrir fora. */
-/* A chave Pix do restaurante, com o botão de copiar: na janela de Pagamentos e
-   quando a cliente escolhe Pix ao marcar. Sem chave cadastrada, nada. */
+/* A chave Pix do restaurante, com o botão de copiar: na janela de Pagamentos,
+   quando a cliente escolhe Pix ao marcar, e no pedido (pixNoPedido). Sem
+   chave cadastrada, nada.
+   ⚠ O COPIAR DA CHAVE É copiarChavePix, E NÃO copiarPix. Os dois tinham o
+   mesmo nome: a função de baixo apagava a de cima, e o "Copiar código Pix"
+   do Pix online copiava a chave do restaurante no lugar do copia e cola. */
 function linhaDaChavePix(pag){
   if(!pag || !pag.pix || !(pag.formas || []).includes('pix')) return '';
+  return caixaDaChavePix(pag.pix);
+}
+function caixaDaChavePix(chave){
   return `<div class="folha-lista folha-pix"><div class="folha-item">
       <span class="folha-item-ic" data-ico="pix"></span>
-      <span class="folha-item-txt"><b>Chave Pix</b><span>${escapar(pag.pix)}</span></span>
-      <button type="button" class="folha-item-acao folha-copiar" onclick="copiarPix(this)">Copiar</button>
+      <span class="folha-item-txt"><b>Chave Pix</b><span>${escapar(chave)}</span></span>
+      <button type="button" class="folha-item-acao folha-copiar" data-chave="${escapar(chave)}"
+              onclick="copiarChavePix(this)">Copiar</button>
     </div></div>`;
 }
-async function copiarPix(bt){
-  const chave = (pagamentosDoSalao() || {}).pix || '';
+async function copiarChavePix(bt){
+  const chave = (bt && bt.dataset.chave) || '';
   if(!chave) return;
-  try{ await navigator.clipboard.writeText(chave); bt.textContent = 'Copiada'; }
-  catch(e){ prompt('Copie a chave Pix:', chave); }
+  try{
+    await navigator.clipboard.writeText(chave);
+    bt.textContent = 'Copiada';
+    setTimeout(() => { if(bt.isConnected) bt.textContent = 'Copiar'; }, 2500);
+  }catch(e){ prompt('Copie a chave Pix:', chave); }
+}
+
+/* ── A CHAVE PIX NO PEDIDO ──────────────────────────────────────────────
+   "Já na hora do pedido de confirmar aparecer o número do Pix para copiar."
+   O cliente escolheu Pix (o de sempre, não o online): a chave do restaurante
+   aparece logo embaixo, com o Copiar; e de novo na tela do pedido, depois de
+   confirmar, com o valor e o botão do comprovante no WhatsApp. Sem chave
+   cadastrada, fica o aviso de antes. Com a taxa de entrega a combinar, o
+   total ainda não fechou: o cliente espera a taxa antes de pagar. */
+function pixNoPedido(){
+  const pag = pagamentosDoSalao();
+  if(!pag || !pag.pix) return `<p class="pista">${Casa('o')} passa a chave Pix quando confirmar.</p>`;
+  return caixaDaChavePix(pag.pix) + `<p class="pista">${taxaACombinar()
+    ? 'A taxa de entrega ainda vai ser combinada: pague depois que ' + casa('o') + ' disser o valor.'
+    : 'Copie a chave e pague o total no app do seu banco. Ela aparece de novo depois de confirmar o pedido.'}</p>`;
+}
+function pixDoAcompanhar(d, zap){
+  if(!d || d.pixOnline || d.pagamento !== 'pix' || d.pagoEm) return '';
+  if(!['recebido', 'em_preparo', 'saiu', 'pronto'].includes(d.status)) return '';
+  const pag = pagamentosDoSalao();
+  if(!pag || !pag.pix) return '';
+  const valor = real(Number(d.total)) + (d.taxaACombinar ? ' + taxa' : '');
+  const msg = 'Olá! Paguei o Pix do pedido #' + d.numero + ' (' + real(Number(d.total)) + '). Segue o comprovante.';
+  const numero = zap ? (zap.length > 11 ? zap : '55' + zap) : '';
+  return `<div class="sinal-pagar pix-pedido">
+    <div class="sinal-valor"><span>Pague pelo Pix</span><b>${valor}</b></div>
+    ${caixaDaChavePix(pag.pix)}
+    ${d.taxaACombinar ? `<p class="sinal-prazo">A taxa de entrega ainda vai ser combinada. Pague quando o valor dela aparecer aqui.</p>` : ''}
+    ${numero ? `<a class="bp sinal-zap" target="_blank" rel="noopener"
+       href="https://wa.me/${numero}?text=${encodeURIComponent(msg)}"><span data-ico="whatsapp"></span>Enviar
+       o comprovante pelo WhatsApp</a>` : ''}
+  </div>`;
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════
