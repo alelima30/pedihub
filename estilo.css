@@ -5711,6 +5711,14 @@ label.pedido-chave{ font-weight:600 }
 }
 .pr-txt .preco-promo, .pr-txt .preco-promo s{ display:inline }
 .prod-promo{ display:flex; align-items:center; gap:8px; margin:8px 0 0; font-size:12.5px; color:var(--txt2) }
+/* O brinde do combo: o selo "+ BRINDE" é o mesmo vermelho da promoção, e a
+   linha embaixo do nome diz o que vem junto ("Brinde: Fanta Laranja 2L"). */
+.brinde-linha{ display:block; margin:2px 0 1px; font-size:11.5px; font-weight:750; line-height:1.3;
+  color:var(--promo-txt); overflow-wrap:anywhere }
+.prod-promo{ flex-wrap:wrap }
+.prod-promo .brinde-linha{ margin:0; font-size:13px }
+.pr-txt .brinde-linha{ display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden;
+  font-size:11px; line-height:1.25 }
 .promo-faixa{
   margin:14px 0 8px; padding:12px 0 2px; border-radius:var(--r, 14px);
   background:linear-gradient(135deg, var(--promo-soft), rgba(249,115,22,.08));

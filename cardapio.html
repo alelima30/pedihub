@@ -5888,7 +5888,7 @@ function desenharPromoNaCapa(){
           ${semFoto ? seloPromo(p) : `<span class="pr-foto"${p.foto ? ` style="--pr-foto:url('${escapar(p.foto)}')"` : ''}>
             ${p.foto ? '' : '<span data-ico="presente"></span>'}${seloPromo(p)}</span>`}
           <div class="pr-pe">
-            <span class="pr-txt"><b>${seloNumero(p)}${escapar(p.nome)}</b><span>${precoDoProduto(p)}</span></span>
+            <span class="pr-txt"><b>${seloNumero(p)}${escapar(p.nome)}</b>${linhaDoBrinde(p, 'curta')}<span>${precoDoProduto(p)}</span></span>
             <button class="pr-add${n ? ' tem' : ''}" onclick="mudarNoCarrinho('${p.id}', 1)"
                     aria-label="Adicionar ${escapar(p.nome)} ao pedido">
               <span data-ico="carrinho"></span>${n ? `<span class="pr-n">${n}</span>` : ''}</button>
@@ -5949,7 +5949,7 @@ function desenharLojaNaCapa(){
           ${p.foto ? '' : '<span data-ico="presente"></span>'}${seloPromo(p)}</span>
         <div class="pr-pe">
           <span class="pr-txt">
-            <b>${seloNumero(p)}${escapar(p.nome)}</b>
+            <b>${seloNumero(p)}${escapar(p.nome)}</b>${linhaDoBrinde(p, 'curta')}
             <span>${p.preco == null ? 'sob consulta' : precoDoProduto(p)}</span>
           </span>
           <button class="pr-add${n ? ' tem' : ''}"
@@ -6116,7 +6116,7 @@ function botaoDoProduto(p, n){
 }
 function precoDoProduto(p){
   if(p.preco == null) return '<span style="color:var(--txt2);font-weight:600">sob consulta</span>';
-  return emPromocao(p)
+  return temPrecoPromo(p)
     ? `<span class="preco-promo"><s>${real(Number(p.precoCheio))}</s> <b>${real(Number(p.preco))}</b></span>`
     : real(Number(p.preco));
 }
@@ -6144,8 +6144,8 @@ function desenharProduto(){
          role="img" aria-label="${escapar(p.nome)}">${p.foto ? '' : '<span data-ico="presente"></span>'}</div>`}
     <div class="prod-corpo">
       ${cat ? `<span class="prod-cat">${escapar(cat)}</span>` : ''}
-      ${emPromocao(p) ? `<div class="prod-promo">${seloPromo(p)}${p.promoAte
-          ? `<span>até ${escapar(String(p.promoAte).slice(8, 10) + '/' + String(p.promoAte).slice(5, 7))}</span>` : ''}</div>` : ''}
+      ${emPromocao(p) ? `<div class="prod-promo">${seloPromo(p)}${temPrecoPromo(p) && p.promoAte
+          ? `<span>até ${escapar(String(p.promoAte).slice(8, 10) + '/' + String(p.promoAte).slice(5, 7))}</span>` : ''}${linhaDoBrinde(p, 'so')}</div>` : ''}
       <h2 class="prod-nome">${seloNumero(p)}${escapar(p.nome)}</h2>
       ${p.marca ? `<div class="prod-marca">${escapar(p.marca)}</div>` : ''}
       <div class="prod-preco">${precoDoProduto(p)}</div>
@@ -6240,6 +6240,7 @@ function desenharLoja(){
           ${p.foto ? '' : '<span data-ico="presente"></span>'}${seloPromo(p)}</span>
         <div class="loja-corpo">
           <b class="loja-nome">${seloNumero(p)}${escapar(p.nome)}</b>
+          ${linhaDoBrinde(p)}
           ${p.marca ? `<span class="loja-marca">${escapar(p.marca)}</span>` : ''}
           ${p.descricao ? `<span class="loja-desc">${escapar(p.descricao)}</span>` : ''}
           <b class="loja-preco">${preco(p)}</b>
@@ -6257,11 +6258,12 @@ function desenharLoja(){
                   display:flex;align-items:center;justify-content:center">
         <img src="${escapar(p.foto)}" alt="" loading="lazy"
                         style="width:100%;height:100%;object-fit:cover">
-        ${emPromocao(p) ? '<span class="selo-promo selo-mini">PROMO</span>' : ''}
+        ${emPromocao(p) ? `<span class="selo-promo selo-mini">${seloCurto(p)}</span>` : ''}
       </div>` : ''}
       <div style="flex:1;min-width:0">
         <div class="rot" style="margin:0;overflow-wrap:anywhere">${seloNumero(p)}${escapar(p.nome)}${
-          !p.foto && emPromocao(p) ? ' <span class="selo-promo selo-linha">PROMO</span>' : ''}</div>
+          !p.foto && emPromocao(p) ? ` <span class="selo-promo selo-linha">${seloCurto(p)}</span>` : ''}</div>
+        ${linhaDoBrinde(p)}
         ${p.marca ? `<div style="font-size:12.5px;color:var(--txt3);overflow-wrap:anywhere">${escapar(p.marca)}</div>` : ''}
         ${p.descricao ? `<p style="font-size:13px;color:var(--txt2);margin:5px 0 0;overflow-wrap:anywhere">
             ${escapar(p.descricao)}</p>` : ''}
@@ -6648,7 +6650,35 @@ function aplicarPromocoes(){
     }
   }
 }
-const emPromocao = p => !!(p && p.precoCheio != null && Number(p.precoCheio) > Number(p.preco));
+const temPrecoPromo = p => !!(p && p.precoCheio != null && Number(p.precoCheio) > Number(p.preco));
+/* ── O BRINDE DO COMBO ─────────────────────────────────────────────────────
+   "Os combos com brinde não dá pra aparecer na entrada com as promoções?"
+   O item com um grupo chamado Brinde, obrigatório, com uma opção só e de
+   graça (no Paiva, todo combo leva uma Fanta Laranja 2L), conta como
+   promoção para o cliente mesmo sem preço riscado: entra na faixa da
+   entrada, no "Promoções" do cardápio, e o selo diz "+ BRINDE" ao lado do
+   nome ("COMBO 3 + BRINDE"), com a linha "Brinde: Fanta Laranja 2L".
+   Nada no banco: sai das opções do item, para qualquer restaurante. O preço
+   riscado e o −% continuam só para quem tem preço de promoção. */
+function brindeDoItem(p){
+  if(!p) return '';
+  for(const g of gruposDoItem(p.id)){
+    if(!semAcento(g && g.nome).trim().startsWith('brinde') || !(Number(g.min) >= 1)) continue;
+    const ativas = (g.opcoes || []).filter(o => o && o.ativo !== false);
+    if(ativas.length === 1 && !(Number(ativas[0].preco) > 0)) return String(ativas[0].nome || '').trim();
+  }
+  return '';
+}
+const emPromocao = p => temPrecoPromo(p) || !!brindeDoItem(p);
+const seloCurto = p => temPrecoPromo(p) ? 'PROMO' : '+ BRINDE';
+/* No cartão estreito da faixa (curta), "+ Fanta Laranja 2L" cabe numa linha
+   e lê junto com o selo; ao lado do selo, na tela do item (so), só o nome. */
+function linhaDoBrinde(p, forma){
+  const b = brindeDoItem(p);
+  if(!b) return '';
+  const antes = forma === 'curta' ? '+ ' : forma === 'so' ? '' : 'Brinde: ';
+  return `<small class="brinde-linha">${antes}${escapar(b)}</small>`;
+}
 
 /* ═══════════════════════════════════════════════════════════════════════════
    O CARDÁPIO EM LISTA, O NÚMERO DE CADA ITEM E A FILEIRA PRESA (82)
@@ -6692,18 +6722,19 @@ function cartaoLista(p){
   return `<div class="lista-item abre-produto${n ? ' tem' : ''}" onclick="abrirProduto('${p.id}', event)">
       ${num != null ? `<span class="lista-num">${String(num).padStart(2, '0')}</span>` : ''}
       <div class="lista-txt">
-        <b class="lista-nome">${escapar(p.nome)}${emPromocao(p) ? ' <span class="selo-promo selo-linha">PROMO</span>' : ''}</b>
+        <b class="lista-nome">${escapar(p.nome)}${emPromocao(p) ? ` <span class="selo-promo selo-linha">${seloCurto(p)}</span>` : ''}</b>
+        ${linhaDoBrinde(p)}
         ${p.descricao ? `<span class="lista-desc">${escapar(p.descricao)}</span>` : ''}
       </div>
       <div class="lista-dir">
         <span class="lista-preco">${p.preco == null ? 'sob consulta'
-          : emPromocao(p) ? `<s>${real(Number(p.precoCheio))}</s>${real(Number(p.preco))}` : real(Number(p.preco))}</span>
+          : temPrecoPromo(p) ? `<s>${real(Number(p.precoCheio))}</s>${real(Number(p.preco))}` : real(Number(p.preco))}</span>
         ${botaoDoProduto(p, n)}
       </div>
     </div>`;
 }
 function seloPromo(p){
-  if(!emPromocao(p)) return '';
+  if(!temPrecoPromo(p)) return brindeDoItem(p) ? '<span class="selo-promo selo-brinde">+ BRINDE</span>' : '';
   const pct = Math.round((1 - Number(p.preco) / Number(p.precoCheio)) * 100);
   return `<span class="selo-promo">PROMOÇÃO${pct >= 1 ? ` <i>−${pct}%</i>` : ''}</span>`;
 }

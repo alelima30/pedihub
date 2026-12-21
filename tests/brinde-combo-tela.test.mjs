@@ -10,6 +10,11 @@
    link e no Novo pedido do painel; e ele sai escrito no pedido. O COMBO 8 tem
    também "Escolha os 2 lanches" (pode repetir), que o cliente escolhe.
    Um grupo obrigatório com DUAS opções (o tamanho da batata) continua vazio.
+
+   E o combo com brinde é promoção para o cliente: entra na faixa 🔥 PROMOÇÃO
+   da entrada e no "Promoções" do cardápio, com o selo "+ BRINDE" e a linha
+   do que vem junto, sem preço riscado. Não entra: o grupo de uma opção só
+   que não se chama Brinde (o sabor do suco) e o "brinde" que se paga.
    =========================================================================== */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -57,6 +62,8 @@ const produto = async (nome, preco, categoria) => (await dono.inserir('produtos'
 const combo3 = await produto('COMBO 3', 75, 'Combos');
 const combo8 = await produto('COMBO 8', 80, 'Combos');
 const batata = await produto('BATATA-FRITA', 35, 'Porções');
+const suco = await produto('SUCO', 9, 'Bebidas');
+const combo9 = await produto('COMBO 9', 60, 'Combos');
 const op = (n, p) => ({ nome: n, preco: String(p) });
 const brinde = { nome:'Brinde', min:1, max:1, regra:'soma', contaGratis:false, opcoes:[op('Fanta Laranja 2L', 0)] };
 await dono.chamar('salvar_opcoes_do_produto', { p_produto: combo3, p_gratis_total: null, p_grupos: [brinde] });
@@ -65,7 +72,11 @@ await dono.chamar('salvar_opcoes_do_produto', { p_produto: combo8, p_gratis_tota
     opcoes:[op('X-Burguer', 0), op('X-Egg', 0), op('X-Salada', 0), op('X-Milho', 0)] }, brinde] });
 await dono.chamar('salvar_opcoes_do_produto', { p_produto: batata, p_gratis_total: null, p_grupos: [
   { nome:'Tamanho', min:1, max:1, regra:'soma', contaGratis:false, opcoes:[op('Média', 0), op('Grande', 10)] }] });
-ok('COMBO 3 (só o brinde), COMBO 8 (2 lanches + brinde) e a batata (média ou grande)');
+await dono.chamar('salvar_opcoes_do_produto', { p_produto: suco, p_gratis_total: null, p_grupos: [
+  { nome:'Sabor', min:1, max:1, regra:'soma', contaGratis:false, opcoes:[op('Laranja', 0)] }] });
+await dono.chamar('salvar_opcoes_do_produto', { p_produto: combo9, p_gratis_total: null, p_grupos: [
+  { nome:'Brinde', min:1, max:1, regra:'soma', contaGratis:false, opcoes:[op('Coca 2L', 5)] }] });
+ok('COMBO 3 (só o brinde), COMBO 8 (2 lanches + brinde), a batata (média ou grande), o suco e o COMBO 9');
 
 const nav = await chromium.launch({ executablePath: CHROMIUM });
 const erros = [];
@@ -114,6 +125,32 @@ await c.evaluate(id => mudarNoCarrinho(id, 1), batata);
 await c.waitForSelector('#folhaOpcoesCorpo');
 igual('a batata (duas opções): nada vem marcado, o cliente escolhe', await marcadas(), []);
 await c.evaluate(() => fecharFolha());
+
+/* ── 1b. A ENTRADA ─────────────────────────────────────────────────────── */
+secao('1b. O combo com brinde aparece nas promoções');
+const e = await (await nav.newContext({ viewport:{ width:390, height:844 }, isMobile:true, hasTouch:true })).newPage();
+e.on('pageerror', x => erros.push('entrada: ' + x.message));
+await e.goto(BASE + '/cardapio.html?salao=' + SLUG);
+await e.waitForFunction(() => document.querySelectorAll('#capaPromo .promo-cartao').length > 0, null, { timeout: 20000 });
+const faixa = await e.$$eval('#capaPromo .promo-cartao', l => l.map(x => x.innerText.replace(/[\s\u00a0]+/g, ' ').trim()));
+igual('na faixa da entrada, só os dois combos com brinde', faixa,
+  ['+ BRINDE COMBO 3 + Fanta Laranja 2L R$ 75,00', '+ BRINDE COMBO 8 + Fanta Laranja 2L R$ 80,00']);
+igual('sem preço riscado (o preço é o mesmo)', await e.$$eval('#capaPromo s', l => l.length), 0);
+if(SAIDA){ await e.evaluate(() => { const r = document.getElementById('capaPromo').getBoundingClientRect(); scrollBy(0, r.top - 80); });
+  await e.waitForTimeout(400); await e.screenshot({ path: path.join(SAIDA, 'brinde-combo-entrada.png') }); }
+await e.click('#capaPromo .promo-tit .link');
+await e.waitForSelector('#lojaCats .loja-cat.on');
+igual('"Ver todas" abre o cardápio no Promoções', limpo(await e.textContent('#lojaCats .loja-cat.on')), '🔥 Promoções');
+const naLoja = await e.$$eval('#listaProdutos .loja-secao[data-k="__promo"] .abre-produto, #listaProdutos > .abre-produto',
+  l => l.map(x => x.innerText.replace(/[\s\u00a0]+/g, ' ').trim()));
+igual('a seção Promoções tem os dois combos, com "Brinde: Fanta Laranja 2L"',
+  naLoja.map(t => t.replace(/ R\$.*/, '')), ['COMBO 3 + BRINDE Brinde: Fanta Laranja 2L', 'COMBO 8 + BRINDE Brinde: Fanta Laranja 2L']);
+await e.evaluate(id => abrirProduto(id), combo3);
+await e.waitForSelector('#produtoAberto .prod-promo');
+igual('a tela do item: o selo e o que vem junto', limpo(await e.innerText('#produtoAberto .prod-promo')), '+ BRINDE Fanta Laranja 2L');
+igual('o suco (Sabor, uma opção só) e o COMBO 9 (brinde pago) ficam fora',
+  await e.evaluate(([a, b]) => [a, b].map(id => emPromocao(produtosDaLoja().find(p => p.id === id))), [suco, combo9]), [false, false]);
+await e.close();
 
 /* ── 2. O PEDIDO ───────────────────────────────────────────────────────── */
 secao('2. O pedido sai com o brinde escrito');
