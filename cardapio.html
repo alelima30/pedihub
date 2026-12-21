@@ -5876,7 +5876,11 @@ function desenharPromoNaCapa(){
   const alvo = document.getElementById('capaPromo');
   if(!alvo) return;
   const lista = produtosDaLoja().filter(emPromocao);
-  if(!lista.length || !lojaTemSaida()){ alvo.innerHTML = ''; return; }
+  if(!lista.length || !lojaTemSaida()){ alvo.innerHTML = ''; pararFaixaPromo(); return; }
+  // A capa se redesenha (o + no carrinho, a resposta do banco): a faixa
+  // continua de onde estava, e não volta para o primeiro cartão.
+  const antes = promoTrilho();
+  const onde = antes ? antes.scrollLeft : 0;
   alvo.innerHTML = `
     <div class="promo-faixa">
       <div class="promo-tit"><span>🔥 PROMOÇÃO</span>
@@ -5897,6 +5901,49 @@ function desenharPromoNaCapa(){
       }).join('')}</div>
     </div>`;
   if(window.aplicarIcones) aplicarIcones(alvo);
+  const t = promoTrilho();
+  if(t){
+    if(onde) t.scrollLeft = onde;
+    const parar = () => { promoParadoAte = Date.now() + PROMO_PAUSA_MS; };
+    t.addEventListener('pointerdown', parar, { passive: true });
+    t.addEventListener('touchstart', parar, { passive: true });
+    t.addEventListener('wheel', parar, { passive: true });
+    t.addEventListener('pointerenter', e => { if(e.pointerType === 'mouse') promoParadoAte = Infinity; });
+    t.addEventListener('pointerleave', e => { if(e.pointerType === 'mouse') promoParadoAte = Date.now() + 1500; });
+  }
+  if(!promoTimer) promoTimer = setInterval(passarFaixaPromo, PROMO_PASSO_MS);
+}
+
+/* ── A FAIXA DE PROMOÇÕES ANDA SOZINHA ─────────────────────────────────────
+   "Quando entrar no link ele consegue ver aparecendo todas as promoções sem
+   precisar abrir o campo promoção... vai passando de um a um." A cada 3 s a
+   faixa passa um cartão; no último, volta ao começo. O "Ver todas" continua.
+   Fica parada:
+     - enquanto o cliente toca ou arrasta a faixa (e volta 6 s depois);
+     - com o mouse em cima dela, no computador;
+     - fora da entrada, e com o celular em segundo plano;
+     - quando tudo já cabe na tela (duas promoções, por exemplo).
+   Com "reduzir movimento" ligado no celular, passa sem a animação. */
+const PROMO_PASSO_MS = 3000, PROMO_PAUSA_MS = 6000;
+let promoTimer = null, promoParadoAte = 0;
+const promoTrilho = () => document.querySelector('#capaPromo .promo-trilho');
+function pararFaixaPromo(){ if(promoTimer){ clearInterval(promoTimer); promoTimer = null; } }
+function passarFaixaPromo(){
+  const t = promoTrilho();
+  if(!t){ pararFaixaPromo(); return; }
+  if(document.hidden || tela !== 'capa' || Date.now() < promoParadoAte) return;
+  const cartoes = [...t.querySelectorAll('.promo-cartao')];
+  const fim = t.scrollWidth - t.clientWidth;
+  if(cartoes.length < 2 || fim <= 4) return;
+  // Onde cada cartão começa, na régua da rolagem (o encaixe põe o cartão
+  // colado na borda; o cliente pode ter arrastado para qualquer lugar).
+  const zero = t.getBoundingClientRect().left + t.clientLeft - t.scrollLeft;
+  const pos = cartoes.map(c => c.getBoundingClientRect().left - zero);
+  let agora = 0;
+  pos.forEach((x, i) => { if(x <= t.scrollLeft + 4) agora = i; });
+  const vai = t.scrollLeft >= fim - 4 ? 0 : Math.min(fim, pos[Math.min(agora + 1, pos.length - 1)]);
+  const calmo = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  t.scrollTo({ left: vai, behavior: calmo ? 'auto' : 'smooth' });
 }
 
 /* O QUE DIZEM OS CLIENTES. Aparece com pelo menos 3 avaliações e média de 4
