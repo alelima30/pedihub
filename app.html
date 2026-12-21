@@ -2425,7 +2425,7 @@ function ligarViradaDoDia(){
 
    Sobe a cada correção publicada. É o mesmo número do `sw.js`, e é de
    propósito: se os dois discordassem, o carimbo mentiria. */
-const VERSAO_APP = 'v9.71575d';
+const VERSAO_APP = 'v9.e125a7';
 
 function recarregarDeVerdade(){
   /* Recarregar com F5 pode devolver a mesma página do cache. Isto derruba o
@@ -25610,7 +25610,8 @@ async function npAdicionar(pid){
     npAvisarQueEntrou(prod.nome);
     return;
   }
-  npEscolha = { pid, grupos, sel: {}, qtd: 1, obs: '' };
+  // O grupo obrigatório de uma opção só (o brinde do combo) já vem marcado.
+  npEscolha = { pid, grupos, sel: Opcoes.deSaida ? Opcoes.deSaida(grupos) : {}, qtd: 1, obs: '' };
   npPintarEscolha();
 }
 
@@ -25697,7 +25698,7 @@ function npPintarEscolha(){
       const aoLado = o => { const c = Opcoes.custoAoLado(e.grupos, e.sel, g, o);
         return c === 0 ? 'grátis' : c ? '+ ' + real(c) : 'grátis'; };
       return `<div class="np-grupo"><div class="np-grupo-t"><b>${escapar(g.nome)}</b>
-        <span>${Number(g.min) ? 'obrigatório' : 'opcional'} · ${um ? 'escolha 1' : 'até ' + g.max}</span>
+        <span>${escapar(Opcoes.regraDoGrupo(g).toLowerCase())}</span>
         ${sel ? `<em>${sel} ${sel === 1 ? 'escolhido' : 'escolhidos'}</em>` : ''}</div>
       <div class="np-ops">${(g.opcoes || []).filter(o => o.ativo !== false).map(o => {
         const q = Opcoes.qtd(e.sel, g, o.id), on = q > 0;

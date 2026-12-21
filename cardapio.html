@@ -5151,7 +5151,8 @@ async function carregarMeusPedidos(){
 }
 
 function abrirEscolhaDeOpcoes(pid){
-  escolhaOpcoes = { pid, sel: {}, qtd: 1 };
+  // O grupo obrigatório de uma opção só (o brinde do combo) já vem marcado.
+  escolhaOpcoes = { pid, sel: window.Opcoes && Opcoes.deSaida ? Opcoes.deSaida(gruposDoItem(pid)) : {}, qtd: 1 };
   abrirFolha('opcoes:' + pid);
 }
 
@@ -5178,9 +5179,7 @@ function corpoDasOpcoes(){
         e.avisoGratis ? ' <b>Chegou ao limite: tire um para escolher outro.</b>' : ''}</span></div>` : ''}
     ${grupos.map(g => {
       const rep = Opcoes.repete(g), n = Opcoes.unidadesNoGrupo(g, e.sel);
-      const regra = Number(g.min) >= 1 ? (Number(g.max) === 1 ? 'Obrigatório · escolha 1'
-                    : `Obrigatório · de ${g.min} a ${g.max}`)
-                  : (Number(g.max) === 1 ? 'Opcional · até 1' : `Opcional · até ${g.max}`);
+      const regra = Opcoes.regraDoGrupo(g);
       const meio = g.regra !== 'soma' && Number(g.max) > 1
         ? ` <small>(${g.regra === 'maior' ? 'vale o preço do mais caro' : 'vale a média dos preços'})</small>` : '';
       return `<div class="op-grupo">

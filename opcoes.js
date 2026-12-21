@@ -98,6 +98,29 @@
     return { preco: Math.round(preco * 100) / 100, texto: partes.join(' · '), ids, falta, gratis: gr };
   }
 
+  /* A escolha com que a folha abre. Grupo OBRIGATÓRIO com uma opção só (o
+     brinde do combo: "Brinde: Fanta Laranja 2L") já vem marcado: não há o
+     que escolher, e assim ele não fica de fora do pedido. O resto, vazio. */
+  function deSaida(grupos){
+    const sel = {};
+    for(const g of grupos || []){
+      const ativas = (g.opcoes || []).filter(o => o.ativo !== false);
+      if(num(g.min) >= 1 && ativas.length === 1)
+        sel[g.id] = Array(repete(g) ? Math.max(1, Math.min(num(g.min), num(g.max))) : 1).fill(ativas[0].id);
+    }
+    return sel;
+  }
+
+  /* O que fica ao lado do nome do grupo. "Incluso" no obrigatório de uma
+     opção só (o brinde, que já vem marcado); "escolha 2" quando o mínimo e o
+     máximo são iguais, e não "de 2 a 2". */
+  function regraDoGrupo(g){
+    const min = num(g.min), max = num(g.max);
+    if(min >= 1 && (g.opcoes || []).filter(o => o.ativo !== false).length === 1) return 'Incluso';
+    if(min >= 1) return min === max || max === 1 ? 'Obrigatório · escolha ' + max : 'Obrigatório · de ' + min + ' a ' + max;
+    return 'Opcional · até ' + max;
+  }
+
   /* Tocar numa opção de um grupo que NÃO repete: marca, desmarca, ou troca
      (grupo de um). Devolve a escolha nova, ou { bloqueado } quando passaria
      dos grátis com uma opção de R$ 0. Cheio (o máximo do grupo), não muda. */
@@ -334,7 +357,7 @@
   }
 
   window.Opcoes = { teto, contaGratis, repete, qtd, unidadesNoGrupo, gratis, calcular,
-                    alternar, somar, parada, grupoCheio, custoAoLado, gruposDaConta, direito,
+                    deSaida, regraDoGrupo, alternar, somar, parada, grupoCheio, custoAoLado, gruposDaConta, direito,
                     separar, linhasDoNome, detalheDoPedido, rotuloDoCusto, tipoDoCusto, contaDoGrupo,
                     contaDoItem, linhasDoPedido, detalheDaEscolha, htmlDoDetalhe };
 })();
