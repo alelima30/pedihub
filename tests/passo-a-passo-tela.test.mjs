@@ -83,13 +83,20 @@ await abrir();
     ['Para receber o primeiro pedido', 'No aparelho que recebe os pedidos', 'Equipe e segurança',
      'Para vender mais', 'No dia a dia']);
   const st = await situacao();
-  igual('os 20 passos, na ordem', Object.keys(st),
+  igual('os 22 passos, na ordem', Object.keys(st),
     ['dados', 'horario', 'cardapio', 'entrega', 'pagamento', 'aparencia', 'link',
      'som', 'tela', 'avisos', 'impressora', 'equipe', 'senha',
-     'pixOnline', 'promocao', 'cupons', 'fidelidade', 'mesas', 'entregadores', 'aniversario']);
+     'localizacao', 'pixOnline', 'promocao', 'brinde', 'cupons', 'fidelidade', 'mesas', 'entregadores', 'aniversario']);
   const txt = await pg.evaluate(() => document.getElementById('ppCorpo').textContent.replace(/\s+/g, ' '));
+  /* E o que veio depois: a taxa a combinar, a localização que preenche o
+     endereço, a chave Pix com o Copiar no pedido, a faixa de promoções que
+     anda, o combo com brinde, o grupo de uma opção já marcado, a tela
+     Simples e o aviso no WhatsApp. */
   for(const p of ['complementos', 'adicionais', 'esgotado', 'tempo de preparo', 'chave', 'QR Code', 'Mercado Pago',
-                  'Imprimir sozinho', 'Senha do gerente', '+ Novo pedido', 'Recebendo pedidos', 'chamado']){
+                  'Imprimir sozinho', 'Senha do gerente', '+ Novo pedido', 'Recebendo pedidos', 'chamado',
+                  'taxa a combinar', 'já preenche a rua', 'Maps ou no Waze', 'botão Copiar', 'manda o comprovante',
+                  'passam sozinhos, um a um', '+ Brinde', 'selo + BRINDE', 'já vem marcado', 'Simples',
+                  'uma cor por etapa', 'Avise o cliente no WhatsApp', 'Conectar Mercado Pago']){
     const dito = p === 'complementos' ? /tamanhos, os sabores/.test(txt) : txt.includes(p);
     verdade('fala de ' + p, dito);
   }
@@ -140,6 +147,36 @@ secao('3. O ✓ vem do que está gravado');
     ppRedesenhar();
   });
   igual('com mesas, o passo das mesas fica feito', (await situacao()).mesas, 'feito');
+
+  // A localização: escolhida em Meu negócio, feito; quem não entrega nem precisa.
+  const comLocal = async (entrega, localizacao) => {
+    await pg.evaluate(([e, l]) => {
+      const sl = acharSalao(salaoAtual);
+      const ped = Object.assign({}, sl.cfg.pedidos, { entrega: e });
+      if(l) ped.localizacao = l; else delete ped.localizacao;
+      sl.cfg = Object.assign({}, sl.cfg, { pedidos: ped });
+      ppRedesenhar();
+    }, [entrega, localizacao]);
+    return (await situacao()).localizacao;
+  };
+  igual('entrega sem escolher a localização: falta', await comLocal(true, null), 'falta');
+  igual('escolheu "obrigatória" em Meu negócio: feito', await comLocal(true, 'exigir'), 'feito');
+  igual('não faz entrega: nem precisa', await comLocal(false, null), 'feito');
+  await comLocal(true, null);
+
+  // O combo com brinde: o painel pergunta ao banco as opções do link.
+  igual('sem brinde em nenhum item: falta', (await situacao()).brinde, 'falta');
+  await pg.evaluate(() => { ppEstado.brinde = true; ppRedesenhar(); });
+  igual('com um item com Brinde no link: feito', (await situacao()).brinde, 'feito');
+  await pg.evaluate(() => { ppEstado.brinde = null; ppRedesenhar(); });
+  igual('a regra do brinde é a do link: obrigatório, uma opção, de graça', await pg.evaluate(() => [
+    grupoEhBrinde({ nome:'Brinde', min:1, opcoes:[{ nome:'Fanta 2L', preco:0 }] }),
+    grupoEhBrinde({ nome:'brinde da casa', min:1, opcoes:[{ nome:'Pudim', preco:'0' }] }),
+    grupoEhBrinde({ nome:'Brinde', min:0, opcoes:[{ nome:'Fanta 2L', preco:0 }] }),
+    grupoEhBrinde({ nome:'Brinde', min:1, opcoes:[{ nome:'Fanta 2L', preco:5 }] }),
+    grupoEhBrinde({ nome:'Brinde', min:1, opcoes:[{ nome:'Fanta', preco:0 }, { nome:'Coca', preco:0 }] }),
+    grupoEhBrinde({ nome:'Bebida', min:1, opcoes:[{ nome:'Fanta 2L', preco:0 }] })]),
+    [true, true, false, false, false, false]);
 }
 
 /* ── 4. As marcas à mão ───────────────────────────────────────────────── */
@@ -191,6 +228,16 @@ secao('5. Cada botão leva ao lugar');
   igual('"Entrega e pagamento" abre a janela de entrega',
     await pg.evaluate(() => document.getElementById('modalTitulo').textContent), 'Entrega e pagamento');
   await pg.evaluate(() => fecharModal());
+
+  await abrir();
+  await pg.click('#ppCorpo [data-passo="localizacao"] .btn:has-text("Escolher em Meu negócio")');
+  await pg.waitForTimeout(1500);   // a rolagem suave até a régua
+  igual('"Escolher em Meu negócio" abre Dados, na régua da localização', await pg.evaluate(() => {
+    const r = document.getElementById('reguaLocalizacao');
+    const b = r && r.getBoundingClientRect();
+    return { tela: telaAtual, sub: subAbaSalao, regua: !!r, naTela: !!b && b.top >= 0 && b.bottom <= innerHeight,
+      opcoes: r ? r.querySelectorAll('button').length : 0 };
+  }), { tela: 'salao', sub: 'dados', regua: true, naTela: true, opcoes: 3 });
 
   await abrir();
   await pg.click('#ppCorpo [data-passo="senha"] .btn:has-text("Criar a senha")');

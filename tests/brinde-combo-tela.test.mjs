@@ -194,6 +194,22 @@ await p.evaluate(id => npAdicionar(id), batata);
 await p.waitForFunction(() => !!npEscolha, null, { timeout: 8000 }).catch(() => {});
 igual('a batata: nada marcado', await p.evaluate(() => Object.values(npEscolha.sel).flat().length), 0);
 igual('e o painel escreve "obrigatório · escolha 1"', limpo(await p.textContent('.np-grupo-t span')), 'obrigatório · escolha 1');
+await p.evaluate(() => { npEscolha = null; if(typeof fecharModal === 'function') fecharModal(); });
+
+secao('3b. No Cardápio: o botão "+ Brinde" e o passo a passo');
+await p.evaluate(() => irPara('produtos'));
+await p.evaluate(id => abrirProduto(id), batata);
+await p.waitForFunction(() => document.querySelectorAll('#pGrupos .grupo-op').length === 1, null, { timeout: 10000 });
+await p.click('button:has-text("+ Brinde")');
+await p.waitForFunction(() => document.querySelectorAll('#pGrupos .grupo-op').length === 2);
+igual('"+ Brinde" cria o grupo pronto: obrigatório, uma opção, R$ 0',
+  await p.evaluate(() => { const g = gruposEmEdicao[1]; return [g.nome, g.min, g.max, g.opcoes.map(o => [o.nome, o.preco])]; }),
+  ['Brinde', 1, 1, [['Refrigerante 2L', 0]]]);
+const dica = limpo(await p.textContent('#pGrupos .grupo-op:nth-child(2) .grp-brinde'));
+igual('e explica o que acontece no link', /já vem marcado no link/.test(dica) && /selo \+ BRINDE/.test(dica), true);
+await p.evaluate(() => { gruposMexidos = false; fecharModal(); });
+await p.evaluate(() => ppConferirServidor());
+igual('o passo a passo vê o combo com brinde no link (✓ sozinho)', await p.evaluate(() => ppEstado.brinde), true);
 await banco.end();
 
 secao('4. Nenhum erro');
