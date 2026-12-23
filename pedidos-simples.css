@@ -131,6 +131,18 @@
   font-size:13.5px; color:var(--txt2) }
 .ps-zap-feito b{ color:var(--ps-ok) }
 .ps-zap-feito a{ color:var(--marca); font-weight:700 }
+/* Pix recebido (100): confira no banco e toque; depois, verde com Desfazer. */
+.ps-pix{ display:flex; align-items:center; justify-content:space-between; gap:8px; margin:0; padding:8px 8px 8px 12px;
+  border-radius:12px; background:color-mix(in srgb, #F59E0B 16%, var(--painel)); color:var(--ps-atencao);
+  font-size:14px; font-weight:650 }
+.ps-pix-b{ flex:none; min-height:40px; border:0; border-radius:10px; padding:8px 14px; background:#15803D; color:#fff;
+  font:inherit; font-size:14px; font-weight:750; cursor:pointer }
+.ps-pix-b:hover{ background:#166534 }
+.ps-pix.feito{ background:color-mix(in srgb, #16A34A 12%, var(--painel)); color:var(--txt2); padding:6px 8px 6px 12px }
+.ps-pix.feito b{ color:var(--ps-ok) }
+.ps-pix-desfazer{ flex:none; border:0; background:none; padding:6px 4px; font:inherit; font-size:13.5px; font-weight:700;
+  color:var(--marca); cursor:pointer }
+.ps-pix button:disabled{ opacity:.55; cursor:wait }
 .ps-passo{ flex:1 1 auto; min-height:48px; font-size:16px }
 .ps-detalhes{ flex:none; min-height:48px }
 

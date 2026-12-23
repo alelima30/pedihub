@@ -21,7 +21,7 @@ for n in 1 2; do
     || nao "a parte $n passou do limite do editor ($t bytes): mova o corte no montar-partes.sh"
 done
 
-mods(){ grep -o '^-- ## [0-9][0-9]_[a-z_]*\.sql' "$@" | sed 's/^.*## //'; }
+mods(){ grep -o '^-- ## [0-9][0-9][0-9]*_[a-z_]*\.sql' "$@" | sed 's/^.*## //'; }
 if [ "$(mods "$S/00_tudo.sql")" = "$(cat <(mods "$S/00_tudo_parte1.sql") <(mods "$S/00_tudo_parte2.sql"))" ]; then
   ok "juntas, os mesmos módulos do 00_tudo.sql, na mesma ordem"
 else

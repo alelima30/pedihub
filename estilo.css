@@ -5160,6 +5160,13 @@ body[data-passo="confirmar"] #btSecundario .ic-svg{ width:18px; height:18px; col
    comprovante — na tela de pronto e na folha de "Meus horários". As cores são
    as do tema do restaurante. */
 .sinal-pagar{ text-align:left; margin:2px 0 14px }
+/* Pix recebido (100): a casa confirmou o Pix pela chave. */
+.pix-ok{ display:flex; gap:12px; align-items:center; margin:2px 0 14px; padding:14px; border-radius:14px; text-align:left;
+  border:1.5px solid color-mix(in srgb, #16A34A 45%, var(--painel)); background:color-mix(in srgb, #16A34A 12%, var(--painel)) }
+.pix-ok-ic{ flex:none; display:grid; place-items:center; width:34px; height:34px; border-radius:50%;
+  background:#16A34A; color:#fff; font-weight:800; font-size:17px }
+.pix-ok b{ display:block; font-size:16px; color:var(--txt) }
+.pix-ok div > span{ display:block; margin-top:1px; font-size:13.5px; color:var(--txt2) }
 .sinal-valor{ display:flex; justify-content:space-between; align-items:baseline; gap:12px;
   padding:14px 16px; border-radius:var(--r-lg); background:var(--ac-soft); border:1px solid var(--ac-line) }
 .sinal-valor span{ font-size:14px; color:var(--txt2) }
@@ -6135,6 +6142,22 @@ body.tem-fundo .pd-aviso{
 /* O aviso "saiu para entrega": azul, para não confundir com o primeiro (já enviado). */
 .pd-zap.pd-zap-saiu{ border-color:#60A5FA; background:color-mix(in srgb, #3B82F6 9%, var(--painel)) }
 .pd-zap.pd-zap-saiu.feito{ border-color:var(--borda-forte); background:transparent }
+
+/* ── PIX RECEBIDO (100): o Pix pela chave, conferido no banco pela casa ────
+   Amarelo enquanto falta conferir; verde depois de marcado (com Desfazer). */
+.pix-rec{ display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px;
+  margin:10px 0 4px; padding:11px 12px; border-radius:var(--r, 12px);
+  border:1.5px solid #F59E0B; background:color-mix(in srgb, #F59E0B 10%, var(--painel)) }
+.pix-rec-txt{ flex:1 1 200px; min-width:0 }
+.pix-rec-txt > b{ display:block; font-size:14.5px; color:var(--txt) }
+.pix-rec-txt > span{ display:block; margin-top:2px; font-size:13px; color:var(--txt2) }
+.pix-rec-b{ flex:0 0 auto; background:#15803D !important; border-color:#15803D !important; color:#fff !important; font-weight:750 }
+.pix-rec-b:hover{ background:#166534 !important }
+.pix-rec.feito{ border-color:#16A34A; background:color-mix(in srgb, #16A34A 9%, var(--painel)) }
+.pix-rec.feito .pix-rec-txt > b{ color:var(--su-500, #15803D) }
+.pix-rec-desfazer{ flex:0 0 auto; border:0; background:none; padding:6px 2px; font:inherit; font-size:13px;
+  font-weight:650; color:var(--marca); text-decoration:underline; cursor:pointer }
+.pix-rec button:disabled{ opacity:.55; cursor:wait }
 
 /* ── OS ADICIONAIS NUMA FOLHA POR CIMA (Novo pedido e garçom) ───────────────
    Fora da janela, no body: sempre à vista no celular, com o "Pôr no pedido"

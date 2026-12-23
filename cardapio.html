@@ -9408,8 +9408,15 @@ function pixNoPedido(){
     ? 'A taxa de entrega ainda vai ser combinada: pague depois que ' + casa('o') + ' disser o valor.'
     : 'Copie a chave e pague o total no app do seu banco. Ela aparece de novo depois de confirmar o pedido.'}</p>`;
 }
+/* Pix recebido (100): a casa conferiu no banco e marcou. No lugar da chave,
+   o aviso verde: o cliente não precisa perguntar se chegou. */
+function pixRecebidoDoAcompanhar(d){
+  if(!d || d.pixOnline || d.pagamento !== 'pix' || !d.pagoEm || d.status === 'cancelado') return '';
+  return `<div class="pix-ok" role="status"><span class="pix-ok-ic" aria-hidden="true">✓</span>
+    <div><b>Pix recebido</b> <span>${escapar(Casa('o'))} confirmou o seu pagamento de ${real(Number(d.total))}. Obrigado!</span></div></div>`;
+}
 function pixDoAcompanhar(d, zap){
-  if(!d || d.pixOnline || d.pagamento !== 'pix' || d.pagoEm) return '';
+  if(!d || d.pixOnline || d.pagamento !== 'pix' || d.pagoEm) return pixRecebidoDoAcompanhar(d);
   if(!['recebido', 'em_preparo', 'saiu', 'pronto'].includes(d.status)) return '';
   const pag = pagamentosDoSalao();
   if(!pag || !pag.pix) return '';

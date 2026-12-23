@@ -196,6 +196,7 @@ rodar "novo pedido: cliente cadastrado, cliente novo e adicionais" node "$AQUI/n
 rodar "avisar o cliente no WhatsApp, com o link do pedido" node "$AQUI/pedido-zap-tela.test.mjs"
 rodar "avisar no WhatsApp que saiu para entrega (Lista, Quadro e Simples)" node "$AQUI/zap-saiu-tela.test.mjs"
 rodar "tamanho (Média, Grande) com o preço cheio, sem o + R$" node "$AQUI/tamanho-preco-cheio-tela.test.mjs"
+rodar "Pix recebido: a casa confere o Pix pela chave (Lista, Quadro, Simples, cliente, entregador)" node "$AQUI/pix-recebido-tela.test.mjs"
 rodar "pedido atrasado pelo tempo de entrega" node "$AQUI/pedido-atrasado-tela.test.mjs"
 rodar "aniversariantes na tela de pedidos" node "$AQUI/pedido-aniversario-tela.test.mjs"
 rodar "nenhuma sobra de agendamento" node "$AQUI/sem-agendamento-tela.test.mjs"

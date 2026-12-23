@@ -90,8 +90,20 @@ function zapSaiu(p){
   return `<a class="ps-zap" href="${href}" target="_blank" rel="noopener" data-id="${p.id}" data-zap="saiu"
       onclick="marcarZapEnviado(this.dataset.id + ':saiu')">${ico('whatsapp')}Avisar que saiu, no WhatsApp</a>`;
 }
+/* Pix recebido (100): o Pix pela chave, a casa confere no banco e marca. */
+function pixRecebido(p){
+  if(typeof pixPelaChave !== 'function' || !pixPelaChave(p)) return '';
+  const trava = typeof pixMexendo !== 'undefined' && pixMexendo === p.id ? ' disabled' : '';
+  if(p.pagoEm) return `<p class="ps-pix feito"><span>✓ <b>Pix recebido</b></span>
+      <button type="button" class="ps-pix-desfazer" data-id="${p.id}"${trava}
+        onclick="marcarPixRecebido(this.dataset.id, false)">Desfazer</button></p>`;
+  return `<p class="ps-pix"><span>Pix: confira no banco</span>
+      <button type="button" class="ps-pix-b" data-id="${p.id}"${trava}
+        onclick="marcarPixRecebido(this.dataset.id, true)">Pix recebido</button></p>`;
+}
 function pagamento(p){
   if(p.pagoOnline) return '<span class="ps-pago">Pago no Pix</span>';
+  if(p.pagamento === 'pix' && p.pagoEm && p.status !== 'cancelado') return '<span class="ps-pago">Pago no Pix</span>';
   return escapar(PEDIDO_PAGAMENTO[p.pagamento] || p.pagamento || '') + (p.troco ? ' · troco para ' + real(Number(p.troco)) : '');
 }
 
@@ -172,6 +184,7 @@ function cartao(p){
       <b class="ps-total">${real(Number(p.total))}${p.taxaACombinar ? ' <small>+ taxa</small>' : ''}</b>
     </div>
     ${p.taxaACombinar ? '<p class="ps-fora">Bairro fora da lista: ao aceitar, você diz a taxa de entrega.</p>' : ''}
+    ${pixRecebido(p)}
     ${zapSaiu(p)}
     <div class="ps-acoes">
       ${passo ? `<button type="button" class="ps-btn ps-btn-p ps-passo" ${mexendo ? 'disabled' : ''}

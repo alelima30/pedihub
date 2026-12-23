@@ -37,6 +37,7 @@ body{ background:var(--fundo, #f7f3ee) }
   text-decoration:none; font-size:15px }
 .ent-pag{ border-radius:12px; padding:10px 12px; background:var(--painel2, #faf7f3); font-size:15px; line-height:1.45 }
 .ent-pag.dinheiro{ background:color-mix(in srgb, var(--ok) 14%, var(--painel)); }
+.ent-pag.pago{ background:color-mix(in srgb, #16A34A 14%, var(--painel)); }
 .ent-pag b{ font-size:17px }
 .ent-itens{ font-size:14px; color:var(--txt2); margin:10px 0 0; padding-left:18px }
 .ent-obs{ font-size:14px; margin:8px 0 0 }
@@ -115,6 +116,8 @@ function quadroDoPagamento(p){
     return `<div class="ent-pag dinheiro">Cobrar <b>${real(total)}</b> em dinheiro${troco > total
       ? `<br>O cliente paga com ${real(troco)}: leve <b>${real(troco - total)}</b> de troco` : ''}</div>`;
   }
+  /* 100: o Pix online que caiu, ou o Pix pela chave que a casa marcou. */
+  if(p.pago) return `<div class="ent-pag pago">Já está pago (${real(total)}). <b>Não cobre nada.</b></div>`;
   if(p.pagamento === 'pix') return `<div class="ent-pag">Pix: <b>${real(total)}</b>. Não cobra em dinheiro.</div>`;
   return `<div class="ent-pag">${esc(PAGAMENTO[p.pagamento] || p.pagamento)}: <b>${real(total)}</b>. Leve a maquininha.</div>`;
 }

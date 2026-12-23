@@ -21,6 +21,9 @@
    =========================================================================== */
 const fs = require('fs');
 const path = require('path');
+// Os módulos em ordem de instalação: pelo número (o 100 vem depois do 97, e
+// não entre o 09 e o 10, como a ordem alfabética poria).
+const pelaOrdem = (a, b) => parseInt(a, 10) - parseInt(b, 10) || a.localeCompare(b);
 const vm = require('vm');
 
 const RAIZ = path.dirname(__dirname);
@@ -246,8 +249,8 @@ console.log('\nO último módulo a reescrever a vitrine() não perdeu chave nenh
      `99_remendo` são montados por script a partir destes, e conferir a cópia
      em vez do original esconderia justamente um script desatualizado. */
   const modulos = fs.readdirSync(dir)
-    .filter(f => /^(?!00_)\d\d_.*\.sql$/.test(f) && !/^9[89]_/.test(f))
-    .sort();
+    .filter(f => /^(?!00_)\d{2,3}_.*\.sql$/.test(f) && !/^9[89]_/.test(f))
+    .sort(pelaOrdem);
   const reescrevem = modulos.filter(
     f => /create or replace function public\.vitrine\b/.test(
       fs.readFileSync(path.join(dir, f), 'utf8')));
@@ -516,7 +519,7 @@ console.log('\nFunção definida em mais de um módulo: qual versão viaja');
 {
   const dir = path.join(RAIZ, 'supabase');
   const mods = fs.readdirSync(dir)
-    .filter(f => /^(?!00_)\d\d_.*\.sql$/.test(f) && !/^9[89]_/.test(f)).sort();
+    .filter(f => /^(?!00_)\d{2,3}_.*\.sql$/.test(f) && !/^9[89]_/.test(f)).sort(pelaOrdem);
 
   // nome da função -> módulos que a definem, em ordem de instalação
   const onde = new Map();
@@ -618,7 +621,7 @@ console.log('\nO remendo traz tudo o que chama');
       .map(m => m[1]).filter(n => !definidas.has(n)));
 
     const mods = fs.readdirSync(dir)
-      .filter(f => /^(?!00_)\d\d_.*\.sql$/.test(f) && !/^9[89]_/.test(f)).sort();
+      .filter(f => /^(?!00_)\d{2,3}_.*\.sql$/.test(f) && !/^9[89]_/.test(f)).sort(pelaOrdem);
     const onde = new Map();
     for(const f of mods){
       const txt = fs.readFileSync(path.join(dir, f), 'utf8');

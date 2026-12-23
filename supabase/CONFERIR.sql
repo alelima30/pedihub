@@ -1968,6 +1968,15 @@ with conferencia(ordem, item, veredito, detalhe) as (
                 or position('localizacao' in pg_get_functiondef('public.entregas_do_entregador(uuid)'::regprocedure)) = 0
               then 'cole o 97_taxa_a_combinar.sql (a versão nova)' else '' end
   union all
+  /* PediHub (100): o Pix pela chave, que a casa marca como recebido. */
+  select 115, 'Pix recebido (o Pix pela chave)',
+         case when to_regprocedure('public.marcar_pix_recebido(uuid,boolean)') is null
+                or position('''pago''' in pg_get_functiondef('public.entregas_do_entregador(uuid)'::regprocedure)) = 0
+              then 'FALTA' else 'certo' end,
+         case when to_regprocedure('public.marcar_pix_recebido(uuid,boolean)') is null
+                or position('''pago''' in pg_get_functiondef('public.entregas_do_entregador(uuid)'::regprocedure)) = 0
+              then 'cole o 100_pix_recebido.sql' else '' end
+  union all
   /* OS ACENTOS. Colado com a codificação errada, o banco fica com "Ã£" no
      lugar de "ã" — no nome do plano que o dono vê e em todo texto das
      funções, inclusive o que vai para a cliente. O padrão ("Ã" seguido de um

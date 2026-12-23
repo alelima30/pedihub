@@ -353,6 +353,8 @@ function modoDo(p){
 }
 function pagamentoDo(p){
   if(p.pagoOnline) return '<span class="p2-pago">PAGO · Pix online</span>';
+  // 100: o Pix pela chave que a casa marcou como recebido.
+  if(p.pagamento === 'pix' && p.pagoEm && p.status !== 'cancelado') return '<span class="p2-pago">PAGO · Pix</span>';
   return '<span>' + escapar(PEDIDO_PAGAMENTO[p.pagamento] || p.pagamento || '') + (p.troco ? ' · troco' : '') + '</span>';
 }
 
@@ -562,11 +564,14 @@ function detalhes(id){
     </section>
     <section class="p2-det-bloco">
       <h4>${ico('ok')}Pagamento</h4>
-      <p>${p.pagoOnline ? '<b class="p2-pago">PAGO · Pix online</b>' : escapar(PEDIDO_PAGAMENTO[p.pagamento] || p.pagamento || '')}${
+      <p>${p.pagoOnline ? '<b class="p2-pago">PAGO · Pix online</b>'
+        : p.pagamento === 'pix' && p.pagoEm && p.status !== 'cancelado' ? '<b class="p2-pago">PAGO · Pix</b>'
+        : escapar(PEDIDO_PAGAMENTO[p.pagamento] || p.pagamento || '')}${
         p.troco ? ' · troco para ' + real(Number(p.troco)) + ' (levar ' + real(Number(p.troco) - Number(p.total)) + ')' : ''}</p>
       <p class="p2-det-conta">${Number(p.desconto) ? '<span>Cupom ' + escapar(p.cupom || '') + ' − ' + real(Number(p.desconto)) + '</span> ' : ''}${
         p.taxaACombinar ? '<span>Taxa de entrega a combinar</span> ' : Number(p.taxa) ? '<span>Taxa de entrega ' + real(Number(p.taxa)) + '</span> ' : ''}<b>Total ${real(Number(p.total))}${p.taxaACombinar ? ' + taxa' : ''}</b></p>
       ${p.vendaErro ? `<p class="p2-det-fora">${escapar(p.vendaErro)}</p>` : ''}
+      ${typeof caixaPixRecebido === 'function' ? caixaPixRecebido(p) : ''}
     </section>
     ${caixaZapDoPedido(p)}
     ${p.status === 'cancelado' ? `<p class="p2-det-nota">${textoDoCancelamento(p)}</p>` : ''}

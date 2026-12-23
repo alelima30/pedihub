@@ -2425,7 +2425,7 @@ function ligarViradaDoDia(){
 
    Sobe a cada correção publicada. É o mesmo número do `sw.js`, e é de
    propósito: se os dois discordassem, o carimbo mentiria. */
-const VERSAO_APP = 'v9.38af61';
+const VERSAO_APP = 'v9.56f16e';
 
 function recarregarDeVerdade(){
   /* Recarregar com F5 pode devolver a mesma página do cache. Isto derruba o
@@ -7799,7 +7799,8 @@ function relHoraCurta(iso){
 const RF_ORIGEM = { link:'Link do cardápio', telefone:'Telefone', balcao:'Balcão', mesa:'Mesa' };
 const relTipoTexto = p => p.entrega === 'mesa' ? 'Mesa' + (p.mesa ? ' ' + p.mesa : '')
   : p.entrega === 'entrega' ? 'Entrega' : p.entrega === 'retirada' ? 'Retirada' : (p.entrega || '');
-const relPagTexto = p => (PEDIDO_PAGAMENTO[p.pagamento] || p.pagamento || '') + (p.pagoOnline ? ' (pago no link)' : '');
+const relPagTexto = p => (PEDIDO_PAGAMENTO[p.pagamento] || p.pagamento || '') + (p.pagoOnline ? ' (pago no link)'
+  : p.pagamento === 'pix' && p.pagoEm ? ' (recebido)' : '');
 // Texto puro (planilha, PDF e a célula, que passa pelo escapar): montado com +.
 const relItensTexto = p => (p.itens || []).map(i => (Number(i.qtd) || 1) + 'x ' + (i.nome || '')).join(', ');
 const relEmAndamento = st => st !== 'entregue' && st !== 'cancelado';
@@ -25226,6 +25227,8 @@ function ppHtml(){
           saiu para entrega</b>: vai uma mensagem curta, com o entregador e o total.</li>
         <li><b>Taxa a combinar:</b> pedido de bairro fora da lista chega sem a taxa. Diga a taxa e depois aceite: o
           cliente vê o valor na tela do pedido.</li>
+        <li><b>Pix recebido:</b> o cliente pagou pela chave Pix? Confira no app do seu banco e toque em <b>Pix
+          recebido</b>, no pedido. Ele fica PAGO, o cliente vê "Pix recebido" e o entregador sabe que não cobra.</li>
         <li><b>Pausar o link:</b> desligue <b>Recebendo pedidos</b>, no alto de Pedidos. O cliente vê o cardápio, mas não pede.</li>
         <li><b>Avaliações:</b> o cliente dá estrelas e um comentário depois de receber.
           <button type="button" class="pp-link" onclick="ppIr('avaliacoes')">Ver</button></li>
@@ -26462,11 +26465,13 @@ function cartaoDePedido(p){
     ${prazo ? `<p class="pedido-prazo${prazo.atraso > 0 ? ' pedido-prazo-fora' : ''}">${prazo.atraso > 0
       ? `⏰ <b>Atrasado ${duracaoCurta(prazo.atraso)}</b>: o prometido ao cliente era até <b>${prazo.hora}</b> (${escapar(prazo.tempo)}).`
       : `🕙 Prometido ao cliente até <b>${prazo.hora}</b> (${escapar(prazo.tempo)}).`}</p>` : ''}
-    <p class="pedido-pag">${p.pagoOnline ? '<b class="pago-online">✓ PAGO · Pix online</b>' : escapar(PEDIDO_PAGAMENTO[p.pagamento] || p.pagamento)}${
+    <p class="pedido-pag">${p.pagoOnline ? '<b class="pago-online">✓ PAGO · Pix online</b>'
+      : pixPelaChave(p) && p.pagoEm ? '<b class="pago-online">✓ PAGO · Pix</b>' : escapar(PEDIDO_PAGAMENTO[p.pagamento] || p.pagamento)}${
       p.troco ? ' · troco para ' + real(Number(p.troco)) + ' (levar ' + real(Number(p.troco) - Number(p.total)) + ')' : ''}
       · ${Number(p.desconto) ? 'cupom ' + escapar(p.cupom || '') + ' − ' + real(Number(p.desconto)) + ' · ' : ''}${
       Number(p.taxa) ? 'taxa ' + real(Number(p.taxa)) + ' · ' : ''}<b>Total ${real(Number(p.total))}</b></p>
     ${p.vendaErro ? `<p class="pedido-obs" style="color:var(--alerta)">${escapar(p.vendaErro)}</p>` : ''}
+    ${caixaPixRecebido(p)}
     ${caixaZapDoPedido(p)}
     ${p.status === 'cancelado' ? `<p class="pedido-obs">${textoDoCancelamento(p)}</p>` : ''}
     <div class="card-acoes">
@@ -26528,15 +26533,57 @@ function marcarZapEnviado(id){
   const n = {};
   Object.keys(m).sort((a, b) => m[b] - m[a]).slice(0, 300).forEach(k => { n[k] = m[k]; });
   try{ localStorage.setItem(CHAVE_ZAP_ENVIADO, JSON.stringify(n)); }catch(e){}
-  setTimeout(() => {
-    if(telaAtual === 'pedidos') desenharPedidos();
-    else if(telaAtual === 'pedidos3' && window.PS) PS.desenhar();
-    else if(telaAtual === 'pedidos2' && window.P2){
-      // No Quadro a moldura mora na janela de detalhes: redesenha a janela aberta.
-      const pid = String(id).split(':')[0];
-      if(P2.detalhe === pid && document.querySelector('#fundo.on #modalCorpo .p2-det')) P2.detalhes(pid);
-    }
-  }, 600);
+  setTimeout(() => redesenharPedido(String(id).split(':')[0]), 600);
+}
+/* Redesenha o pedido na tela de pedidos que estiver aberta (Lista, Simples ou
+   Quadro). No Quadro, a moldura mora na janela de detalhes: redesenha a
+   janela aberta, e o quadro atrás dela. */
+function redesenharPedido(pid, quadroTambem){
+  if(telaAtual === 'pedidos') desenharPedidos();
+  else if(telaAtual === 'pedidos3' && window.PS) PS.desenhar();
+  else if(telaAtual === 'pedidos2' && window.P2){
+    if(quadroTambem && P2.aposCarregar) P2.aposCarregar();
+    if(P2.detalhe === pid && document.querySelector('#fundo.on #modalCorpo .p2-det')) P2.detalhes(pid);
+  }
+}
+
+/* ── Pix recebido (100) ─────────────────────────────────────────────────────
+   "Quando copio a chave Pix e confirmo o pedido, tem algum atalho para dizer
+   que já foi pago?" O Pix online se confirma sozinho; o Pix pela chave cai no
+   banco da casa e o sistema não fica sabendo. A casa confere no banco e toca
+   em "Pix recebido": o pedido fica PAGO (painel, notinha, WhatsApp), o cliente
+   vê "Pix recebido" no acompanhamento e o entregador vê "já pago". */
+const pixPelaChave = p => !!p && p.pagamento === 'pix' && !p.pagoOnline && p.status !== 'cancelado'
+  && p.status !== 'aguardando_pagamento';
+const pedidoPago = p => !!p && !!(p.pagoOnline || p.pagoEm);
+let pixMexendo = null;
+function caixaPixRecebido(p){
+  if(!pixPelaChave(p)) return '';
+  const trava = pixMexendo === p.id ? ' disabled' : '';
+  if(p.pagoEm) return `<div class="pix-rec feito"><div class="pix-rec-txt"><b>✓ Pix recebido</b>
+      <span>Marcado às ${horaDoPedido(p.pagoEm)}. O cliente já vê "Pix recebido" no pedido dele.</span></div>
+    <button type="button" class="pix-rec-desfazer"${trava} onclick="marcarPixRecebido('${p.id}', false)">Desfazer</button></div>`;
+  return `<div class="pix-rec"><div class="pix-rec-txt"><b>Pix pela chave: confira no seu banco</b>
+      <span>Chegou o Pix de ${real(Number(p.total))}${p.taxaACombinar ? ' + taxa' : ''}? Toque em Pix recebido.</span></div>
+    <button type="button" class="btn pix-rec-b"${trava} onclick="marcarPixRecebido('${p.id}', true)">Pix recebido</button></div>`;
+}
+async function marcarPixRecebido(id, recebido){
+  const p = (pedidosLista || []).find(x => x.id === id);
+  if(!p || pixMexendo) return;
+  if(!recebido && !confirm('Desfazer o Pix recebido do pedido #' + p.numero
+    + '?\n\nO pedido volta a "Pix" e o cliente volta a ver a chave.')) return;
+  pixMexendo = id; redesenharPedido(id);
+  try{
+    const r = await Dados.chamar('marcar_pix_recebido', { p_pedido: id, p_recebido: !!recebido });
+    p.pagoEm = (r && r.pagoEm) || null;
+  }catch(e){
+    const msg = String((e && e.message) || '');
+    // O banco ainda sem o 100: o botão já está no ar, a função não.
+    if(/marcar_pix_recebido|PGRST202|could not find the function/i.test(msg))
+      alert('O Pix recebido ainda não está ligado no banco.\n\nRode o script do Pix recebido no Supabase (SQL Editor) e toque de novo.');
+    else alert('Não deu para marcar o Pix.\n\n' + limparRecusa(msg));
+  }
+  pixMexendo = null; redesenharPedido(id, true);
 }
 function linkDoPedido(token){
   return token ? pdLinkDoSalao() + '&pedido=' + encodeURIComponent(token) : '';
@@ -26612,7 +26659,7 @@ function mensagemDoPedidoZap(p, link){
   const janela = p.status === 'em_preparo' ? janelaDaEntrega(c.tempo, p.criado_em) : '';
   if(janela) L.push('', '🕙 *Tempo de ' + (p.entrega === 'entrega' ? 'Entrega' : 'Preparo') + ':* aprox. ' + janela);
   L.push('', TRACO, '▶ *TOTAL* = *' + real(Number(p.total)) + '*', TRACO, '', '▶ *PAGAMENTO*', '');
-  if(p.pagoOnline) L.push('✅ Pago pelo Pix');
+  if(pedidoPago(p)) L.push('✅ Pago pelo Pix');
   else {
     const forma = PEDIDO_PAGAMENTO[p.pagamento] || p.pagamento || '';
     L.push('Pagamento: ' + forma + (p.troco ? ', troco para ' + real(Number(p.troco)) : ''));
@@ -26646,7 +26693,7 @@ function mensagemSaiuZap(p, link){
   const bairro = e.bairro || p.bairro;
   if(e.rua) L.push('*Entrega em:* ' + e.rua + (e.numero ? ', ' + e.numero : '') + (bairro ? ' · ' + bairro : ''));
   L.push('*Total:* ' + real(Number(p.total)) + (p.taxaACombinar ? ' + taxa de entrega' : ''));
-  if(p.pagoOnline) L.push('✅ Já está pago pelo Pix');
+  if(pedidoPago(p)) L.push('✅ Já está pago pelo Pix');
   else {
     L.push('*Pagamento:* ' + (PEDIDO_PAGAMENTO[p.pagamento] || p.pagamento || '')
       + (p.troco ? ', troco para ' + real(Number(p.troco)) : ''));
@@ -26884,7 +26931,9 @@ function pedirCancelamento(ped, o){
   const dicaDetalhe = antes.escolha === 'Outro' ? 'Escreva o motivo' : 'Detalhe (opcional): ex.: acabou o pão';
   const html = `
     ${ped.pagoOnline && ped.pagoEm ? `<div class="aviso atencao cn-pix">Este pedido já foi <b>pago pelo Pix online</b>
-      (${real(Number(ped.total))}). Cancelar aqui não devolve o dinheiro: devolva pelo Mercado Pago, na venda deste pedido.</div>` : ''}
+      (${real(Number(ped.total))}). Cancelar aqui não devolve o dinheiro: devolva pelo Mercado Pago, na venda deste pedido.</div>`
+      : ped.pagamento === 'pix' && ped.pagoEm ? `<div class="aviso atencao cn-pix">Este pedido já teve o <b>Pix recebido</b>
+      (${real(Number(ped.total))}). Cancelar aqui não devolve o dinheiro: devolva o Pix ao cliente pelo seu banco.</div>` : ''}
     <p class="secao-sub">Por que cancelar? O motivo vai para o cliente e fica no relatório.</p>
     <div class="cn-motivos" role="radiogroup" aria-label="Motivo">${MOTIVOS_CANCELAR.map(m =>
       `<button type="button" class="cn-motivo${antes.escolha === m ? ' on' : ''}" role="radio"
@@ -26979,7 +27028,8 @@ function textoDoCancelamento(p){
     + (p.canceladoEtapa && p.canceladoEtapa !== 'recebido' ? ' (' + escapar(ETAPA_CANCELADA[p.canceladoEtapa] || p.canceladoEtapa) + ')' : '')
     + '. ' : '';
   return quem + 'Motivo: ' + escapar(p.motivo || 'não informado')
-    + (p.pagoOnline && p.pagoEm ? ' <b class="cn-pix-lembrete">Pago pelo Pix online: devolva pelo Mercado Pago.</b>' : '');
+    + (p.pagoOnline && p.pagoEm ? ' <b class="cn-pix-lembrete">Pago pelo Pix online: devolva pelo Mercado Pago.</b>'
+      : p.pagamento === 'pix' && p.pagoEm ? ' <b class="cn-pix-lembrete">O Pix tinha sido recebido: devolva ao cliente.</b>' : '');
 }
 
 /* Uma pergunta rápida, numa janela com um botão por resposta. Devolve a
@@ -27142,7 +27192,7 @@ function imprimirPedido(id){
     '', p.observacao ? 'Obs.: ' + p.observacao : '',
     p.entrega === 'entrega' ? 'ENTREGA: ' + enderecoDoPedido(p) + (p.entregador ? ' · ' + p.entregador : '')
       : p.entrega === 'mesa' ? '*** MESA ' + (p.mesa || '') + ' ***' + (p.garcom ? '  garçom: ' + p.garcom : '') : 'RETIRADA no balcão',
-    (p.pagoOnline ? 'PAGO - Pix online' : (PEDIDO_PAGAMENTO[p.pagamento] || p.pagamento)) + (p.troco ? ' · troco para ' + real(Number(p.troco)) : ''),
+    (p.pagoOnline ? 'PAGO - Pix online' : pixPelaChave(p) && p.pagoEm ? 'PAGO - Pix' : (PEDIDO_PAGAMENTO[p.pagamento] || p.pagamento)) + (p.troco ? ' · troco para ' + real(Number(p.troco)) : ''),
     Number(p.desconto) ? 'Cupom ' + (p.cupom || '') + ': -' + real(Number(p.desconto)) : '',
     p.taxaACombinar ? 'TAXA DE ENTREGA: A COMBINAR' : Number(p.taxa) ? 'Taxa de entrega: ' + real(Number(p.taxa)) : '',
     'TOTAL: ' + real(Number(p.total)) + (p.taxaACombinar ? ' + taxa' : '')]
