@@ -5168,7 +5168,11 @@ function corpoDasOpcoes(){
   const grupos = gruposDoItem(e.pid);
   const calc = calcularOpcoes(e.pid, e.sel), gr = calc.gratis;
   // Ao lado da opção: "grátis" enquanto sobra grátis no item, depois o preço.
+  // No Tamanho, o preço cheio do item (Média R$ 30,00, Grande R$ 38,00).
+  const base = ((bd.produtos || []).find(q => q.id === e.pid) || {}).preco;
   const aoLado = (g, o) => {
+    const t = Opcoes.precoDoTamanho ? Opcoes.precoDoTamanho(g, o, base) : null;
+    if(t != null) return real(t);
     const c = Opcoes.custoAoLado(grupos, e.sel, g, o);
     return c === 0 ? 'grátis' : c ? '+ ' + real(c) : '';
   };
@@ -9410,14 +9414,15 @@ function pixDoAcompanhar(d, zap){
   const pag = pagamentosDoSalao();
   if(!pag || !pag.pix) return '';
   const valor = real(Number(d.total)) + (d.taxaACombinar ? ' + taxa' : '');
-  const msg = 'Olá! Paguei o Pix do pedido #' + d.numero + ' (' + real(Number(d.total)) + '). Segue o comprovante.';
   const numero = zap ? (zap.length > 11 ? zap : '55' + zap) : '';
   return `<div class="sinal-pagar pix-pedido">
     <div class="sinal-valor"><span>Pague pelo Pix</span><b>${valor}</b></div>
     ${caixaDaChavePix(pag.pix)}
     ${d.taxaACombinar ? `<p class="sinal-prazo">A taxa de entrega ainda vai ser combinada. Pague quando o valor dela aparecer aqui.</p>` : ''}
+    ${/* Só abre a conversa com a casa, sem mensagem pronta: o cliente manda o
+         comprovante do jeito dele (pedido do dono). */ ''}
     ${numero ? `<a class="bp sinal-zap" target="_blank" rel="noopener"
-       href="https://wa.me/${numero}?text=${encodeURIComponent(msg)}"><span data-ico="whatsapp"></span>Enviar
+       href="https://wa.me/${numero}"><span data-ico="whatsapp"></span>Enviar
        o comprovante pelo WhatsApp</a>` : ''}
   </div>`;
 }

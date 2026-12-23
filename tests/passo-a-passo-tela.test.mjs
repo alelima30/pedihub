@@ -96,7 +96,8 @@ await abrir();
                   'Imprimir sozinho', 'Senha do gerente', '+ Novo pedido', 'Recebendo pedidos', 'chamado',
                   'taxa a combinar', 'já preenche a rua', 'Maps ou no Waze', 'botão Copiar', 'manda o comprovante',
                   'passam sozinhos, um a um', '+ Brinde', 'selo + BRINDE', 'já vem marcado', 'Simples',
-                  'uma cor por etapa', 'Avise o cliente no WhatsApp', 'Conectar Mercado Pago']){
+                  'uma cor por etapa', 'Avise o cliente no WhatsApp', 'Conectar Mercado Pago',
+                  'Avise que saiu para entrega', 'grupo chamado Tamanho']){
     const dito = p === 'complementos' ? /tamanhos, os sabores/.test(txt) : txt.includes(p);
     verdade('fala de ' + p, dito);
   }

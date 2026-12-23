@@ -2425,7 +2425,7 @@ function ligarViradaDoDia(){
 
    Sobe a cada correção publicada. É o mesmo número do `sw.js`, e é de
    propósito: se os dois discordassem, o carimbo mentiria. */
-const VERSAO_APP = 'v9.41f8a5';
+const VERSAO_APP = 'v9.38af61';
 
 function recarregarDeVerdade(){
   /* Recarregar com F5 pode devolver a mesma página do cache. Isto derruba o
@@ -25047,7 +25047,8 @@ function ppItens(){
       texto:'Cada item com nome, o que vem e o preço. Escolha se o link mostra o cardápio com fotos ou só a lista, e se '
         + 'cada item tem número (01, 02…), como no cardápio impresso. Dentro do item ficam os tamanhos, os sabores, os '
         + 'adicionais (e quantos saem grátis) e o tempo de preparo. Grupo obrigatório com uma opção só (a bebida do '
-        + 'combo, o brinde) já vem marcado para o cliente. Acabou um item? Marque como esgotado.',
+        + 'combo, o brinde) já vem marcado para o cliente. No grupo chamado Tamanho, cada opção mostra o preço cheio '
+        + '(Grande R$ 38,00, e não + R$ 8,00). Acabou um item? Marque como esgotado.',
       nota: nLink ? nLink + (nLink === 1 ? ' item no link' : ' itens no link') : '',
       feito: () => nLink > 0, acoes:[CARDAPIO] },
     { k:'entrega', grupo:1, titulo:'Entrega e retirada',
@@ -25742,7 +25743,11 @@ function npPintarEscolha(){
           e.avisoGratis ? ' <b>Chegou ao limite: tire um para escolher outro.</b>' : ''}</span></div>` : '')(calc.gratis)}
     ${e.grupos.map(g => {
       const um = Number(g.max) === 1, rep = Opcoes.repete(g), sel = Opcoes.unidadesNoGrupo(g, e.sel);
-      const aoLado = o => { const c = Opcoes.custoAoLado(e.grupos, e.sel, g, o);
+      const aoLado = o => {
+        // No Tamanho, o preço cheio do item (Média R$ 30,00, Grande R$ 38,00), como no link.
+        const t = Opcoes.precoDoTamanho(g, o, precoAgora(acharProduto(e.pid) || {}));
+        if(t != null) return real(t);
+        const c = Opcoes.custoAoLado(e.grupos, e.sel, g, o);
         return c === 0 ? 'grátis' : c ? '+ ' + real(c) : 'grátis'; };
       return `<div class="np-grupo"><div class="np-grupo-t"><b>${escapar(g.nome)}</b>
         <span>${escapar(Opcoes.regraDoGrupo(g).toLowerCase())}</span>

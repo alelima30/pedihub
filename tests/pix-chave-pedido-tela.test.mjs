@@ -109,9 +109,10 @@ verdade('"Pague pelo Pix" com o valor (R$ 28,00)', /Pague pelo Pix R\$ 28,00/.te
 verdade('a chave, com o Copiar', caixa.includes(CHAVE) && /Copiar/.test(caixa), caixa);
 const zap = await c.$eval('#acompanharCorpo .pix-pedido .sinal-zap', a => a.href);
 const numero = await c.evaluate(() => pedidoAcomp.dados.numero);
-verdade('"Enviar o comprovante pelo WhatsApp", com a mensagem pronta',
-  zap.startsWith('https://wa.me/5511981113260?text=')
-  && decodeURIComponent(zap.split('text=')[1]).startsWith('Olá! Paguei o Pix do pedido #' + numero + ' (R$'), zap);
+// "Não aparecer mensagem nenhuma, somente ir pro WhatsApp e o cliente enviar o comprovante do jeito dele."
+igual('"Enviar o comprovante pelo WhatsApp" só abre a conversa com a casa, sem mensagem pronta',
+  zap, 'https://wa.me/5511981113260');
+verdade('o pedido tem número (para o cliente dizer qual é)', Number(numero) > 0, String(numero));
 await c.evaluate(() => navigator.clipboard.writeText(''));
 await c.click('#acompanharCorpo .pix-pedido .folha-copiar');
 await c.waitForTimeout(300);

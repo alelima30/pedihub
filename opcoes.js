@@ -36,6 +36,40 @@
   const contaOpcao = (grupos, g, o) => contaGratis(g) && (regraNova(grupos) || !num(o.preco));
   const repete = g => !!g.repetir && (g.regra || 'soma') === 'soma' && num(g.max) > 1;
 
+  /* O TAMANHO (Média, Grande). "Aparecer só Grande e R$ 38,00, e não 30 + 8."
+     O grupo chamado Tamanho, de uma escolha só e que soma, é parte do preço
+     do item, não um adicional: cada opção mostra o preço cheio (Média
+     R$ 30,00, Grande R$ 38,00) e, no pedido, a escolha sai só "Grande", sem
+     o "+ R$ 8,00"; a conta "+ adicionais" fica só para os adicionais de
+     verdade. Vale para qualquer casa: a regra é o nome do grupo, como no
+     Brinde. Grupo de tamanho sem nenhuma opção paga fica como sempre. */
+  const semAc = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const nomeDeTamanho = nome => semAc(nome).includes('tamanho');
+  const ehTamanho = g => !!g && nomeDeTamanho(g.nome) && num(g.max) === 1 && (g.regra || 'soma') === 'soma'
+    && (g.opcoes || []).some(o => o && o.ativo !== false && num(o.preco) > 0);
+  // O preço cheio ao lado da opção do tamanho: o preço do item mais a opção. Fora do tamanho, null.
+  function precoDoTamanho(g, o, base){
+    return ehTamanho(g) ? Math.round((num(base) + num(o && o.preco)) * 100) / 100 : null;
+  }
+  /* No detalhe (do pedido ou da escolha): a escolha do tamanho entra no
+     preço base do item e sai da conta dos adicionais. Só quando é uma
+     escolha só, inteira e cobrada (nada de grátis no meio). */
+  function comTamanho(d){
+    if(!d) return d;
+    let extra = 0, nome = '';
+    for(const g of d.grupos || []){
+      if(!nomeDeTamanho(g.grupo) || g.itens.length !== 1) continue;
+      const i = g.itens[0];
+      if(i.qtd !== 1 || i.cobrado == null || i.gratis || !(i.preco > 0)) continue;
+      i.cheio = true; extra += i.cobrado; nome = nome || i.nome;
+    }
+    if(!nome) return d;
+    d.tamanho = nome;
+    d.cobrado = Math.round((d.cobrado - extra) * 100) / 100;
+    if(d.base != null) d.base = Math.round((d.base + extra) * 100) / 100;
+    return d;
+  }
+
   // Quantas vezes a opção está escolhida no grupo.
   function qtd(sel, g, oid){
     const s = (sel || {})[g.id] || [];
@@ -251,23 +285,23 @@
     }));
     const todos = grupos.flatMap(g => g.itens);
     const cobrado = Math.round(somaDe(todos.map(i => i.cobrado || 0)) * 100) / 100;
-    return { produto: separar(item.nome).produto, grupos, cobrado,
+    return comTamanho({ produto: separar(item.nome).produto, grupos, cobrado,
              teto: (grupos.find(g => g.teto) || {}).teto || null,
-             base: todos.every(i => i.cobrado != null) ? Math.round((num(item.preco) - cobrado) * 100) / 100 : null };
+             base: todos.every(i => i.cobrado != null) ? Math.round((num(item.preco) - cobrado) * 100) / 100 : null });
   }
   /* Ao lado da escolha, no pedido: "grátis", "+ R$ 2,00" ou, quando parte
      saiu de graça e parte não, "1 grátis, 1 a R$ 2,00". R$ 0 fora da conta
      (o "sem cebola") e grupo que não soma (o sabor da pizza, que vale pelo
      maior): nada. `real` formata o dinheiro. */
   function rotuloDoCusto(i, real){
-    if(i.cobrado == null) return '';
+    if(i.cobrado == null || i.cheio) return '';   // o tamanho já está no preço do item
     if(!i.preco && !i.gratis) return '';
     if(i.gratis >= i.qtd) return 'grátis';
     if(!i.gratis) return '+ ' + real(i.cobrado);
     return i.gratis + ' grátis, ' + (i.qtd - i.gratis) + ' a ' + real(i.preco);
   }
   // A classe da etiqueta: grátis (verde), pago, metade de cada.
-  const tipoDoCusto = i => i.cobrado == null ? '' : i.gratis >= i.qtd && (i.preco || i.gratis) ? 'gratis'
+  const tipoDoCusto = i => i.cobrado == null || i.cheio ? '' : i.gratis >= i.qtd && (i.preco || i.gratis) ? 'gratis'
                         : i.gratis ? 'misto' : i.preco ? 'pago' : '';
   // "Adicionais · 4 grátis, 2 cobrados": a conta do grupo que entra nos grátis.
   function contaDoGrupo(g){
@@ -277,8 +311,9 @@
     return gr + ' grátis' + (pg ? ', ' + pg + (pg === 1 ? ' cobrado' : ' cobrados') : '');
   }
   // "AÇAÍ 500 ML R$ 24,00 + adicionais R$ 4,00": de onde sai o preço do item.
+  // Com tamanho: "CALAFRANGO Grande R$ 38,00 + adicionais R$ 5,00"; só o tamanho, nada.
   const contaDoItem = (d, real) => d && d.base != null && d.cobrado
-    ? d.produto + ' ' + real(d.base) + ' + adicionais ' + real(d.cobrado) : '';
+    ? d.produto + (d.tamanho ? ' ' + d.tamanho : '') + ' ' + real(d.base) + ' + adicionais ' + real(d.cobrado) : '';
   /* O mesmo, em linhas de texto (a notinha e o WhatsApp): o grupo com a conta,
      cada escolha com o custo, e a conta do item à parte. */
   function linhasDoPedido(item, real){
@@ -331,9 +366,9 @@
     }
     if(!gs.length) return null;
     const todos = gs.flatMap(g => g.itens);
-    return { produto: String(produto || ''), grupos: gs, teto: t,
+    return comTamanho({ produto: String(produto || ''), grupos: gs, teto: t,
              cobrado: Math.round(somaDe(todos.map(i => i.cobrado || 0)) * 100) / 100,
-             base: todos.every(i => i.cobrado != null) ? num(base) : null };
+             base: todos.every(i => i.cobrado != null) ? num(base) : null });
   }
   /* O detalhe em HTML: o produto, cada grupo com a conta ("4 grátis, 1
      cobrado") e cada escolha com a etiqueta "grátis" ou "+ R$ 2,00", e
@@ -357,7 +392,7 @@
   }
 
   window.Opcoes = { teto, contaGratis, repete, qtd, unidadesNoGrupo, gratis, calcular,
-                    deSaida, regraDoGrupo, alternar, somar, parada, grupoCheio, custoAoLado, gruposDaConta, direito,
+                    deSaida, regraDoGrupo, alternar, ehTamanho, precoDoTamanho, somar, parada, grupoCheio, custoAoLado, gruposDaConta, direito,
                     separar, linhasDoNome, detalheDoPedido, rotuloDoCusto, tipoDoCusto, contaDoGrupo,
                     contaDoItem, linhasDoPedido, detalheDaEscolha, htmlDoDetalhe };
 })();
