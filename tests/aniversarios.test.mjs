@@ -63,6 +63,19 @@ const nasceu = (isoDia, anos) => (Number(isoDia.slice(0, 4)) - anos) + isoDia.sl
 const tel = () => '11' + (900000000 + Math.floor(Math.random() * 99999999));
 
 const HOJE = hojeSP();
+/* Um dia "sem ninguém": nenhuma ficha deste teste faz aniversário nele nem na
+   semana seguinte. Era fixo em 1º de janeiro, e reprovava todo 22 de
+   dezembro: hoje + 10 dias (a Eva) caía justo em 1º de janeiro. */
+const DIA_VAZIO = (() => {
+  const fixos = ['01-02', '02-28', '02-29', '03-01', '06-10'];
+  const deles = [0, 1, 5, 10].map(n => maisDias(HOJE, n).slice(5)).concat(fixos);
+  for(let n = 20; n < 400; n++){
+    const d = maisDias(HOJE, n);
+    const perto = Array.from({ length: 10 }, (_, k) => maisDias(d, k - 1).slice(5));
+    if(!perto.some(md => deles.includes(md))) return d;
+  }
+  return '2026-01-01';
+})();
 const marca = Date.now().toString(36) + Math.floor(Math.random()*1000);
 const dona = novaAba();
 await dona.criarConta({ email:`niver-${marca}@teste.com`, senha:'minhasenhaboa',
@@ -256,15 +269,15 @@ verdade('ficha sem telefone avisa o que fazer',
 igual('e não abre WhatsApp nenhum', await p.evaluate(() => window.__abertos.length), 0);
 
 // Dia sem aniversariante: a faixa não ganha lembrete vazio.
-igual('dia sem ninguém: a faixa não fala de aniversário', await p.evaluate(() => {
+igual('dia sem ninguém: a faixa não fala de aniversário', await p.evaluate(vazio => {
   const original = window.hoje;
-  window.hoje = () => '2026-01-01';
+  window.hoje = () => vazio;
   pintarResumoDia();
   const r = /aniversariante/.test(document.getElementById('pdResumoDia').innerText);
   window.hoje = original;
   pintarResumoDia();
   return r;
-}), false);
+}, DIA_VAZIO), false);
 
 /* ══════════════════════════════════════════════════════════════════════════
    3 — O DASHBOARD
@@ -306,13 +319,13 @@ if(noDash){
   igual('com a separação dos próximos dias', noDash.sub, 'Próximos dias');
 }
 
-igual('semana sem ninguém: o cartão diz, em vez de sumir', await p.evaluate(() => {
+igual('semana sem ninguém: o cartão diz, em vez de sumir', await p.evaluate(vazio => {
   const original = window.hoje;
-  window.hoje = () => '2026-01-01';
+  window.hoje = () => vazio;
   const r = /Ninguém faz aniversário/.test(dashAniversarios());
   window.hoje = original;
   return r;
-}), true);
+}, DIA_VAZIO), true);
 
 /* ══════════════════════════════════════════════════════════════════════════
    4 — ⚠ SÓ AVISA
