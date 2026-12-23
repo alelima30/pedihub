@@ -7299,6 +7299,11 @@ function desenharPedido(){
 
     <div class="cat">Pagamento</div>
     <div class="pd-ops" id="pdOpsPagamento">${pags.map(v => opcao('pagamento', v, PAGAMENTOS_PEDIDO[v] || v)).join('')}</div>
+    ${/* "Tem hora que aparece o Pix online e tem hora que não": some no bairro fora
+         da lista (sem a taxa não dá para cobrar o total agora). Diz o porquê. */
+      !mesa && c.pixOnline && taxaACombinar() ? `<p class="pista pd-sem-pix-online">Como o seu bairro não está na lista, a taxa de entrega
+      ainda vai ser combinada. Por isso o Pix online não aparece: escolha Pix e pague pela chave quando
+      ${casa('o')} disser a taxa.</p>` : ''}
     ${f.pagamento === 'dinheiro' ? campo('pdTroco', 'Troco para quanto?', 'troco', 'inputmode="decimal" placeholder="Deixe em branco se não precisar"') : ''}
     ${f.pagamento === 'pix' ? pixNoPedido() : ''}
     ${f.pagamento === 'pix_online' ? '<p class="pista">Na próxima tela aparece o Pix para pagar. Pagou, o pedido vai direto para a cozinha.</p>' : ''}

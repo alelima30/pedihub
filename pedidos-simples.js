@@ -78,6 +78,18 @@ function comoRecebe(p){
   if(p.entrega === 'mesa') return 'Mesa ' + escapar(p.mesa || '');
   return 'Retirada';
 }
+/* O aviso "saiu para entrega" (app.html, mensagemSaiuZap): na Simples é um
+   botão só, verde, acima do próximo passo. Enviado, vira uma linha. */
+function zapSaiu(p){
+  if(typeof temZapSaiu !== 'function' || !temZapSaiu(p)) return '';
+  if(NA_NUVEM) buscarTokenDoPedido(p.id);
+  const href = escapar(hrefSaiuZap(p));
+  if(zapEnviados()[p.id + ':saiu']) return `<p class="ps-zap-feito"><span>✓ <b>Avisado que saiu</b></span>
+      <a href="${href}" target="_blank" rel="noopener" data-id="${p.id}" data-zap="saiu"
+         onclick="marcarZapEnviado(this.dataset.id + ':saiu')">Enviar de novo</a></p>`;
+  return `<a class="ps-zap" href="${href}" target="_blank" rel="noopener" data-id="${p.id}" data-zap="saiu"
+      onclick="marcarZapEnviado(this.dataset.id + ':saiu')">${ico('whatsapp')}Avisar que saiu, no WhatsApp</a>`;
+}
 function pagamento(p){
   if(p.pagoOnline) return '<span class="ps-pago">Pago no Pix</span>';
   return escapar(PEDIDO_PAGAMENTO[p.pagamento] || p.pagamento || '') + (p.troco ? ' · troco para ' + real(Number(p.troco)) : '');
@@ -160,6 +172,7 @@ function cartao(p){
       <b class="ps-total">${real(Number(p.total))}${p.taxaACombinar ? ' <small>+ taxa</small>' : ''}</b>
     </div>
     ${p.taxaACombinar ? '<p class="ps-fora">Bairro fora da lista: ao aceitar, você diz a taxa de entrega.</p>' : ''}
+    ${zapSaiu(p)}
     <div class="ps-acoes">
       ${passo ? `<button type="button" class="ps-btn ps-btn-p ps-passo" ${mexendo ? 'disabled' : ''}
         onclick="PS.mudar('${p.id}', '${passo[0]}')">${mexendo ? 'Um momento…' : passo[1]}</button>` : ''}

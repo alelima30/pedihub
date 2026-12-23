@@ -130,6 +130,26 @@ await c.click('#btPrincipal');
 await c.waitForTimeout(500);
 const opcoes = await c.$$eval('.pd-op', e => e.map(x => x.textContent.replace(/\s+/g, ' ').trim()));
 verdade('"Pix online · pague agora" aparece entre as formas de pagamento', opcoes.includes('Pix online · pague agora'), JSON.stringify(opcoes));
+/* "Tem hora que aparece o Pix online e tem hora que não": some no bairro fora
+   da lista (sem a taxa, não dá para cobrar o total agora), e o link diz o porquê. */
+const semPix = await c.evaluate(() => {
+  const antes = JSON.stringify(pedidosCasa);
+  Object.assign(pedidosCasa, { foraDaLista: true, taxas: [{ bairro: 'Centro', taxa: 5 }] });
+  escolherNoPedido('entrega', 'entrega');
+  escolherBairro(FORA_DA_LISTA);
+  const ops = () => [...document.querySelectorAll('#pdOpsPagamento .pd-op')].map(b => b.textContent.trim());
+  const r = { fora: ops(), aviso: ((document.querySelector('.pd-sem-pix-online') || {}).textContent || '').replace(/\s+/g, ' ') };
+  escolherBairro('Centro');
+  r.lista = ops();
+  r.avisoNaLista = !!document.querySelector('.pd-sem-pix-online');
+  pedidosCasa = JSON.parse(antes);
+  formDoPedido().foraDaLista = false;
+  escolherNoPedido('entrega', 'retirada');
+  return r;
+});
+verdade('bairro fora da lista: o Pix online sai', !semPix.fora.some(t => /Pix online/.test(t)), JSON.stringify(semPix.fora));
+verdade('e o link explica: a taxa ainda vai ser combinada', /Como o seu bairro não está na lista, a taxa de entrega ainda vai ser combinada\. Por isso o Pix online não aparece/.test(semPix.aviso), semPix.aviso);
+verdade('bairro da lista: o Pix online volta, sem o aviso', semPix.lista.some(t => /Pix online/.test(t)) && !semPix.avisoNaLista, JSON.stringify(semPix));
 await c.click('.pd-op:has-text("Retirar no local")');
 await c.fill('#pdNome', 'Paula Dias');
 await c.fill('#pdTel', '11972220011');
@@ -189,6 +209,19 @@ verdade('a tela diz que foi cancelado porque o Pix não foi pago',
 secao('6. Desconectar');
 await pd.evaluate(() => { irPara('pedidos'); abrirConfigPedidos(); });
 await pd.waitForSelector('#pcPixOnline', { timeout: 10000 });
+// Sem resposta do servidor: não diz "Conecte o Mercado Pago" (a casa está conectada).
+const semResposta = await pd.evaluate(async () => {
+  const velho = Dados.chamar;
+  Dados.chamar = (f, a) => f === 'mp_conta_status' ? Promise.reject(new Error('sem internet')) : velho.call(Dados, f, a);
+  try{ await pintarMpConfig(cfgPedidosDoSalao()); } finally { Dados.chamar = velho; }
+  return { txt: document.getElementById('pcMpEstado').textContent.replace(/\s+/g, ' '),
+    conectar: !!document.getElementById('btConectarMp'), caixa: !!document.getElementById('pcPixOnline') };
+});
+verdade('internet caindo: "Não consegui conferir", sem o botão Conectar',
+  /Não consegui conferir o Mercado Pago agora/.test(semResposta.txt) && !semResposta.conectar && !semResposta.caixa, JSON.stringify(semResposta));
+await pd.click('#pcMpEstado button:has-text("Tentar de novo")');
+await pd.waitForSelector('#pcPixOnline', { timeout: 10000 });
+ok('"Tentar de novo" volta a caixa do Pix online');
 await pd.click('#pcMpEstado button:has-text("Desconectar")');
 await pd.waitForSelector('#btConectarMp', { timeout: 10000 });
 igual('o banco esqueceu a conta', (await um(`select count(*)::int n from public.mp_contas where salao_id = $1`, [salaoId])).n, 0);
@@ -198,6 +231,13 @@ await c.evaluate(id => { mudarNoCarrinho(id, 1); irPara('pedido'); }, prod);
 await c.waitForTimeout(600);
 verdade('e o link para de oferecer o Pix online',
   !(await c.$$eval('.pd-op', e => e.map(x => x.textContent))).some(t => /Pix online/.test(t)));
+// "Só aparecer essa mensagem quando tiver o Pix online": sem ele, o bairro fora da lista não ganha a frase.
+verdade('sem Pix online, o bairro fora da lista não mostra a frase do Pix online', await c.evaluate(() => {
+  Object.assign(pedidosCasa, { foraDaLista: true, taxas: [{ bairro: 'Centro', taxa: 5 }] });
+  escolherNoPedido('entrega', 'entrega');
+  escolherBairro(FORA_DA_LISTA);
+  return taxaACombinar() && !document.querySelector('.pd-sem-pix-online');
+}));
 igual('a 412px nada vaza para o lado', await c.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0);
 
 igual('nenhum erro de JavaScript', erros, []);

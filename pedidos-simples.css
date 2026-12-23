@@ -122,6 +122,15 @@
 .ps-pago{ color:var(--ps-ok); font-weight:700 }
 
 .ps-acoes{ display:flex; gap:8px }
+/* O aviso "saiu para entrega" no WhatsApp do cliente. */
+.ps-zap{ display:flex; align-items:center; justify-content:center; gap:8px; min-height:46px; padding:10px 12px;
+  border-radius:12px; background:#25D366; color:#fff; font-weight:750; font-size:15px; text-decoration:none }
+.ps-zap:hover{ background:#1EBE5B }
+.ps-zap .ic-svg{ width:19px; height:19px }
+.ps-zap-feito{ display:flex; align-items:center; justify-content:space-between; gap:8px; margin:0;
+  font-size:13.5px; color:var(--txt2) }
+.ps-zap-feito b{ color:var(--ps-ok) }
+.ps-zap-feito a{ color:var(--marca); font-weight:700 }
 .ps-passo{ flex:1 1 auto; min-height:48px; font-size:16px }
 .ps-detalhes{ flex:none; min-height:48px }
 

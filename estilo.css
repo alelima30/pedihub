@@ -6132,6 +6132,9 @@ body.tem-fundo .pd-aviso{
 .pd-zap.feito{ border-style:dashed; background:transparent; padding:9px 12px; font-size:13px; color:var(--txt2) }
 .pd-zap.feito b{ color:#15803D }
 .pd-zap-de-novo{ font-size:13px; font-weight:600; color:var(--marca) }
+/* O aviso "saiu para entrega": azul, para não confundir com o primeiro (já enviado). */
+.pd-zap.pd-zap-saiu{ border-color:#60A5FA; background:color-mix(in srgb, #3B82F6 9%, var(--painel)) }
+.pd-zap.pd-zap-saiu.feito{ border-color:var(--borda-forte); background:transparent }
 
 /* ── OS ADICIONAIS NUMA FOLHA POR CIMA (Novo pedido e garçom) ───────────────
    Fora da janela, no body: sempre à vista no celular, com o "Pôr no pedido"

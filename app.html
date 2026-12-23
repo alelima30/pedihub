@@ -2425,7 +2425,7 @@ function ligarViradaDoDia(){
 
    Sobe a cada correção publicada. É o mesmo número do `sw.js`, e é de
    propósito: se os dois discordassem, o carimbo mentiria. */
-const VERSAO_APP = 'v9.6d1523';
+const VERSAO_APP = 'v9.41f8a5';
 
 function recarregarDeVerdade(){
   /* Recarregar com F5 pode devolver a mesma página do cache. Isto derruba o
@@ -25221,7 +25221,8 @@ function ppHtml(){
         <li><b>Jeito de ver os pedidos:</b> no alto de Pedidos, escolha <b>Lista</b>, <b>Quadro</b> ou <b>Simples</b>
           (só os pedidos, um botão por pedido e uma cor por etapa). Vale para cada aparelho.</li>
         <li><b>Avisar o cliente:</b> pedido aceito, toque em <b>Avise o cliente no WhatsApp</b>. Vai a mensagem com os
-          itens, o total, a chave Pix e o link para ele acompanhar.</li>
+          itens, o total, a chave Pix e o link para ele acompanhar. Quando sair para entrega, toque em <b>Avise que
+          saiu para entrega</b>: vai uma mensagem curta, com o entregador e o total.</li>
         <li><b>Taxa a combinar:</b> pedido de bairro fora da lista chega sem a taxa. Diga a taxa e depois aceite: o
           cliente vê o valor na tela do pedido.</li>
         <li><b>Pausar o link:</b> desligue <b>Recebendo pedidos</b>, no alto de Pedidos. O cliente vê o cardápio, mas não pede.</li>
@@ -25947,8 +25948,17 @@ async function pintarMpConfig(c){
   if(!alvo) return;
   if(!NA_NUVEM){ alvo.innerHTML = '<p class="ajuda">Disponível com o PediHub na nuvem.</p>'; return; }
   let st = null;
-  try{ st = await Dados.chamar('mp_conta_status', { p_salao: salaoAtual }); }catch(e){ st = null; }
+  let falhou = false;
+  try{ st = await Dados.chamar('mp_conta_status', { p_salao: salaoAtual }); }catch(e){ st = null; falhou = true; }
   if(!document.getElementById('pcMpEstado')) return;
+  /* Sem resposta do servidor (internet caindo), NÃO dizer "Conecte o Mercado
+     Pago": a casa conectada via a caixa do Pix online sumir e voltar. Sem a
+     caixa, o Salvar mantém o Pix online como estava. */
+  if(falhou){
+    alvo.innerHTML = `<p class="ajuda">Não consegui conferir o Mercado Pago agora. O Pix online continua como estava.</p>
+      <button type="button" class="btn btn-peq" onclick="pintarMpConfig(cfgPedidosDoSalao())">Tentar de novo</button>`;
+    return;
+  }
   if(st && st.conectado){
     alvo.innerHTML = `<p class="mp-ok">✓ Mercado Pago conectado${st.conta ? ' (conta final ' + escapar(String(st.conta)) + ')' : ''}</p>
       <label class="check"><input type="checkbox" id="pcPixOnline" ${c.pixOnline ? 'checked' : ''}>
@@ -26513,7 +26523,15 @@ function marcarZapEnviado(id){
   const n = {};
   Object.keys(m).sort((a, b) => m[b] - m[a]).slice(0, 300).forEach(k => { n[k] = m[k]; });
   try{ localStorage.setItem(CHAVE_ZAP_ENVIADO, JSON.stringify(n)); }catch(e){}
-  setTimeout(() => { if(telaAtual === 'pedidos') desenharPedidos(); }, 600);
+  setTimeout(() => {
+    if(telaAtual === 'pedidos') desenharPedidos();
+    else if(telaAtual === 'pedidos3' && window.PS) PS.desenhar();
+    else if(telaAtual === 'pedidos2' && window.P2){
+      // No Quadro a moldura mora na janela de detalhes: redesenha a janela aberta.
+      const pid = String(id).split(':')[0];
+      if(P2.detalhe === pid && document.querySelector('#fundo.on #modalCorpo .p2-det')) P2.detalhes(pid);
+    }
+  }, 600);
 }
 function linkDoPedido(token){
   return token ? pdLinkDoSalao() + '&pedido=' + encodeURIComponent(token) : '';
@@ -26603,6 +26621,45 @@ function hrefZapDoPedido(p){
   return 'https://wa.me/' + (tel.length > 11 ? tel : '55' + tel) + '?text='
     + encodeURIComponent(mensagemDoPedidoZap(p, linkDoPedido(tokensDosPedidos[p.id])));
 }
+/* ── O AVISO "SAIU PARA ENTREGA" ────────────────────────────────────────────
+   "Quando sair pra entrega, aparecer uma mensagem para eu enviar no WhatsApp
+   do cliente." Tocou em Saiu para entrega, a moldura volta (agora azul) com
+   "Avise que saiu para entrega": uma mensagem CURTA, sem repetir o pedido
+   inteiro que o cliente já recebeu ao ser aceito. Vai o entregador (se tem),
+   o endereço, o total e o pagamento (Pix ainda não pago leva a chave, para
+   pagar antes de o entregador chegar) e o link para acompanhar. Lembrado à
+   parte do primeiro aviso (`id:saiu`), neste aparelho. Lista, Quadro e
+   Simples usam estas mesmas funções. Vale para qualquer casa. */
+function mensagemSaiuZap(p, link){
+  const sl = acharSalao(salaoAtual) || {};
+  const e = p.endereco || {};
+  const primeiro = String(p.nome || '').trim().split(/\s+/)[0];
+  const L = ['🛵 *Seu pedido saiu para entrega!*', '',
+    (primeiro ? 'Olá, ' + primeiro + '! ' : 'Olá! ') + 'O pedido *#' + p.numero + '*'
+      + (sl.nome ? ' da *' + sl.nome + '*' : '') + ' já está a caminho.', ''];
+  if(p.entregador) L.push('*Entregador:* ' + p.entregador);
+  const bairro = e.bairro || p.bairro;
+  if(e.rua) L.push('*Entrega em:* ' + e.rua + (e.numero ? ', ' + e.numero : '') + (bairro ? ' · ' + bairro : ''));
+  L.push('*Total:* ' + real(Number(p.total)) + (p.taxaACombinar ? ' + taxa de entrega' : ''));
+  if(p.pagoOnline) L.push('✅ Já está pago pelo Pix');
+  else {
+    L.push('*Pagamento:* ' + (PEDIDO_PAGAMENTO[p.pagamento] || p.pagamento || '')
+      + (p.troco ? ', troco para ' + real(Number(p.troco)) : ''));
+    const pag = window.Funcionamento ? Funcionamento.pagamentos((sl.cfg || {}).pagamentos) : null;
+    if(p.pagamento === 'pix' && pag && pag.pix) L.push('*Chave Pix:* ' + pag.pix);
+  }
+  if(link) L.push('', 'Acompanhe aqui:', link);
+  return L.join('\n');
+}
+function hrefSaiuZap(p){
+  const tel = String(p.telefone || '').replace(/\D/g, '');
+  return 'https://wa.me/' + (tel.length > 11 ? tel : '55' + tel) + '?text='
+    + encodeURIComponent(mensagemSaiuZap(p, linkDoPedido(tokensDosPedidos[p.id])));
+}
+// Tem o aviso de saída? Só entrega a caminho, com o telefone do cliente.
+function temZapSaiu(p){
+  return !!(p && p.status === 'saiu' && p.entrega === 'entrega' && String(p.telefone || '').replace(/\D/g, ''));
+}
 // O código do pedido vem antes do toque; ao chegar, o botão ganha o link.
 function buscarTokenDoPedido(id){
   if(id in tokensDosPedidos) return;
@@ -26610,23 +26667,38 @@ function buscarTokenDoPedido(id){
   Dados.chamar('token_do_pedido', { p_pedido: id }).then(t => {
     tokensDosPedidos[id] = Array.isArray(t) ? t[0] : t;
     const p = (pedidosLista || []).find(x => x.id === id);
-    if(p) document.querySelectorAll(`.pd-zap a[data-id="${id}"]`).forEach(a => { a.href = hrefZapDoPedido(p); });
+    if(p) document.querySelectorAll(`a[data-zap][data-id="${id}"]`).forEach(a => {
+      a.href = a.dataset.zap === 'saiu' ? hrefSaiuZap(p) : hrefZapDoPedido(p); });
   }).catch(() => {});   // banco sem o 86: a mensagem vai sem o link, com o resto
 }
 function caixaZapDoPedido(p){
   const tel = String(p.telefone || '').replace(/\D/g, '');
   if(!tel || !['em_preparo', 'saiu', 'pronto'].includes(p.status)) return '';
   if(NA_NUVEM) buscarTokenDoPedido(p.id);
+  if(temZapSaiu(p)){
+    const avisado = !!zapEnviados()[p.id + ':saiu'];
+    const href = escapar(hrefSaiuZap(p));
+    return `<div class="pd-zap pd-zap-saiu${avisado ? ' feito' : ''}">
+      ${avisado
+        ? `<span>✓ <b>Avisado que saiu para entrega</b></span>
+           <a class="pd-zap-de-novo" href="${href}" target="_blank" rel="noopener"
+              data-id="${p.id}" data-zap="saiu" onclick="marcarZapEnviado(this.dataset.id + ':saiu')">Enviar de novo</a>`
+        : `<div class="pd-zap-txt"><b>🛵 Avise que saiu para entrega</b>
+             <span>Vai uma mensagem curta para o cliente: o pedido saiu, o entregador, o total e o link para acompanhar.</span></div>
+           <a class="btn pd-zap-b" href="${href}" target="_blank" rel="noopener"
+              data-id="${p.id}" data-zap="saiu" onclick="marcarZapEnviado(this.dataset.id + ':saiu')"><span data-ico="whatsapp"></span>Enviar no WhatsApp</a>`}
+    </div>`;
+  }
   const feito = !!zapEnviados()[p.id];
   return `<div class="pd-zap${feito ? ' feito' : ''}">
     ${feito
       ? `<span>✓ <b>Enviado no WhatsApp</b>: o cliente tem o resumo e o link para acompanhar.</span>
          <a class="pd-zap-de-novo" href="${escapar(hrefZapDoPedido(p))}" target="_blank" rel="noopener"
-            data-id="${p.id}" onclick="marcarZapEnviado(this.dataset.id)">Enviar de novo</a>`
+            data-id="${p.id}" data-zap="pedido" onclick="marcarZapEnviado(this.dataset.id)">Enviar de novo</a>`
       : `<div class="pd-zap-txt"><b>📲 Avise o cliente no WhatsApp</b>
            <span>Vai o resumo do pedido e o link <b>Acompanhar pedido</b>, pelo seu WhatsApp.</span></div>
          <a class="btn pd-zap-b" href="${escapar(hrefZapDoPedido(p))}" target="_blank" rel="noopener"
-            data-id="${p.id}" onclick="marcarZapEnviado(this.dataset.id)"><span data-ico="whatsapp"></span>Enviar no WhatsApp</a>`}
+            data-id="${p.id}" data-zap="pedido" onclick="marcarZapEnviado(this.dataset.id)"><span data-ico="whatsapp"></span>Enviar no WhatsApp</a>`}
   </div>`;
 }
 
