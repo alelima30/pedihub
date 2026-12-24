@@ -2425,7 +2425,7 @@ function ligarViradaDoDia(){
 
    Sobe a cada correção publicada. É o mesmo número do `sw.js`, e é de
    propósito: se os dois discordassem, o carimbo mentiria. */
-const VERSAO_APP = 'v9.56f16e';
+const VERSAO_APP = 'v9.ad4dc5';
 
 function recarregarDeVerdade(){
   /* Recarregar com F5 pode devolver a mesma página do cache. Isto derruba o
@@ -25224,7 +25224,8 @@ function ppHtml(){
           (só os pedidos, um botão por pedido e uma cor por etapa). Vale para cada aparelho.</li>
         <li><b>Avisar o cliente:</b> pedido aceito, toque em <b>Avise o cliente no WhatsApp</b>. Vai a mensagem com os
           itens, o total, a chave Pix e o link para ele acompanhar. Quando sair para entrega, toque em <b>Avise que
-          saiu para entrega</b>: vai uma mensagem curta, com o entregador e o total.</li>
+          saiu para entrega</b>: vai uma mensagem curta, com o entregador e o total. Na retirada, quando ficar pronto,
+          toque em <b>Avise que está pronto para retirada</b>: o cliente fica sabendo que já pode vir buscar.</li>
         <li><b>Taxa a combinar:</b> pedido de bairro fora da lista chega sem a taxa. Diga a taxa e depois aceite: o
           cliente vê o valor na tela do pedido.</li>
         <li><b>Pix recebido:</b> o cliente pagou pela chave Pix? Confira no app do seu banco e toque em <b>Pix
@@ -26712,6 +26713,43 @@ function hrefSaiuZap(p){
 function temZapSaiu(p){
   return !!(p && p.status === 'saiu' && p.entrega === 'entrega' && String(p.telefone || '').replace(/\D/g, ''));
 }
+/* ── O AVISO "PRONTO PARA RETIRADA" ─────────────────────────────────────────
+   "Quando o lanche tiver para retirada... tem que ter uma mensagem para
+   enviar para o cliente que está pronto para retirada." Tocou em Pronto para
+   retirar, a moldura volta (agora roxa) com "Avise que está pronto para
+   retirada": curta, como a da saída. Vai onde buscar (o endereço da casa), o
+   total e o pagamento, e o número do pedido para dizer no balcão. Sem link:
+   o cliente não precisa acompanhar mais nada, é só vir. Lembrado à parte
+   (`id:pronto`), neste aparelho. Só retirada: mesa não tem o que avisar.
+   Lista, Quadro e Simples usam estas mesmas funções. Vale para qualquer casa. */
+function mensagemProntoZap(p){
+  const sl = acharSalao(salaoAtual) || {};
+  const primeiro = String(p.nome || '').trim().split(/\s+/)[0];
+  const L = ['✅ *Seu pedido está pronto para retirada!*', '',
+    (primeiro ? 'Olá, ' + primeiro + '! ' : 'Olá! ') + 'O pedido *#' + p.numero + '*'
+      + (sl.nome ? ' da *' + sl.nome + '*' : '') + ' já está pronto. Pode vir buscar.', ''];
+  const end = window.Endereco ? Endereco.linha(sl.endereco) : '';
+  if(end) L.push('*Retirar em:* ' + end);
+  L.push('*Total:* ' + real(Number(p.total)));
+  if(pedidoPago(p)) L.push('✅ Já está pago pelo Pix');
+  else {
+    L.push('*Pagamento:* ' + (PEDIDO_PAGAMENTO[p.pagamento] || p.pagamento || '')
+      + (p.troco ? ', troco para ' + real(Number(p.troco)) : ''));
+    const pag = window.Funcionamento ? Funcionamento.pagamentos((sl.cfg || {}).pagamentos) : null;
+    if(p.pagamento === 'pix' && pag && pag.pix) L.push('*Chave Pix:* ' + pag.pix);
+  }
+  L.push('', 'No balcão, é só dizer o número do pedido: *#' + p.numero + '*.');
+  return L.join('\n');
+}
+function hrefProntoZap(p){
+  const tel = String(p.telefone || '').replace(/\D/g, '');
+  return 'https://wa.me/' + (tel.length > 11 ? tel : '55' + tel) + '?text=' + encodeURIComponent(mensagemProntoZap(p));
+}
+// Tem o aviso de pronto? Só retirada pronta, com o telefone do cliente.
+function temZapPronto(p){
+  return !!(p && p.status === 'pronto' && p.entrega !== 'entrega' && p.entrega !== 'mesa'
+    && String(p.telefone || '').replace(/\D/g, ''));
+}
 // O código do pedido vem antes do toque; ao chegar, o botão ganha o link.
 function buscarTokenDoPedido(id){
   if(id in tokensDosPedidos) return;
@@ -26720,13 +26758,27 @@ function buscarTokenDoPedido(id){
     tokensDosPedidos[id] = Array.isArray(t) ? t[0] : t;
     const p = (pedidosLista || []).find(x => x.id === id);
     if(p) document.querySelectorAll(`a[data-zap][data-id="${id}"]`).forEach(a => {
-      a.href = a.dataset.zap === 'saiu' ? hrefSaiuZap(p) : hrefZapDoPedido(p); });
+      a.href = a.dataset.zap === 'saiu' ? hrefSaiuZap(p) : a.dataset.zap === 'pronto' ? hrefProntoZap(p) : hrefZapDoPedido(p); });
   }).catch(() => {});   // banco sem o 86: a mensagem vai sem o link, com o resto
 }
 function caixaZapDoPedido(p){
   const tel = String(p.telefone || '').replace(/\D/g, '');
   if(!tel || !['em_preparo', 'saiu', 'pronto'].includes(p.status)) return '';
   if(NA_NUVEM) buscarTokenDoPedido(p.id);
+  if(temZapPronto(p)){
+    const avisado = !!zapEnviados()[p.id + ':pronto'];
+    const href = escapar(hrefProntoZap(p));
+    return `<div class="pd-zap pd-zap-pronto${avisado ? ' feito' : ''}">
+      ${avisado
+        ? `<span>✓ <b>Avisado que está pronto para retirada</b></span>
+           <a class="pd-zap-de-novo" href="${href}" target="_blank" rel="noopener"
+              data-id="${p.id}" data-zap="pronto" onclick="marcarZapEnviado(this.dataset.id + ':pronto')">Enviar de novo</a>`
+        : `<div class="pd-zap-txt"><b>🛍️ Avise que está pronto para retirada</b>
+             <span>Vai uma mensagem curta para o cliente: o pedido está pronto, o endereço, o total e o pagamento.</span></div>
+           <a class="btn pd-zap-b" href="${href}" target="_blank" rel="noopener"
+              data-id="${p.id}" data-zap="pronto" onclick="marcarZapEnviado(this.dataset.id + ':pronto')"><span data-ico="whatsapp"></span>Enviar no WhatsApp</a>`}
+    </div>`;
+  }
   if(temZapSaiu(p)){
     const avisado = !!zapEnviados()[p.id + ':saiu'];
     const href = escapar(hrefSaiuZap(p));

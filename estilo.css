@@ -6142,6 +6142,9 @@ body.tem-fundo .pd-aviso{
 /* O aviso "saiu para entrega": azul, para não confundir com o primeiro (já enviado). */
 .pd-zap.pd-zap-saiu{ border-color:#60A5FA; background:color-mix(in srgb, #3B82F6 9%, var(--painel)) }
 .pd-zap.pd-zap-saiu.feito{ border-color:var(--borda-forte); background:transparent }
+/* "Avise que está pronto para retirada": a mesma moldura, roxa como a etapa Pronto. */
+.pd-zap.pd-zap-pronto{ border-color:#A78BFA; background:color-mix(in srgb, #8B5CF6 9%, var(--painel)) }
+.pd-zap.pd-zap-pronto.feito{ border-color:var(--borda-forte); background:transparent }
 
 /* ── PIX RECEBIDO (100): o Pix pela chave, conferido no banco pela casa ────
    Amarelo enquanto falta conferir; verde depois de marcado (com Desfazer). */

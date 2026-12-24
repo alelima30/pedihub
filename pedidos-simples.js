@@ -81,6 +81,7 @@ function comoRecebe(p){
 /* O aviso "saiu para entrega" (app.html, mensagemSaiuZap): na Simples é um
    botão só, verde, acima do próximo passo. Enviado, vira uma linha. */
 function zapSaiu(p){
+  if(typeof temZapPronto === 'function' && temZapPronto(p)) return zapPronto(p);
   if(typeof temZapSaiu !== 'function' || !temZapSaiu(p)) return '';
   if(NA_NUVEM) buscarTokenDoPedido(p.id);
   const href = escapar(hrefSaiuZap(p));
@@ -89,6 +90,16 @@ function zapSaiu(p){
          onclick="marcarZapEnviado(this.dataset.id + ':saiu')">Enviar de novo</a></p>`;
   return `<a class="ps-zap" href="${href}" target="_blank" rel="noopener" data-id="${p.id}" data-zap="saiu"
       onclick="marcarZapEnviado(this.dataset.id + ':saiu')">${ico('whatsapp')}Avisar que saiu, no WhatsApp</a>`;
+}
+/* O aviso "pronto para retirada" (app.html, mensagemProntoZap): o mesmo
+   botão verde, para a retirada que ficou pronta. */
+function zapPronto(p){
+  const href = escapar(hrefProntoZap(p));
+  if(zapEnviados()[p.id + ':pronto']) return `<p class="ps-zap-feito"><span>✓ <b>Avisado que está pronto</b></span>
+      <a href="${href}" target="_blank" rel="noopener" data-id="${p.id}" data-zap="pronto"
+         onclick="marcarZapEnviado(this.dataset.id + ':pronto')">Enviar de novo</a></p>`;
+  return `<a class="ps-zap" href="${href}" target="_blank" rel="noopener" data-id="${p.id}" data-zap="pronto"
+      onclick="marcarZapEnviado(this.dataset.id + ':pronto')">${ico('whatsapp')}Avisar que está pronto, no WhatsApp</a>`;
 }
 /* Pix recebido (100): o Pix pela chave, a casa confere no banco e marca. */
 function pixRecebido(p){
