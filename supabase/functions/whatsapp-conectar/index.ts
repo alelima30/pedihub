@@ -50,7 +50,7 @@ const ctx = {
     // O ID do app PediHub na Meta. Público (é o mesmo do config.js); o segredo é o META_APP_SECRET.
     appId: Deno.env.get('META_APP_ID') ?? '30677137678555790',
     appSecret: Deno.env.get('META_APP_SECRET') ?? '',
-    versao: Deno.env.get('WHATSAPP_API_VERSAO') ?? 'v21.0',
+    versao: Deno.env.get('WHATSAPP_API_VERSAO') ?? 'v27.0',
     idioma: Deno.env.get('WHATSAPP_IDIOMA') ?? 'pt_BR',
   },
 };

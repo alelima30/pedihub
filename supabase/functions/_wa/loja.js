@@ -9,7 +9,7 @@
    Tudo o que vem de fora chega por `ctx`:
      ctx.fetch   o fetch (o de verdade, ou o falso da bancada)
      ctx.rpc     chama uma função do banco como SERVIDOR (service_role)
-     ctx.env     appId, appSecret, versao (v21.0), idioma (pt_BR), graph
+     ctx.env     appId, appSecret, versao (v27.0), idioma (pt_BR), graph
                  (https://graph.facebook.com, ou a Meta falsa)
 
    ── COMO A CASA CONECTA ──────────────────────────────────────────────────
@@ -52,7 +52,7 @@ export const MODELOS = {
     exemplo: ['Bruna', '12', 'Lanche do Zé', 'acabou a massa'] },
 };
 
-const versao = ctx => (ctx.env && ctx.env.versao) || 'v21.0';
+const versao = ctx => (ctx.env && ctx.env.versao) || 'v27.0';
 const idioma = ctx => (ctx.env && ctx.env.idioma) || 'pt_BR';
 const base = ctx => ((ctx.env && ctx.env.graph) || GRAPH) + '/' + versao(ctx);
 

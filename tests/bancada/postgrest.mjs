@@ -345,7 +345,7 @@ async function rpcWa(nome, args){
   finally{ cli.release(); }
 }
 const ctxWa = { fetch: fetchMetaFalsa, rpc: rpcWa,
-  env: { appId: 'META-APP', appSecret: 'meta-segredo', graph: 'http://meta-falsa', versao: 'v21.0', idioma: 'pt_BR' } };
+  env: { appId: 'META-APP', appSecret: 'meta-segredo', graph: 'http://meta-falsa', versao: 'v27.0', idioma: 'pt_BR' } };
 
 const http_ = http.createServer(async (req, res) => {
   const u = new URL(req.url, 'http://x');

@@ -29,7 +29,7 @@ No painel do Supabase, em **Edge Functions → Secrets**:
 ```
 WHATSAPP_TOKEN        o token permanente do app da Meta
 WHATSAPP_PHONE_ID     o id do número (Phone Number ID), não o telefone
-WHATSAPP_API_VERSAO   opcional; o padrão é v21.0
+WHATSAPP_API_VERSAO   opcional; o padrão é v27.0
 CRON_SEGREDO          uma frase qualquer, sua, para o cron provar quem é
 ```
 

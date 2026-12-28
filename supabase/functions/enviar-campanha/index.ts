@@ -34,7 +34,7 @@ const SUPABASE_URL  = Deno.env.get('SUPABASE_URL')!;
 const SERVICE_KEY   = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
 const WA_TOKEN      = Deno.env.get('WHATSAPP_TOKEN')!;
 const WA_PHONE_ID   = Deno.env.get('WHATSAPP_PHONE_ID')!;
-const WA_VERSAO     = Deno.env.get('WHATSAPP_API_VERSAO') ?? 'v21.0';
+const WA_VERSAO     = Deno.env.get('WHATSAPP_API_VERSAO') ?? 'v27.0';
 
 /* Teto de tempo por chamada. A função de borda é derrubada quando estoura o
    limite da plataforma; parar sozinho antes disso deixa a fila num estado
