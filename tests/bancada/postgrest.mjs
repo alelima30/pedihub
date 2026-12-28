@@ -7,6 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import pg from 'pg';
 import * as MP from '../../supabase/functions/_mp/pix.js';
+import * as WA from '../../supabase/functions/_wa/loja.js';
 
 const RAIZ = new URL('../..', import.meta.url).pathname;
 /* ── DATA É TEXTO, COMO O POSTGREST DE VERDADE DEVOLVE ────────────────────
@@ -267,6 +268,85 @@ const ctxMp = {
          avisoUrl: id => BANCADA_URL + '/functions/v1/pix-pedido?aviso=' + id },
 };
 
+/* ── A META DE MENTIRA (101) ──────────────────────────────────────────────
+   O WhatsApp da lanchonete passa pelo MESMO arquivo que vai para o ar
+   (supabase/functions/_wa/loja.js); aqui só o `fetch` é trocado por esta
+   Graph API falsa. Uma conta (WABA) com um número, os modelos que a casa
+   cria e as mensagens que saem.
+
+     POST /meta-falsa/estado { semCartao, aprovar, zerar }   muda a Meta
+     GET  /meta-falsa/enviadas                              o que saiu
+     POST /bancada/despachar-whatsapp                       uma volta do worker */
+const metaFalsa = { seq: 0, modelos: new Map(), enviadas: [], semCartao: false, assinada: false, registrada: false };
+const META_WABA = '102030405060', META_PHONE = '908070605040';
+async function fetchMetaFalsa(url, opc = {}){
+  const u = new URL(url);
+  const corpo = opc.body ? JSON.parse(opc.body) : {};
+  const resp = (status, obj) => ({ ok: status < 400, status, json: async () => obj });
+  const erro = (code, message) => resp(400, { error: { code, message } });
+  const caminho = u.pathname.replace(/^\/v\d+\.\d+/, '');
+  const metodo = opc.method || 'GET';
+  if(caminho === '/oauth/access_token'){
+    if(u.searchParams.get('client_id') !== 'META-APP' || u.searchParams.get('client_secret') !== 'meta-segredo') return erro(101, 'bad app');
+    return u.searchParams.get('code') === 'CODIGO-META'
+      ? resp(200, { access_token: 'EAA-falso-' + (++metaFalsa.seq), token_type: 'bearer' }) : erro(100, 'invalid code');
+  }
+  if(caminho === '/debug_token'){
+    if(u.searchParams.get('access_token') !== 'META-APP|meta-segredo') return erro(190, 'bad app token');
+    const ok = String(u.searchParams.get('input_token') || '').startsWith('EAA-falso-');
+    return resp(200, { data: { is_valid: ok, granular_scopes: ok ? [
+      { scope: 'whatsapp_business_management', target_ids: [META_WABA] },
+      { scope: 'whatsapp_business_messaging', target_ids: [META_WABA] }] : [] } });
+  }
+  const token = String((opc.headers || {}).Authorization || '').replace('Bearer ', '');
+  if(!token.startsWith('EAA-falso-')) return erro(190, 'invalid token');
+  if(caminho === '/' + META_WABA + '/phone_numbers')
+    return resp(200, { data: [{ id: META_PHONE, display_phone_number: '+55 11 98111-3310', verified_name: 'Lanche da Bancada' }] });
+  if(caminho === '/' + META_WABA + '/subscribed_apps'){ metaFalsa.assinada = metodo !== 'DELETE'; return resp(200, { success: true }); }
+  if(caminho === '/' + META_PHONE + '/register'){
+    if(!/^\d{6}$/.test(String(corpo.pin || ''))) return erro(100, 'pin');
+    metaFalsa.registrada = true; return resp(200, { success: true });
+  }
+  if(caminho === '/' + META_WABA + '/message_templates'){
+    if(metodo === 'POST'){
+      if(metaFalsa.modelos.has(corpo.name)) return erro(100, 'already exists');
+      const n = (String((corpo.components || [])[0]?.text || '').match(/\{\{\d+\}\}/g) || []).length;
+      if(corpo.category !== 'UTILITY' || n !== (((corpo.components || [])[0]?.example?.body_text || [])[0] || []).length) return erro(100, 'bad template');
+      metaFalsa.modelos.set(corpo.name, { name: corpo.name, language: corpo.language, status: 'PENDING', n });
+      return resp(200, { id: String(++metaFalsa.seq), status: 'PENDING', category: 'UTILITY' });
+    }
+    return resp(200, { data: [...metaFalsa.modelos.values()].map(m => ({ name: m.name, status: m.status, language: m.language })) });
+  }
+  if(caminho === '/' + META_PHONE + '/messages' && metodo === 'POST'){
+    if(metaFalsa.semCartao) return erro(131042, 'Business eligibility payment issue');
+    const m = metaFalsa.modelos.get(corpo.template?.name);
+    if(!m || m.status !== 'APPROVED') return erro(132001, 'Template name does not exist in the translation');
+    const vars = corpo.template?.components?.[0]?.parameters || [];
+    if(vars.length !== m.n) return erro(132000, 'Number of parameters does not match');
+    const id = 'wamid.FALSO.' + (++metaFalsa.seq);
+    metaFalsa.enviadas.push({ id, para: corpo.to, modelo: corpo.template.name, vars: vars.map(v => v.text) });
+    return resp(200, { messages: [{ id }] });
+  }
+  return resp(404, { error: { code: 803, message: 'not found ' + caminho } });
+}
+/* Como o PostgREST: função que devolve tabela vem como lista de linhas. */
+async function rpcWa(nome, args){
+  const ret = await pool.query('select proretset from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = $1 and p.proname = $2 limit 1', ['public', nome]);
+  if(!ret.rowCount || !ret.rows[0].proretset) return rpcServidor(nome, args);
+  const nomes = Object.keys(args || {});
+  const cli = await pool.connect();
+  try{
+    await cli.query('begin');
+    await cli.query('set local role service_role');
+    const r = await cli.query(`select * from public.${nome}(${nomes.map((n, i) => `${n} => $${i + 1}`).join(', ')})`, nomes.map(n => args[n]));
+    await cli.query('commit');
+    return r.rows;
+  }catch(e){ await cli.query('rollback').catch(() => {}); throw e; }
+  finally{ cli.release(); }
+}
+const ctxWa = { fetch: fetchMetaFalsa, rpc: rpcWa,
+  env: { appId: 'META-APP', appSecret: 'meta-segredo', graph: 'http://meta-falsa', versao: 'v21.0', idioma: 'pt_BR' } };
+
 const http_ = http.createServer(async (req, res) => {
   const u = new URL(req.url, 'http://x');
   if(req.method === 'OPTIONS') return json(res, 200, {});
@@ -300,6 +380,27 @@ const http_ = http.createServer(async (req, res) => {
       const r = u.searchParams.get('aviso')
         ? await MP.aviso(ctxMp, u.searchParams.get('aviso'), b, u.searchParams)
         : await MP.pix(ctxMp, b);
+      return json(res, r.status, r.corpo);
+    }
+    // ── O WHATSAPP DA LANCHONETE E A META DE MENTIRA (101) ──
+    if(u.pathname === '/meta-falsa/estado'){
+      const b = await corpoDe(req) || {};
+      if(b.zerar){ metaFalsa.modelos.clear(); metaFalsa.enviadas = []; metaFalsa.semCartao = false; metaFalsa.assinada = false; metaFalsa.registrada = false; }
+      if(typeof b.semCartao === 'boolean') metaFalsa.semCartao = b.semCartao;
+      if(b.aprovar) for(const m of metaFalsa.modelos.values()) m.status = 'APPROVED';
+      return json(res, 200, { ok: true, modelos: [...metaFalsa.modelos.keys()], assinada: metaFalsa.assinada, registrada: metaFalsa.registrada });
+    }
+    if(u.pathname === '/meta-falsa/enviadas') return json(res, 200, metaFalsa.enviadas);
+    if(u.pathname === '/bancada/despachar-whatsapp'){
+      return json(res, 200, await WA.despachar(ctxWa, Date.now() + 3000, 0));
+    }
+    if(u.pathname === '/functions/v1/whatsapp-conectar'){
+      if(!usuarioDo(req)) return json(res, 401, { erro: 'Faça login de novo.' });
+      const b = await corpoDe(req) || {};
+      const comoDono = (nome, args) => comPapel(req, cli =>
+        cli.query(`select public.${nome}(${Object.keys(args).map((n, i) => `${n} => $${i + 1}`).join(', ')}) as v`,
+          Object.values(args))).then(r2 => r2.rows[0].v);
+      const r = await WA.acao(ctxWa, b, comoDono);
       return json(res, r.status, r.corpo);
     }
     if(u.pathname === '/functions/v1/mp-conectar'){

@@ -6621,3 +6621,45 @@ body.tem-fundo .pd-aviso{
 /* O que já está feito fica curto: o título e o botão. A explicação é para o que falta. */
 .pp-item.feito .pp-txt{ display:none }
 .pp-item.feito .pp-acoes{ margin-top:6px }
+
+/* ── O WHATSAPP DA LANCHONETE (101, escondido até a Meta aprovar) ──────────
+   Meu negócio → Notificações (#cartaoWhatsLoja) e o "Avisado sozinho" no
+   cartão do pedido (.pd-auto). */
+.wz h3{ display:flex; align-items:center; gap:8px }
+.wz h3 .ic-svg{ width:22px; height:22px; color:#25D366 }
+.wz-lista{ margin:10px 0 12px 0; padding:0; list-style:none; font-size:14px; line-height:1.5 }
+.wz-lista li{ position:relative; padding:4px 0 4px 16px }
+.wz-lista li::before{ content:'•'; color:var(--txt2); position:absolute; left:2px }
+.wz-bt{ display:inline-flex; align-items:center; gap:8px; background:#1FAF55; color:#fff; border:0; font-weight:700;
+        min-height:46px; padding:10px 18px; border-radius:12px; font-size:15px; cursor:pointer }
+.wz-bt:disabled{ opacity:.7; cursor:default }
+.wz-bt .ic-svg{ width:20px; height:20px }
+.wz-mini{ font-size:12.5px; color:var(--txt2); margin-top:8px }
+.wz-ok{ display:flex; align-items:center; gap:10px; padding:12px; border-radius:12px; border:1px solid #86EFAC;
+        background:color-mix(in srgb, #22C55E 9%, var(--painel)); margin:8px 0 14px }
+.wz-ok .bola{ width:34px; height:34px; border-radius:50%; background:#22C55E; color:#fff; display:grid; place-items:center; font-weight:800; flex:none }
+.wz-ok b{ display:block; font-size:15px }
+.wz-ok span{ font-size:13.5px; color:var(--txt2) }
+.wz-mod{ display:flex; justify-content:space-between; align-items:center; padding:9px 0; border-bottom:1px dashed var(--borda); font-size:14px }
+.wz-st{ font-size:12px; font-weight:700; padding:3px 9px; border-radius:99px; white-space:nowrap }
+.wz-st.ana{ background:#FEF3C7; color:#92400E }
+.wz-st.apr{ background:#DCFCE7; color:#166534 }
+.wz-st.rec{ background:#FEE2E2; color:#991B1B }
+.wz-tog{ display:flex; justify-content:space-between; align-items:center; gap:10px; padding:10px 0; border-bottom:1px dashed var(--borda); font-size:14px }
+.wz-tog small{ display:block; color:var(--txt2); font-size:12.5px }
+.wz-sw{ width:44px; height:26px; border-radius:99px; background:#CBD5E1; position:relative; flex:none; border:0; padding:0; cursor:pointer }
+.wz-sw::after{ content:''; position:absolute; top:3px; left:3px; width:20px; height:20px; border-radius:50%; background:#fff;
+               box-shadow:0 1px 2px rgba(0,0,0,.25); transition:left .15s }
+.wz-sw.on{ background:#22C55E }
+.wz-sw.on::after{ left:21px }
+.wz-sw:disabled{ cursor:default; opacity:.75 }
+.wz-conta{ font-size:13.5px; color:var(--txt2); margin:12px 0 }
+.wz-teste{ display:flex; gap:8px; flex-wrap:wrap; margin:0 0 10px }
+.wz-teste input{ flex:1 1 180px; min-width:0 }
+.wz-botoes{ display:flex; gap:8px; flex-wrap:wrap; margin-top:6px }
+.pd-auto{ display:flex; align-items:flex-start; gap:10px; padding:11px 12px; border-radius:12px; border:1px solid #86EFAC;
+          background:color-mix(in srgb, #22C55E 8%, var(--painel)); margin:12px 0; font-size:14px; width:100% }
+.pd-auto .ic-svg{ width:20px; height:20px; color:#16A34A; flex:none; margin-top:1px }
+.pd-auto b{ display:block }
+.pd-auto span{ color:var(--txt2); font-size:13px }
+.pd-auto a{ display:inline-block; margin-top:4px; font-weight:700; color:var(--marca); font-size:13px }

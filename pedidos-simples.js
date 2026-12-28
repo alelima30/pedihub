@@ -81,6 +81,9 @@ function comoRecebe(p){
 /* O aviso "saiu para entrega" (app.html, mensagemSaiuZap): na Simples é um
    botão só, verde, acima do próximo passo. Enviado, vira uma linha. */
 function zapSaiu(p){
+  /* O WhatsApp da lanchonete (101): o aviso que já saiu sozinho. */
+  const auto = typeof caixaAutoDoPedido === 'function' ? caixaAutoDoPedido(p, true) : '';
+  if(auto) return auto;
   if(typeof temZapPronto === 'function' && temZapPronto(p)) return zapPronto(p);
   if(typeof temZapSaiu !== 'function' || !temZapSaiu(p)) return '';
   if(NA_NUVEM) buscarTokenDoPedido(p.id);

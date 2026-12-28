@@ -37,6 +37,9 @@
 /* Os avisos no celular (59_push.sql). Não dependem do WhatsApp: rodam antes
    da checagem das credenciais da Meta, e nunca contam na franquia. */
 import { gerarChaves, enviar as enviarPush } from './webpush.js';
+/* O WhatsApp da lanchonete (101): os avisos do pedido da casa que conectou o
+   próprio número saem por ele, com o token dela (lido do banco). */
+import { despachar as despacharLojas } from '../_wa/loja.js';
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
 const SERVICE_KEY  = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
@@ -234,6 +237,21 @@ Deno.serve(async (req) => {
   try { avisos = await despacharAvisos(); }
   catch (e) {
     console.error('enviar-notificacoes: avisos no celular falharam:',
+      String((e as Error).message).slice(0, 300));
+  }
+
+  /* ── O WHATSAPP DAS CASAS CONECTADAS (101) ─────────────────────────────
+     Também antes da checagem do número central: a casa que conectou o
+     próprio WhatsApp manda pelo número dela, com o token dela, mesmo que o
+     número central do PediHub não exista. Erro aqui não derruba o resto. */
+  let lojas = { enviadas: 0, falhas: 0 };
+  try {
+    lojas = await despacharLojas({ fetch, rpc, env: { versao: WA_VERSAO, idioma: WA_IDIOMA } },
+      Date.now() + 5_000, ENTRE_MS);
+    if (lojas.enviadas || lojas.falhas)
+      console.log('enviar-notificacoes lojas', JSON.stringify(lojas));
+  } catch (e) {
+    console.error('enviar-notificacoes: WhatsApp das casas falhou:',
       String((e as Error).message).slice(0, 300));
   }
 

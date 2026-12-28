@@ -1977,6 +1977,17 @@ with conferencia(ordem, item, veredito, detalhe) as (
                 or position('''pago''' in pg_get_functiondef('public.entregas_do_entregador(uuid)'::regprocedure)) = 0
               then 'cole o 100_pix_recebido.sql' else '' end
   union all
+  /* PediHub (101): o WhatsApp da lanchonete, conectado pela Meta. */
+  select 116, 'WhatsApp da lanchonete (conectado pela Meta)',
+         case when to_regclass('public.whatsapp_lojas') is null
+                or to_regprocedure('public.notificacao_proxima_loja(integer)') is null
+                or position('whatsapp_lojas' in pg_get_functiondef('public.notificacao_proxima(integer)'::regprocedure)) = 0
+              then 'FALTA' else 'certo' end,
+         case when to_regclass('public.whatsapp_lojas') is null
+                or to_regprocedure('public.notificacao_proxima_loja(integer)') is null
+                or position('whatsapp_lojas' in pg_get_functiondef('public.notificacao_proxima(integer)'::regprocedure)) = 0
+              then 'cole o 101_whatsapp_loja.sql' else '' end
+  union all
   /* OS ACENTOS. Colado com a codificação errada, o banco fica com "Ã£" no
      lugar de "ã" — no nome do plano que o dono vê e em todo texto das
      funções, inclusive o que vai para a cliente. O padrão ("Ã" seguido de um

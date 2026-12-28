@@ -2425,7 +2425,7 @@ function ligarViradaDoDia(){
 
    Sobe a cada correção publicada. É o mesmo número do `sw.js`, e é de
    propósito: se os dois discordassem, o carimbo mentiria. */
-const VERSAO_APP = 'v9.ad4dc5';
+const VERSAO_APP = 'v9.6dcc03';
 
 function recarregarDeVerdade(){
   /* Recarregar com F5 pode devolver a mesma página do cache. Isto derruba o
@@ -13569,7 +13569,8 @@ function pintarSalao(){
         sendo preparado. Enquanto isso, o cliente acompanha o pedido pelo link, em
         "Meus pedidos", e o celular do restaurante toca a cada pedido novo (acima).</div>
       <button type="button" class="btn" onclick="irPara('pedidos'); abrirConfigPedidos()">Abrir Entrega e pagamento</button>
-    </div>` : ''}
+    </div>
+    <div class="card wz" id="cartaoWhatsLoja" hidden></div>` : ''}
     <div id="notifAgenda" ${restaurantePainel() ? 'hidden' : ''}>
     <div class="card">
       <h3 class="secao" style="margin-top:0">Mensagens da agenda</h3>
@@ -14082,7 +14083,7 @@ function trocarAbaSalao(qual){
   /* O histórico só é buscado quando alguém abre a aba. Buscar sempre seria
      uma ida ao servidor por abertura de "Meu negócio", para uma tabela que a
      maioria das visitas nem olha. */
-  if(qual === 'notificacoes'){ pintarHistoricoNotif(); carregarUsoDoPlano(); }
+  if(qual === 'notificacoes'){ pintarHistoricoNotif(); carregarUsoDoPlano(); pintarWhatsLoja(true); }
   travarBloco(document.querySelector('#painelSalao .sub-tela[data-sub="aparencia"]'), 'aparencia');
   if(window.aplicarIcones) aplicarIcones(document.getElementById('painelSalao'));
 }
@@ -26073,6 +26074,8 @@ async function carregarPedidos(){
     }
   }
   pedidosVistos = new Set(recebidos);
+  // O WhatsApp da lanchonete (101, escondido): o que já saiu sozinho de cada pedido.
+  if(whatsLojaVisivel()) await atualizarAvisosAuto();
   pintarSeloDePedidos();
   conferirAlarme();
   if(telaAtual === 'pedidos') desenharPedidos();
@@ -26761,9 +26764,345 @@ function buscarTokenDoPedido(id){
       a.href = a.dataset.zap === 'saiu' ? hrefSaiuZap(p) : a.dataset.zap === 'pronto' ? hrefProntoZap(p) : hrefZapDoPedido(p); });
   }).catch(() => {});   // banco sem o 86: a mensagem vai sem o link, com o resto
 }
+/* ═══════════════════════════════════════════════════════════════════════════
+   O WHATSAPP DA LANCHONETE, CONECTADO PELA META (101)
+
+   "O que eu quero é conectar o WhatsApp da lanchonete." Meu negócio →
+   Notificações: a casa toca em Conectar WhatsApp, entra com o Facebook,
+   escolhe o número da loja e lê um QR Code com o WhatsApp Business do
+   celular (o app continua funcionando). Daí em diante o cliente recebe os
+   avisos do pedido sozinho, do número da lanchonete: aceito, saiu para
+   entrega, pronto para retirada e cancelado. No cartão do pedido, o botão
+   "Enviar no WhatsApp" vira "Avisado sozinho".
+
+   ⚠ ESCONDIDO até a Meta aprovar o PediHub como provedor de tecnologia.
+   Para ver e testar neste aparelho: app.html?whatsapp=teste
+   Para esconder de novo:            app.html?whatsapp=fim
+   No dia de abrir para todos: WHATSAPP_LOJA_PRONTO = true.
+
+   A janela da Meta precisa do App ID e da configuração do cadastro
+   (config.js, PEDIHUB.meta). Os dois são públicos; o App Secret mora só no
+   servidor (função whatsapp-conectar). O "pedido novo, para a loja" não
+   existe aqui: seria o número da loja mandando para ele mesmo, e o celular
+   já toca pelos Avisos no celular.
+   ═══════════════════════════════════════════════════════════════════════════ */
+const WHATSAPP_LOJA_PRONTO = false;
+const CHAVE_WHATS_TESTE = 'pedihub.whatsapp.teste';
+(function(){
+  try{
+    const q = new URLSearchParams(location.search).get('whatsapp');
+    if(q === 'teste') localStorage.setItem(CHAVE_WHATS_TESTE, '1');
+    if(q === 'fim') localStorage.removeItem(CHAVE_WHATS_TESTE);
+  }catch(e){}
+})();
+function whatsLojaVisivel(){
+  if(!restaurantePainel()) return false;
+  if(WHATSAPP_LOJA_PRONTO) return true;
+  try{ return localStorage.getItem(CHAVE_WHATS_TESTE) === '1'; }catch(e){ return false; }
+}
+const WZ_AVISOS = [
+  ['pedido_confirmado', 'pedihub_pedido_confirmado', 'Pedido aceito', 'Quando você toca em Aceitar'],
+  ['pedido_a_caminho', 'pedihub_pedido_a_caminho', 'Saiu para entrega', 'Quando o pedido sai'],
+  ['pedido_pronto', 'pedihub_pedido_pronto', 'Pronto para retirada', 'Quando a retirada fica pronta'],
+  ['pedido_cancelado', 'pedihub_pedido_cancelado', 'Pedido cancelado', 'Quando a loja cancela, com o motivo'],
+];
+const WZ_CARTAO_META = 'https://business.facebook.com/billing_hub/payment_settings/';
+let whatsLoja = { salao: null, info: null, avisos: {}, manual: {}, sessao: null };
+function whatsLojaDoSalao(){
+  if(whatsLoja.salao !== salaoAtual) whatsLoja = { salao: salaoAtual, info: null, avisos: {}, manual: {}, sessao: null };
+  return whatsLoja;
+}
+async function carregarWhatsLoja(){
+  const w = whatsLojaDoSalao();
+  if(!NA_NUVEM){ w.info = { conectado: false }; return w.info; }
+  const salao = salaoAtual;
+  try{
+    const r = await Dados.chamar('whatsapp_da_loja', { p_salao: salao });
+    if(salao === salaoAtual) w.info = r || { conectado: false };
+  }catch(e){ w.info = null; w.erro = e.message || 'Não consegui ler agora.'; }
+  return w.info;
+}
+function telDaMeta(t){
+  let d = String(t || '').replace(/\D/g, '');
+  if(d.length >= 12 && d.startsWith('55')) d = d.slice(2);
+  if(d.length === 11) return '(' + d.slice(0, 2) + ') ' + d.slice(2, 7) + '-' + d.slice(7);
+  if(d.length === 10) return '(' + d.slice(0, 2) + ') ' + d.slice(2, 6) + '-' + d.slice(6);
+  return String(t || '');
+}
+function wzMsg(texto, tipo){
+  const el = document.getElementById('wzMsg');
+  if(!el) return;
+  el.className = texto ? 'aviso ' + (tipo || 'info') : '';
+  el.style.margin = texto ? '0 0 12px' : '';
+  el.innerHTML = texto ? escapar(texto) : '';
+}
+function wzStatus(s){
+  if(s === 'APPROVED') return '<span class="wz-st apr">Aprovada</span>';
+  if(s === 'REJECTED') return '<span class="wz-st rec">Recusada</span>';
+  if(!s || s === 'ERRO') return '<span class="wz-st rec">Não criada</span>';
+  return '<span class="wz-st ana">Em análise</span>';
+}
+function htmlWhatsLoja(info){
+  const gestor = souGestor();
+  const topo = `<h3 class="secao" style="margin-top:0">${ico('whatsapp')}WhatsApp da lanchonete</h3><div id="wzMsg"></div>`;
+  if(!info) return topo + `<p class="secao-sub">${escapar(whatsLoja.erro || 'Não consegui ler agora.')}</p>
+    <button type="button" class="btn" onclick="pintarWhatsLoja(true)">Tentar de novo</button>`;
+  if(!info.conectado){
+    return topo + `<p class="secao-sub">Conecte o WhatsApp Business da loja e o cliente recebe os avisos do pedido
+        <b>sozinho</b>, do <b>número da lanchonete</b>: pedido aceito, saiu para entrega, pronto para retirada e cancelado.</p>
+      <p class="secao-sub" style="margin-bottom:0"><b>Você vai precisar de:</b></p>
+      <ul class="wz-lista">
+        <li>O <b>WhatsApp Business</b> no celular da loja (o WhatsApp comum não serve)</li>
+        <li>Uma conta no Facebook</li>
+        <li>Um cartão para a Meta cobrar as mensagens (cerca de R$ 0,05 cada)</li>
+      </ul>
+      <div class="aviso ok" style="margin:0 0 14px">O WhatsApp continua funcionando normal no celular da loja,
+        com as conversas de sempre.</div>
+      ${gestor
+        ? `<button type="button" class="wz-bt" id="btConectarWhats" onclick="conectarWhatsLoja()">${ico('whatsapp')}Conectar WhatsApp</button>
+           <p class="wz-mini">Leva uns 5 minutos. Abre a janela da Meta (Facebook): você entra, escolhe o número da loja
+             e lê um QR Code com o celular da loja.</p>`
+        : '<p class="ajuda">Peça a quem responde pelo restaurante para conectar.</p>'}`;
+  }
+  const tel = escapar(telDaMeta(info.telefone));
+  const modelos = info.modelos || {};
+  const emAnalise = WZ_AVISOS.filter(a => modelos[a[1]] !== 'APPROVED');
+  const ok = (frase) => `<div class="wz-ok"><span class="bola">✓</span><div><b>Conectado: ${tel}</b><span>${frase}</span></div></div>`;
+  const desligar = gestor ? `<button type="button" class="btn" style="color:var(--erro)" onclick="desconectarWhatsLoja()">Desconectar</button>` : '';
+  if(info.estado === 'sem_cartao'){
+    return topo + ok('Os avisos estão esperando o cartão.') + `
+      <div class="aviso atencao" style="margin:0 0 12px"><b>Falta o cartão na Meta.</b> Sem ele, a Meta não deixa as
+        mensagens saírem. Cadastre o cartão e elas começam a sair sozinhas.</div>
+      <div class="wz-botoes"><a class="btn btn-p" href="${WZ_CARTAO_META}" target="_blank" rel="noopener">Cadastrar o cartão na Meta</a>
+        ${gestor ? '<button type="button" class="btn" onclick="conferirWhatsLoja()">Já cadastrei, conferir</button>' : ''}</div>
+      <p class="wz-mini">Abre a página de pagamento da Meta. A cobrança é da Meta, direto no seu cartão: o PediHub não cobra pelas mensagens.</p>`;
+  }
+  if(info.estado === 'erro'){
+    return topo + `<div class="aviso ruim" style="margin:8px 0 12px"><b>Os avisos pararam.</b> ${escapar(info.erro || 'A conexão com a Meta caiu.')}</div>
+      <div class="wz-botoes">${gestor ? `<button type="button" class="wz-bt" id="btConectarWhats" onclick="conectarWhatsLoja()">${ico('whatsapp')}Conectar de novo</button>
+        <button type="button" class="btn" onclick="conferirWhatsLoja()">Conferir</button>` : ''}${desligar}</div>
+      <p class="wz-mini">Enquanto isso, use o botão Enviar no WhatsApp do pedido, como antes.</p>`;
+  }
+  if(emAnalise.length){
+    return topo + ok('Agora a Meta confere as mensagens do PediHub.') + `
+      <p class="secao-sub" style="margin-bottom:4px"><b>Mensagens em análise na Meta</b> (costuma levar minutos):</p>
+      ${WZ_AVISOS.map(a => `<div class="wz-mod"><span>${a[2]}</span>${wzStatus(modelos[a[1]])}</div>`).join('')}
+      <p class="wz-mini">Enquanto alguma estiver em análise, use o botão Enviar no WhatsApp do pedido, como antes.</p>
+      <div class="wz-botoes">${gestor ? '<button type="button" class="btn" onclick="conferirWhatsLoja()">Conferir de novo</button>' : ''}${desligar}</div>`;
+  }
+  const avisos = info.avisos || {};
+  const n = Number(info.noMes) || 0;
+  return topo + ok('Os avisos saem sozinhos, do número da lanchonete.') + `
+    <p class="secao-sub" style="margin-bottom:2px"><b>O que sai sozinho</b></p>
+    ${WZ_AVISOS.map(a => {
+      const on = avisos[a[0]] !== false;
+      return `<div class="wz-tog"><div>${a[2]}<small>${a[3]}</small></div>
+        <button type="button" class="wz-sw${on ? ' on' : ''}" role="switch" aria-checked="${on}" aria-label="${a[2]}"
+          data-aviso="${a[0]}" ${gestor ? `onclick="alternarAvisoWhatsLoja('${a[0]}')"` : 'disabled'}></button></div>`;
+    }).join('')}
+    <p class="wz-conta">Este mês: <b>${n} ${n === 1 ? 'mensagem' : 'mensagens'}</b>, cerca de
+      <b>${real(n * 0.05)}</b> cobrados pela Meta no seu cartão.</p>
+    ${gestor ? `<div class="wz-teste"><input id="wzTesteTel" type="tel" inputmode="tel" placeholder="WhatsApp com DDD">
+      <button type="button" class="btn" onclick="testeWhatsLoja()">Mandar uma mensagem de teste</button></div>` : ''}
+    <div class="wz-botoes">${desligar}</div>`;
+}
+async function pintarWhatsLoja(recarregar){
+  const card = document.getElementById('cartaoWhatsLoja');
+  if(!card) return;
+  const ver = whatsLojaVisivel();
+  card.hidden = !ver;
+  const velho = document.getElementById('notifPedidos');
+  if(velho) velho.hidden = ver;
+  if(!ver) return;
+  const w = whatsLojaDoSalao();
+  if(recarregar || !w.info){
+    if(!card.innerHTML) card.innerHTML = `<h3 class="secao" style="margin-top:0">WhatsApp da lanchonete</h3><p class="secao-sub">Carregando…</p>`;
+    await carregarWhatsLoja();
+  }
+  card.innerHTML = htmlWhatsLoja(w.info);
+  if(w.info && !w.info.conectado || (w.info && w.info.estado === 'erro')) prepararSdkMeta();
+}
+
+/* ── A JANELA DA META (o cadastro incorporado) ────────────────────────────
+   O SDK é carregado quando o cartão aparece, e não no toque: a janela da
+   Meta é um popup, e popup aberto depois de esperar a internet o navegador
+   barra. A janela conta ao painel, por mensagem, a conta e o número
+   escolhidos; o FB.login devolve um código de uso único, que vai para o
+   servidor (só ele troca o código pelo token da casa). */
+function metaCfg(){
+  const m = (window.PEDIHUB && window.PEDIHUB.meta) || {};
+  return { appId: String(m.appId || ''), configId: String(m.configId || '') };
+}
+let sdkMetaPromessa = null;
+function prepararSdkMeta(){
+  const c = metaCfg();
+  if(!c.appId || !c.configId) return null;
+  if(sdkMetaPromessa) return sdkMetaPromessa;
+  sdkMetaPromessa = new Promise((ok, falha) => {
+    window.fbAsyncInit = function(){
+      FB.init({ appId: c.appId, autoLogAppEvents: true, xfbml: false, version: 'v21.0' });
+      ok(window.FB);
+    };
+    const s = document.createElement('script');
+    s.async = true; s.defer = true; s.crossOrigin = 'anonymous';
+    s.src = 'https://connect.facebook.net/pt_BR/sdk.js';
+    s.onerror = () => { sdkMetaPromessa = null; falha(new Error('sdk')); };
+    document.head.appendChild(s);
+  });
+  sdkMetaPromessa.catch(() => {});
+  return sdkMetaPromessa;
+}
+window.addEventListener('message', ev => {
+  if(!/^https:\/\/([a-z0-9-]+\.)*facebook\.com$/.test(String(ev.origin || ''))) return;
+  let d = ev.data;
+  if(typeof d === 'string'){ try{ d = JSON.parse(d); }catch(e){ return; } }
+  if(!d || d.type !== 'WA_EMBEDDED_SIGNUP') return;
+  whatsLojaDoSalao().sessao = d;
+});
+function conectarWhatsLoja(){
+  const c = metaCfg();
+  if(!c.appId || !c.configId){
+    wzMsg('A conexão com o WhatsApp ainda está sendo liberada pela Meta. Logo fica pronta.', 'atencao');
+    return;
+  }
+  if(!window.FB || typeof FB.login !== 'function'){
+    prepararSdkMeta();
+    wzMsg('Abrindo a Meta. Toque de novo em Conectar WhatsApp em alguns segundos.', 'info');
+    return;
+  }
+  whatsLojaDoSalao().sessao = null;
+  wzMsg('');
+  // A resposta do FB.login não pode ser função async (o SDK recusa).
+  FB.login(function(resp){ terminarConexaoWhats(resp); }, {
+    config_id: c.configId, response_type: 'code', override_default_response_type: true,
+    extras: { setup: {}, featureType: 'whatsapp_business_app_onboarding', sessionInfoVersion: '3' },
+  });
+}
+async function terminarConexaoWhats(resp){
+  const code = resp && resp.authResponse && resp.authResponse.code;
+  const w = whatsLojaDoSalao();
+  // A mensagem da janela às vezes chega logo depois da resposta.
+  for(let i = 0; code && !w.sessao && i < 12; i++) await new Promise(r => setTimeout(r, 150));
+  if(!code){
+    wzMsg('A conexão não terminou. Quando quiser, toque em Conectar WhatsApp de novo.', 'atencao');
+    return;
+  }
+  const s = w.sessao || {};
+  const d = s.data || {};
+  const bt = document.getElementById('btConectarWhats');
+  if(bt){ bt.disabled = true; bt.lastChild.textContent = 'Conectando…'; }
+  wzMsg('Conectando o WhatsApp da lanchonete. Leva alguns segundos.', 'info');
+  try{
+    await Dados.borda('whatsapp-conectar', { acao: 'conectar', salaoId: salaoAtual, code,
+      wabaId: String(d.waba_id || ''), phoneId: String(d.phone_number_id || ''),
+      coexistencia: s.event !== 'FINISH' });
+    await pintarWhatsLoja(true);
+    wzMsg('Pronto! O WhatsApp da lanchonete está conectado.', 'ok');
+  }catch(e){
+    await pintarWhatsLoja(true);
+    wzMsg(e.message || 'Não consegui conectar agora. Tente de novo.', 'ruim');
+  }
+}
+async function conferirWhatsLoja(){
+  wzMsg('Conferindo na Meta…', 'info');
+  try{
+    const r = await Dados.borda('whatsapp-conectar', { acao: 'conferir', salaoId: salaoAtual });
+    await pintarWhatsLoja(true);
+    const todas = WZ_AVISOS.every(a => (r.modelos || {})[a[1]] === 'APPROVED');
+    wzMsg(todas ? 'Tudo certo: os avisos saem sozinhos.' : 'Ainda há mensagem em análise na Meta. Confira de novo daqui a pouco.', todas ? 'ok' : 'info');
+  }catch(e){ wzMsg(e.message || 'Não consegui conferir agora.', 'ruim'); }
+}
+async function testeWhatsLoja(){
+  const campo = document.getElementById('wzTesteTel');
+  const tel = String(campo && campo.value || '').replace(/\D/g, '');
+  if(tel.length < 10){ wzMsg('Digite o WhatsApp com DDD para receber o teste.', 'atencao'); if(campo) campo.focus(); return; }
+  wzMsg('Mandando…', 'info');
+  try{
+    await Dados.borda('whatsapp-conectar', { acao: 'teste', salaoId: salaoAtual, telefone: tel });
+    wzMsg('Mensagem de teste enviada. Confira no WhatsApp desse número.', 'ok');
+  }catch(e){
+    await pintarWhatsLoja(true);
+    wzMsg(e.message || 'Não consegui mandar agora.', 'ruim');
+  }
+}
+async function desconectarWhatsLoja(){
+  if(!confirm('Desconectar o WhatsApp da lanchonete?\n\nOs avisos do pedido param de sair sozinhos. O WhatsApp continua normal no celular da loja.')) return;
+  try{
+    await Dados.borda('whatsapp-conectar', { acao: 'desconectar', salaoId: salaoAtual });
+    await pintarWhatsLoja(true);
+    wzMsg('Desconectado. Os avisos voltam a ser pelo botão Enviar no WhatsApp do pedido.', 'info');
+  }catch(e){ wzMsg(e.message || 'Não consegui desconectar agora.', 'ruim'); }
+}
+async function alternarAvisoWhatsLoja(tipo){
+  const w = whatsLojaDoSalao();
+  if(!w.info || !w.info.conectado) return;
+  const novo = (w.info.avisos || {})[tipo] === false;
+  w.info.avisos = Object.assign({}, w.info.avisos, { [tipo]: novo });
+  pintarWhatsLoja();
+  try{
+    const r = await Dados.chamar('whatsapp_avisos_gravar', { p_salao: salaoAtual, p_avisos: { [tipo]: novo } });
+    if(r) w.info.avisos = r;
+  }catch(e){
+    w.info.avisos = Object.assign({}, w.info.avisos, { [tipo]: !novo });
+    pintarWhatsLoja();
+    wzMsg(e.message || 'Não consegui gravar agora.', 'ruim');
+    return;
+  }
+  pintarWhatsLoja();
+}
+
+/* ── NO CARTÃO DO PEDIDO: "AVISADO SOZINHO" ───────────────────────────────
+   Com a casa conectada, o aviso do momento (aceito, saiu, pronto) sai
+   sozinho, e o cartão mostra isso no lugar do botão. "Enviar de novo pelo
+   botão" traz o botão de sempre (só naquele pedido, até recarregar). Se o
+   aviso não saiu (falhou, ou a casa está parada), o botão de sempre volta. */
+const WZ_TIPO_DO_STATUS = { em_preparo: 'pedido_confirmado', saiu: 'pedido_a_caminho', pronto: 'pedido_pronto' };
+const WZ_NOME_DO_TIPO = { pedido_confirmado: 'pedido aceito', pedido_a_caminho: 'saiu para entrega', pedido_pronto: 'pronto para retirada' };
+async function atualizarAvisosAuto(){
+  if(!NA_NUVEM || !whatsLojaVisivel()) return;
+  const w = whatsLojaDoSalao();
+  if(!w.info) await carregarWhatsLoja();
+  if(!w.info || !w.info.conectado){ w.avisos = {}; return; }
+  try{
+    const lista = await Dados.chamar('whatsapp_avisos_dos_pedidos', { p_salao: salaoAtual, p_horas: 24 });
+    const m = {};
+    for(const a of (Array.isArray(lista) ? lista : [])) m[a.pedido + ':' + a.tipo] = a;
+    w.avisos = m;
+  }catch(e){}
+}
+function caixaAutoDoPedido(p, simples){
+  if(!whatsLojaVisivel()) return '';
+  const w = whatsLojaDoSalao();
+  if(!w.info || !w.info.conectado) return '';
+  const tipo = WZ_TIPO_DO_STATUS[p.status];
+  if(!tipo || (simples && tipo === 'pedido_confirmado')) return '';
+  if(w.manual[p.id + ':' + tipo]) return '';
+  const a = w.avisos[p.id + ':' + tipo];
+  if(!a || a.status === 'falhou' || a.status === 'cancelado') return '';
+  const indo = a.status === 'pendente' || a.status === 'enviando';
+  if(indo && w.info.estado !== 'ligado') return '';
+  const nome = WZ_NOME_DO_TIPO[tipo];
+  const hora = a.enviadoEm ? new Date(a.enviadoEm).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '';
+  const lido = a.status === 'lido' ? ' · Lida' : a.status === 'entregue' ? ' · Entregue' : '';
+  const titulo = indo ? 'Enviando sozinho: ' + nome : '✓ Avisado sozinho: ' + nome;
+  const sub = indo ? 'Pelo WhatsApp da lanchonete, em instantes.'
+    : 'Saiu' + (hora ? ' às ' + hora : '') + ' pelo WhatsApp da lanchonete' + lido;
+  const link = `<a href="#" class="pd-auto-manual" data-id="${escapar(p.id)}" data-tipo="${tipo}"
+    onclick="return zapManualDoPedido(this.dataset.id, this.dataset.tipo)">Enviar de novo pelo botão</a>`;
+  if(simples) return `<p class="ps-zap-feito ps-zap-auto"><span><b>${titulo}</b></span>${link}</p>`;
+  return `<div class="pd-auto">${ico('whatsapp')}<div><b>${titulo}</b><span>${sub}</span><br>${link}</div></div>`;
+}
+function zapManualDoPedido(id, tipo){
+  whatsLojaDoSalao().manual[id + ':' + tipo] = 1;
+  redesenharPedido(id);
+  return false;
+}
+
 function caixaZapDoPedido(p){
   const tel = String(p.telefone || '').replace(/\D/g, '');
   if(!tel || !['em_preparo', 'saiu', 'pronto'].includes(p.status)) return '';
+  const auto = caixaAutoDoPedido(p);
+  if(auto) return auto;
   if(NA_NUVEM) buscarTokenDoPedido(p.id);
   if(temZapPronto(p)){
     const avisado = !!zapEnviados()[p.id + ':pronto'];

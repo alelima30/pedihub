@@ -41,6 +41,8 @@ on:
       - 'supabase/functions/mp-conectar/**'
       - 'supabase/functions/pix-pedido/**'
       - 'supabase/functions/_mp/**'
+      - 'supabase/functions/whatsapp-conectar/**'
+      - 'supabase/functions/_wa/**'
       # O próprio robô: consertar a publicação já publica de novo. Foi o caso do
       # `--yes`, que a ferramenta do Supabase passou a exigir fora do terminal
       # ("Confirmation required ... Nothing was changed") — a função nova
@@ -130,3 +132,10 @@ jobs:
       # no /auth/v1/user e chama o banco como ele.
       - name: mp-conectar
         run: supabase functions deploy mp-conectar --project-ref "$PROJETO" --yes --no-verify-jwt
+
+      # Conectar o WhatsApp da lanchonete pela Meta (101). Chamada pelo
+      # painel, COM a sessão de quem está nele: verificação de JWT LIGADA,
+      # como as do Mercado Pago do painel. A lógica mora em _wa/loja.js, que
+      # o enviar-notificacoes também usa (mudar o _wa publica os dois).
+      - name: whatsapp-conectar
+        run: supabase functions deploy whatsapp-conectar --project-ref "$PROJETO" --yes

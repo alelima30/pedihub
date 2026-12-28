@@ -182,3 +182,5 @@
   .ps-grade{ grid-template-columns:1fr }
   .ps-fim-st{ display:none }
 }
+/* O WhatsApp da lanchonete (101): o aviso que já saiu sozinho. */
+.ps-zap-auto b{ color:#16A34A }

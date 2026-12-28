@@ -33,6 +33,14 @@ window.PEDIHUB = {
 
   // Aparece no rodapé para você não se confundir entre ensaio e produção.
   ambiente: 'produção',
+
+  /* O WhatsApp da lanchonete, conectado pela Meta (101). Os dois são
+     PÚBLICOS: é o que a janela da Meta precisa para abrir.
+       appId     Meta for Developers → o app PediHub → Configurações → Básico → ID do App
+       configId  Login do Facebook para Empresas → Configurações → a configuração
+                 "Cadastro incorporado do WhatsApp" → ID da configuração
+     O App Secret NUNCA vem para cá: mora só no Supabase (META_APP_SECRET). */
+  meta: { appId: '', configId: '' },
 };
 
 /* ── POR QUE ISTO SAIU DE VAZIO ────────────────────────────────────────────
