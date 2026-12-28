@@ -2425,7 +2425,7 @@ function ligarViradaDoDia(){
 
    Sobe a cada correção publicada. É o mesmo número do `sw.js`, e é de
    propósito: se os dois discordassem, o carimbo mentiria. */
-const VERSAO_APP = 'v9.6dcc03';
+const VERSAO_APP = 'v9.0725b8';
 
 function recarregarDeVerdade(){
   /* Recarregar com F5 pode devolver a mesma página do cache. Isto derruba o
@@ -27082,7 +27082,7 @@ function caixaAutoDoPedido(p, simples){
   const indo = a.status === 'pendente' || a.status === 'enviando';
   if(indo && w.info.estado !== 'ligado') return '';
   const nome = WZ_NOME_DO_TIPO[tipo];
-  const hora = a.enviadoEm ? new Date(a.enviadoEm).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '';
+  const hora = a.enviadoEm ? horaDoPedido(a.enviadoEm) : '';
   const lido = a.status === 'lido' ? ' · Lida' : a.status === 'entregue' ? ' · Entregue' : '';
   const titulo = indo ? 'Enviando sozinho: ' + nome : '✓ Avisado sozinho: ' + nome;
   const sub = indo ? 'Pelo WhatsApp da lanchonete, em instantes.'

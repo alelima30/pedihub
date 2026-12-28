@@ -259,6 +259,8 @@ await p.waitForFunction(() => /Avisado sozinho/.test((document.querySelector('.p
 t = limpo(await p.textContent('.pd-auto'));
 verdade('"✓ Avisado sozinho: pedido aceito", "Saiu às HH:MM pelo WhatsApp da lanchonete"',
   /✓ Avisado sozinho: pedido aceito/.test(t) && /Saiu às \d\d:\d\d pelo WhatsApp da lanchonete/.test(t), t);
+const horaCasa = await p.evaluate(i => horaDoPedido(whatsLojaDoSalao().avisos[i + ':pedido_confirmado'].enviadoEm), id);
+verdade('a hora é a da casa (o fuso do estabelecimento), como no alto do cartão', t.includes('Saiu às ' + horaCasa), horaCasa + ' | ' + t);
 await post('/meta-falsa/estado', {});
 await p.evaluate(i => mudarPedido(i, 'pronto'), id);
 await p.waitForFunction(i => (pedidosLista.find(x => x.id === i) || {}).status === 'pronto', id, { timeout: 8000 });
