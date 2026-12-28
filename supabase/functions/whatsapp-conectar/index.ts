@@ -14,8 +14,8 @@
    A lógica mora em ../_wa/loja.js (o mesmo arquivo que a bancada testa e
    que o worker enviar-notificacoes usa para mandar pelo número da casa).
 
-   Segredos (Edge Functions → Secrets): META_APP_ID e META_APP_SECRET. O App
-   Secret NUNCA vai para o painel; o App ID é público (vai no config.js).
+   Segredo (Edge Functions → Secrets): META_APP_SECRET. Ele NUNCA vai para o
+   painel. O App ID é público: está no config.js e aqui embaixo.
    O token de cada casa mora no banco, numa tabela que só o servidor lê.
    =========================================================================== */
 import { acao } from '../_wa/loja.js';
@@ -47,7 +47,8 @@ const ctx = {
   fetch,
   rpc: (nome: string, args: unknown) => chamar(SERVICE_KEY, `Bearer ${SERVICE_KEY}`, nome, args),
   env: {
-    appId: Deno.env.get('META_APP_ID') ?? '',
+    // O ID do app PediHub na Meta. Público (é o mesmo do config.js); o segredo é o META_APP_SECRET.
+    appId: Deno.env.get('META_APP_ID') ?? '30677137678555790',
     appSecret: Deno.env.get('META_APP_SECRET') ?? '',
     versao: Deno.env.get('WHATSAPP_API_VERSAO') ?? 'v21.0',
     idioma: Deno.env.get('WHATSAPP_IDIOMA') ?? 'pt_BR',

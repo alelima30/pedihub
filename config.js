@@ -40,7 +40,7 @@ window.PEDIHUB = {
        configId  Login do Facebook para Empresas → Configurações → a configuração
                  "Cadastro incorporado do WhatsApp" → ID da configuração
      O App Secret NUNCA vem para cá: mora só no Supabase (META_APP_SECRET). */
-  meta: { appId: '', configId: '' },
+  meta: { appId: '30677137678555790', configId: '' },
 };
 
 /* ── POR QUE ISTO SAIU DE VAZIO ────────────────────────────────────────────
