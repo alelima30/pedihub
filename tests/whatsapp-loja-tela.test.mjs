@@ -175,9 +175,10 @@ await p.waitForTimeout(200);
 await p.click('#btConectarWhats');
 await p.waitForFunction(() => /Conectado:/.test(document.getElementById('cartaoWhatsLoja').textContent), null, { timeout: 15000 });
 const opc = await p.evaluate(() => window.__fbOpc);
-igual('a janela da Meta: a configuração do PediHub, o código, o WhatsApp Business',
-  [opc.config_id, opc.response_type, opc.override_default_response_type, opc.extras.featureType, opc.extras.sessionInfoVersion],
-  ['CFG-PEDIHUB', 'code', true, 'whatsapp_business_app_onboarding', '3']);
+igual('a janela da Meta (v4): a configuração do PediHub, o código, o WhatsApp Business, sem versão no extras',
+  [opc.config_id, opc.response_type, opc.override_default_response_type, opc.extras.featureType,
+   'sessionInfoVersion' in opc.extras, 'version' in opc.extras],
+  ['CFG-PEDIHUB', 'code', true, 'whatsapp_business_app_onboarding', false, false]);
 igual('a janela da Meta contou a conta e o número (e a mensagem de outro site foi ignorada)',
   await p.evaluate(() => { const s = whatsLojaDoSalao().sessao || {}; return [s.event, (s.data || {}).waba_id]; }),
   ['FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING', '102030405060']);

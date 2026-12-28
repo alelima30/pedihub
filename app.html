@@ -2425,7 +2425,7 @@ function ligarViradaDoDia(){
 
    Sobe a cada correção publicada. É o mesmo número do `sw.js`, e é de
    propósito: se os dois discordassem, o carimbo mentiria. */
-const VERSAO_APP = 'v9.0725b8';
+const VERSAO_APP = 'v9.ca2190';
 
 function recarregarDeVerdade(){
   /* Recarregar com F5 pode devolver a mesma página do cache. Isto derruba o
@@ -26975,7 +26975,10 @@ function conectarWhatsLoja(){
   // A resposta do FB.login não pode ser função async (o SDK recusa).
   FB.login(function(resp){ terminarConexaoWhats(resp); }, {
     config_id: c.configId, response_type: 'code', override_default_response_type: true,
-    extras: { setup: {}, featureType: 'whatsapp_business_app_onboarding', sessionInfoVersion: '3' },
+    /* Cadastro incorporado v4: a versão vem da configuração da Meta (por isso
+       sem `version` nem `sessionInfoVersion`). O featureType abre o caminho do
+       WhatsApp Business que continua no celular (coexistência). */
+    extras: { setup: {}, featureType: 'whatsapp_business_app_onboarding' },
   });
 }
 async function terminarConexaoWhats(resp){
