@@ -18,9 +18,16 @@
      6. a Meta aprova: os quatro avisos com o interruptor, a conta do mês;
         desligar um aviso grava no banco;
      7. a mensagem de teste sai pelo número da loja;
-     8. o pedido: aceito sai sozinho, e o cartão mostra "Avisado sozinho"
-        no lugar do botão (Lista, Quadro e Simples); "Enviar de novo pelo
-        botão" traz o botão de sempre;
+     8. o pedido: o aviso sai NA HORA em que o botão é tocado (sem esperar
+        o despertador), e o cartão mostra "Avisado sozinho" no lugar do
+        botão (Lista, Quadro e Simples); "Enviar de novo pelo botão" traz o
+        botão de sempre;
+    8b. a casa conectada antes do 102: o completo ainda não existe, sai o
+        curto, e os modelos completos são criados sozinhos;
+    8c. o pedido completo (102): itens, valores, endereço, pagamento,
+        total e o botão "Acompanhar o pedido", que abre o pedido no
+        cardápio (o link sem o ?salao= também abre); outra casa não
+        dispara o envio na hora;
      9. sem cartão: a casa para, o pedido volta ao botão, o cartão de
         Notificações pede o cartão; "Já cadastrei, conferir" religa;
     10. desconectar; ?whatsapp=fim esconde de novo.
@@ -69,14 +76,19 @@ const salaoId = cr[0].salao_id, SLUG = cr[0].slug;
 await dono.inserir('produtos', { salaoId, nome:'X-Tudo', preco:30, custo:0, estoque:0, ativo:true, vendaOnline:true, categoria:'Lanches' });
 await dono.atualizar('saloes', salaoId, { whatsapp:'(11) 98111-3310',
   cfg:{ pagamentos:{ formas:['pix', 'dinheiro'], pix:'pix@lanchonete.com' },
-        pedidos:{ tempo:'30 min', pagamentos:['pix', 'dinheiro'], segmento:'lanchonete' } } });
+        pedidos:{ tempo:'30 min', pagamentos:['pix', 'dinheiro'], segmento:'lanchonete',
+                  taxas:[{ bairro:'Centro', taxa:5 }] } } });
 const xtudo = (await dono.lista('produtos', { salaoId }))[0].id;
 const cli = aba();
-const pedir = async tel => {
+const pedir = async (tel, entrega) => {
   const r = await cli.chamar('fazer_pedido', { p_slug: SLUG, p_pedido: { nome:'Joana Lima', telefone: tel,
-    entrega:'retirada', pagamento:'dinheiro', itens:[{ produto: xtudo, quantidade: 1 }] } });
+    entrega: entrega || 'retirada', pagamento:'dinheiro', itens:[{ produto: xtudo, quantidade: 1 }],
+    endereco: entrega === 'entrega' ? { rua:'Rua das Flores', numero:'120', bairro:'Centro' } : undefined } });
   return Array.isArray(r) ? r[0] : r;
 };
+const CURTOS = ['pedihub_pedido_confirmado', 'pedihub_pedido_a_caminho', 'pedihub_pedido_pronto', 'pedihub_pedido_cancelado'];
+const COMPLETOS = ['pedihub_pedido_completo', 'pedihub_pedido_saiu', 'pedihub_pedido_retirar'];
+const enviadasNaMeta = () => fetch(BASE + '/meta-falsa/enviadas').then(r => r.json());
 
 /* A janela do Facebook, de mentira: o SDK define o FB; o login abre um
    quadro em www.facebook.com que manda a mensagem do cadastro ao painel
@@ -116,6 +128,15 @@ await ctx.route(BASE + '/config.js', r => r.fulfill({ status: 200, contentType: 
 await p.addInitScript(([b, s]) => {
   if(location.pathname.endsWith('app.html')) localStorage.setItem('pedihub.sessao', JSON.stringify(s));
 }, [BASE, dono.sessao()]);
+
+/* A caixa do aviso no cartão de UM pedido (a lista tem vários). */
+const autoDe = i => `#tela-pedidos .pedido-cartao[data-pedido="${i}"] .pd-auto`;
+const textoAuto = async i => limpo(await p.evaluate(s => (document.querySelector(s) || {}).textContent || '', autoDe(i)));
+const esperarAuto = (i, re) => p.waitForFunction(([s, r]) => new RegExp(r).test((document.querySelector(s) || {}).textContent || ''),
+  [autoDe(i), re.source], { timeout: 8000 }).then(() => true, () => false);
+/* A resposta do envio na hora (o painel chama depois de mudar o pedido). */
+const agora = () => p.waitForResponse(r => r.url().includes('/functions/v1/whatsapp-conectar')
+  && /"agora"/.test(r.request().postData() || ''), { timeout: 10000 }).then(r => r.json()).catch(e => ({ erro: e.message }));
 
 const abrir = async (q) => {
   await p.goto(BASE + '/app.html' + (q || ''));
@@ -190,9 +211,8 @@ igual('os quatro modelos em análise, sem "pedido novo"',
   ['Pedido aceito Em análise', 'Saiu para entrega Em análise', 'Pronto para retirada Em análise', 'Pedido cancelado Em análise']);
 verdade('enquanto isso, o botão de sempre', /use o botão Enviar no WhatsApp do pedido/.test(t), t);
 let meta = await post('/meta-falsa/estado', {});
-igual('na Meta: a conta assinada, os quatro modelos criados, o número NÃO registrado (coexistência)',
-  [meta.assinada, meta.modelos.sort(), meta.registrada],
-  [true, ['pedihub_pedido_a_caminho', 'pedihub_pedido_cancelado', 'pedihub_pedido_confirmado', 'pedihub_pedido_pronto'], false]);
+igual('na Meta: a conta assinada, os sete modelos criados (4 curtos e 3 completos), o número NÃO registrado (coexistência)',
+  [meta.assinada, meta.modelos.sort(), meta.registrada], [true, CURTOS.concat(COMPLETOS).sort(), false]);
 let w = await dono.chamar('whatsapp_da_loja', { p_salao: salaoId });
 igual('no banco: o número, a coexistência, sem o token', [w.telefone, w.coexistencia, w.estado, 'token' in w],
   ['+55 11 98111-3310', true, 'ligado', false]);
@@ -202,11 +222,11 @@ secao('6. A Meta aprova');
 await p.click('#cartaoWhatsLoja button:has-text("Conferir de novo")');
 await p.waitForTimeout(1200);
 verdade('ainda em análise: "Confira de novo daqui a pouco"', /Ainda há mensagem em análise/.test(await cartao()), await cartao());
-await post('/meta-falsa/estado', { aprovar: true });
+await post('/meta-falsa/estado', { aprovar: CURTOS });   // os completos ficam em análise
 await p.click('#cartaoWhatsLoja button:has-text("Conferir de novo")');
 await p.waitForSelector('#cartaoWhatsLoja .wz-tog', { timeout: 8000 });
 t = await cartao();
-verdade('"Tudo certo: os avisos saem sozinhos."', /Tudo certo: os avisos saem sozinhos\./.test(t), t);
+verdade('"Tudo certo: os avisos saem sozinhos." (os completos em análise não seguram a casa)', /Tudo certo: os avisos saem sozinhos\./.test(t), t);
 igual('os quatro avisos, ligados (e nada de "pedido novo")',
   await p.$$eval('#cartaoWhatsLoja .wz-tog', e => e.map(x => [x.querySelector('div').firstChild.textContent.trim(),
     x.querySelector('.wz-sw').getAttribute('aria-checked')])),
@@ -243,37 +263,61 @@ await p.evaluate(() => carregarPedidos());
 await p.waitForSelector('.pedido-cartao');
 const id = await p.evaluate(n => pedidosLista.find(x => x.numero === n).id, ped.numero);
 const card = `.pedido-cartao[data-id="${id}"], .pedido-cartao:has([data-id="${id}"])`;
+let vem = agora();
 await p.evaluate(i => mudarPedido(i, 'em_preparo'), id);
-await p.waitForFunction(i => (pedidosLista.find(x => x.id === i) || {}).status === 'em_preparo', id, { timeout: 8000 });
-await p.evaluate(() => carregarPedidos());
-await p.waitForSelector('.pd-auto', { timeout: 8000 });
-verdade('aceito: "Enviando sozinho: pedido aceito", sem o botão de sempre',
-  /Enviando sozinho: pedido aceito/.test(limpo(await p.textContent('.pd-auto'))) && !(await p.$('.pedido-cartao .pd-zap')), limpo(await p.textContent('.pd-auto')));
-igual('o worker manda pelo número da loja', await post('/bancada/despachar-whatsapp', {}), { enviadas: 1, falhas: 0 });
-enviadas = await fetch(BASE + '/meta-falsa/enviadas').then(r => r.json());
+igual('tocou em Aceitar: o aviso sai na hora, pelo painel (sem esperar o despertador)', await vem, { ok: true, enviadas: 1, falhas: 0 });
+enviadas = await enviadasNaMeta();
 const ultima = enviadas[enviadas.length - 1];
-igual('para o cliente, o "pedido aceito", com o nome, a casa e o número do pedido',
-  [ultima.para, ultima.modelo, ultima.vars[0], ultima.vars[1].startsWith('Lanchonete do Zap'), ultima.vars[2]],
-  ['5511977004004', 'pedihub_pedido_confirmado', 'Joana', true, String(ped.numero)]);
-await p.evaluate(() => carregarPedidos());
-await p.waitForFunction(() => /Avisado sozinho/.test((document.querySelector('.pd-auto') || {}).textContent || ''), null, { timeout: 8000 });
-t = limpo(await p.textContent('.pd-auto'));
+igual('o completo ainda em análise: sai o curto, com o nome, a casa e o número do pedido',
+  [ultima.para, ultima.modelo, ultima.vars[0], ultima.vars[1].startsWith('Lanchonete do Zap'), ultima.vars[2], ultima.link],
+  ['5511977004004', 'pedihub_pedido_confirmado', 'Joana', true, String(ped.numero), '']);
+igual('o despertador não manda de novo', await post('/bancada/despachar-whatsapp', {}), { enviadas: 0, falhas: 0 });
+await esperarAuto(id, /Avisado sozinho/);
+t = await textoAuto(id);
+verdade('o cartão vira "Avisado sozinho" sozinho, sem o botão de sempre',
+  /Avisado sozinho/.test(t) && !(await p.$(`#tela-pedidos .pedido-cartao[data-pedido="${id}"] .pd-zap`)), t);
 verdade('"✓ Avisado sozinho: pedido aceito", "Saiu às HH:MM pelo WhatsApp da lanchonete"',
   /✓ Avisado sozinho: pedido aceito/.test(t) && /Saiu às \d\d:\d\d pelo WhatsApp da lanchonete/.test(t), t);
 const horaCasa = await p.evaluate(i => horaDoPedido(whatsLojaDoSalao().avisos[i + ':pedido_confirmado'].enviadoEm), id);
 verdade('a hora é a da casa (o fuso do estabelecimento), como no alto do cartão', t.includes('Saiu às ' + horaCasa), horaCasa + ' | ' + t);
-await post('/meta-falsa/estado', {});
-await p.evaluate(i => mudarPedido(i, 'pronto'), id);
-await p.waitForFunction(i => (pedidosLista.find(x => x.id === i) || {}).status === 'pronto', id, { timeout: 8000 });
-await post('/bancada/despachar-whatsapp', {});
+
+secao('8b. A casa conectada antes do 102 (só os modelos curtos)');
+await post('/bancada/whatsapp-modelos', { salao: salaoId, modelos: Object.fromEntries(CURTOS.map(n => [n, 'APPROVED'])) });
+await post('/meta-falsa/estado', { apagar: COMPLETOS });
+const pedB = await pedir('11977007007');
 await p.evaluate(() => carregarPedidos());
-await p.waitForFunction(() => /pronto para retirada/.test((document.querySelector('.pd-auto') || {}).textContent || ''), null, { timeout: 8000 });
+await p.waitForFunction(n => pedidosLista.some(x => x.numero === n), pedB.numero, { timeout: 8000 });
+const idB = await p.evaluate(n => pedidosLista.find(x => x.numero === n).id, pedB.numero);
+vem = agora();
+await p.evaluate(i => mudarPedido(i, 'em_preparo'), idB);
+igual('aceitou: sai na hora', await vem, { ok: true, enviadas: 1, falhas: 0 });
+enviadas = await enviadasNaMeta();
+igual('o completo não existe nessa casa: sai o curto', enviadas[enviadas.length - 1].modelo, 'pedihub_pedido_confirmado');
+meta = await post('/meta-falsa/estado', {});
+igual('e os três completos são criados na conta dela, sozinhos', COMPLETOS.every(n => meta.modelos.includes(n)), true);
+w = await dono.chamar('whatsapp_da_loja', { p_salao: salaoId });
+igual('o banco lembra deles (em análise), e a casa continua ligada',
+  [COMPLETOS.map(n => (w.modelos || {})[n]), w.estado], [['PENDING', 'PENDING', 'PENDING'], 'ligado']);
+
+secao('8c. A Meta aprova os completos: o pedido completo');
+await post('/meta-falsa/estado', { aprovar: true });
+vem = agora();
+await p.evaluate(i => mudarPedido(i, 'pronto'), id);
+igual('pronto: sai na hora', await vem, { ok: true, enviadas: 1, falhas: 0 });
+enviadas = await enviadasNaMeta();
+let msg = enviadas[enviadas.length - 1];
+igual('"pronto para retirada" completo: o nome, o número, a casa, onde buscar, o total e o pagamento, sem botão',
+  [msg.modelo, msg.vars[0], msg.vars[1], msg.vars[2].startsWith('Lanchonete do Zap'), msg.vars[3], msg.vars[4], msg.vars[5], msg.link],
+  ['pedihub_pedido_retirar', 'Joana', String(ped.numero), true, 'Retirar no balcão', 'R$ 30,00', 'Dinheiro', '']);
+igual('o banco anota o modelo aprovado', (await dono.chamar('whatsapp_da_loja', { p_salao: salaoId })).modelos.pedihub_pedido_retirar, 'APPROVED');
+await esperarAuto(id, /pronto para retirada/);
 verdade('pronto: "✓ Avisado sozinho: pronto para retirada", sem o botão roxo',
-  /✓ Avisado sozinho: pronto para retirada/.test(limpo(await p.textContent('.pd-auto'))) && !(await p.$('.pd-zap-pronto')));
+  /✓ Avisado sozinho: pronto para retirada/.test(await textoAuto(id))
+  && !(await p.$(`#tela-pedidos .pedido-cartao[data-pedido="${id}"] .pd-zap-pronto`)), await textoAuto(id));
 if(process.env.SAIDA){
-  await p.evaluate(() => document.querySelector('.pd-auto').scrollIntoView({ block: 'center' }));
+  await p.evaluate(s => document.querySelector(s).scrollIntoView({ block: 'center' }), autoDe(id));
   await p.waitForTimeout(300);
-  await (await p.$('.pedido-cartao')).screenshot({ path: process.env.SAIDA + '/wz-pedido.png' });
+  await (await p.$(`#tela-pedidos .pedido-cartao[data-pedido="${id}"]`)).screenshot({ path: process.env.SAIDA + '/wz-pedido.png' });
 }
 await p.evaluate(() => trocarModoPedidos('quadro'));
 await p.waitForTimeout(1200);
@@ -287,10 +331,57 @@ verdade('Simples: "✓ Avisado sozinho", sem o botão verde',
   /Avisado sozinho: pronto para retirada/.test(limpo(await p.textContent(`#tela-pedidos3 .ps-card[data-pedido="${id}"] .ps-zap-auto`)))
   && !(await p.$(`#tela-pedidos3 .ps-card[data-pedido="${id}"] a.ps-zap`)));
 await p.evaluate(() => trocarModoPedidos('lista'));
-await p.waitForSelector('#tela-pedidos .pd-auto a.pd-auto-manual', { timeout: 8000 });
-await p.click('#tela-pedidos .pd-auto a.pd-auto-manual');
-await p.waitForSelector('#tela-pedidos .pd-zap-pronto a.pd-zap-b', { timeout: 8000 });
-verdade('"Enviar de novo pelo botão": volta o botão roxo de sempre', !(await p.$('#tela-pedidos .pd-auto')));
+await p.waitForSelector(autoDe(id) + ' a.pd-auto-manual', { timeout: 8000 });
+await p.click(autoDe(id) + ' a.pd-auto-manual');
+await p.waitForSelector(`#tela-pedidos .pedido-cartao[data-pedido="${id}"] .pd-zap-pronto a.pd-zap-b`, { timeout: 8000 });
+verdade('"Enviar de novo pelo botão": volta o botão roxo de sempre', !(await p.$(autoDe(id))));
+
+const pedE = await pedir('11977008008', 'entrega');
+await p.evaluate(() => carregarPedidos());
+await p.waitForFunction(n => pedidosLista.some(x => x.numero === n), pedE.numero, { timeout: 8000 });
+const idE = await p.evaluate(n => pedidosLista.find(x => x.numero === n).id, pedE.numero);
+vem = agora();
+await p.evaluate(i => mudarPedido(i, 'em_preparo'), idE);
+igual('entrega aceita: sai na hora', await vem, { ok: true, enviadas: 1, falhas: 0 });
+enviadas = await enviadasNaMeta();
+msg = enviadas[enviadas.length - 1];
+igual('"pedido aceito" completo: itens com valor, endereço, pagamento, total com a taxa e a previsão',
+  [msg.modelo, msg.vars.length, msg.vars[0], msg.vars[1], msg.vars[3], msg.vars[4], msg.vars[5], msg.vars[6], msg.vars[7]],
+  ['pedihub_pedido_completo', 8, 'Joana', String(pedE.numero), '1x X-Tudo (R$ 30,00)', 'Entrega: Rua das Flores, 120 · Centro',
+   'Dinheiro', 'R$ 35,00 (com R$ 5,00 de entrega)', '30 min']);
+igual('nenhum valor com quebra de linha', msg.vars.some(v => /[\n\t]/.test(v)), false);
+const LINK = 'https://pedihubgestao.com.br/cardapio.html?pedido=' + pedE.token;
+igual('o botão "Acompanhar o pedido" abre o pedido no cardápio', msg.link, LINK);
+vem = agora();
+await p.evaluate(i => mudarPedido(i, 'saiu'), idE);
+igual('saiu para entrega: sai na hora', await vem, { ok: true, enviadas: 1, falhas: 0 });
+enviadas = await enviadasNaMeta();
+msg = enviadas[enviadas.length - 1];
+igual('"saiu para entrega" completo: o endereço, o total, o pagamento e o botão',
+  [msg.modelo, msg.vars.length, msg.vars[3], msg.vars[4], msg.vars[5], msg.link],
+  ['pedihub_pedido_saiu', 6, 'Entrega: Rua das Flores, 120 · Centro', 'R$ 35,00', 'Dinheiro', LINK]);
+verdade('o cartão da entrega: "✓ Avisado sozinho: saiu para entrega"', await esperarAuto(idE, /✓ Avisado sozinho: saiu para entrega/), await textoAuto(idE));
+
+// O link do botão, como o cliente abre: sem o ?salao= (a Meta só deixa variar o fim do endereço).
+const c = await ctx.newPage();
+c.on('pageerror', e => erros.push('cardápio: ' + e.message));
+await c.goto(BASE + '/cardapio.html?pedido=' + pedE.token);
+await c.waitForFunction(() => typeof tela !== 'undefined' && tela === 'acompanhar'
+  && /X-Tudo/.test((document.getElementById('acompanharCorpo') || {}).textContent || ''), null, { timeout: 20000 })
+  .then(() => ok('o link do botão abre o pedido do cliente no cardápio'), () => nao('o link do botão abre o pedido do cliente no cardápio'));
+igual('e o endereço ganha a casa (o voltar leva ao cardápio dela)', new URL(c.url()).searchParams.get('salao'), SLUG);
+await c.goto(BASE + '/cardapio.html?pedido=00000000-0000-4000-8000-000000000000');
+await c.waitForFunction(() => /Não achei este pedido/.test(document.body.textContent), null, { timeout: 20000 })
+  .then(() => ok('link errado: "Não achei este pedido", sem quebrar'), () => nao('link errado: "Não achei este pedido", sem quebrar'));
+await c.close();
+
+// O envio na hora é só para a equipe da casa.
+const outro = aba();
+await outro.criarConta({ email:`zapoutro-${m}@teste.com`, senha:'minhasenhaboa', nome:'Dono de Outra',
+  telefone:'+5511' + (960000000 + (Date.now() % 10000000)) });
+let recusa = '';
+try { await outro.borda('whatsapp-conectar', { acao: 'agora', salaoId }); } catch(e){ recusa = e.message; }
+verdade('outra conta não dispara o envio na hora desta casa', /permissão|Só a equipe|não autorizado/i.test(recusa), recusa);
 
 secao('9. Sem cartão');
 await post('/meta-falsa/estado', { semCartao: true });
@@ -298,9 +389,9 @@ const ped2 = await pedir('11977005005');
 await p.evaluate(() => carregarPedidos());
 await p.waitForFunction(n => pedidosLista.some(x => x.numero === n), ped2.numero, { timeout: 8000 });
 const id2 = await p.evaluate(n => pedidosLista.find(x => x.numero === n).id, ped2.numero);
+vem = agora();
 await p.evaluate(i => mudarPedido(i, 'em_preparo'), id2);
-await p.waitForFunction(i => (pedidosLista.find(x => x.id === i) || {}).status === 'em_preparo', id2, { timeout: 8000 });
-igual('a Meta recusa (sem cartão): nada sai', await post('/bancada/despachar-whatsapp', {}), { enviadas: 0, falhas: 1 });
+igual('a Meta recusa (sem cartão): nada sai', await vem, { ok: true, enviadas: 0, falhas: 1 });
 w = await dono.chamar('whatsapp_da_loja', { p_salao: salaoId });
 igual('a casa para: "sem_cartao"', w.estado, 'sem_cartao');
 await p.evaluate(() => { whatsLojaDoSalao().info = null; return carregarPedidos(); });
@@ -324,14 +415,18 @@ const ped3 = await pedir('11977006006');
 await p.evaluate(() => carregarPedidos());
 await p.waitForFunction(n => pedidosLista.some(x => x.numero === n), ped3.numero, { timeout: 8000 });
 const id3 = await p.evaluate(n => pedidosLista.find(x => x.numero === n).id, ped3.numero);
+vem = agora();
 await p.evaluate(i => mudarPedido(i, 'em_preparo'), id3);
-await p.waitForFunction(i => (pedidosLista.find(x => x.id === i) || {}).status === 'em_preparo', id3, { timeout: 8000 });
-igual('a Meta recusa (código 100): nada sai', await post('/bancada/despachar-whatsapp', {}), { enviadas: 0, falhas: 1 });
+igual('a Meta recusa (código 100): nada sai', await vem, { ok: true, enviadas: 0, falhas: 1 });
 const av3 = (await dono.chamar('whatsapp_avisos_dos_pedidos', { p_salao: salaoId })).find(a => a.pedido === id3) || {};
 verdade('o aviso guarda o motivo que a Meta escreveu',
   /A Meta recusou a mensagem: algum dado não confere\. Motivo da Meta: Parameter of type text is missing text value/.test(av3.erro || ''), av3.erro);
 igual('o aviso tenta de novo depois (pendente), e a casa continua ligada',
   [av3.status, (await dono.chamar('whatsapp_da_loja', { p_salao: salaoId })).estado], ['pendente', 'ligado']);
+await p.evaluate(() => irPara('pedidos'));
+await p.evaluate(() => carregarPedidos());
+verdade('o cartão do pedido: "Enviando sozinho: pedido aceito" (vai tentar de novo)', await esperarAuto(id3, /Enviando sozinho: pedido aceito/), await textoAuto(id3));
+await notificacoes();
 await post('/meta-falsa/estado', { recusar: '' });
 
 secao('10. Desconectar e esconder');

@@ -165,6 +165,7 @@ preparar() {
   carregar "$RAIZ/supabase/97_taxa_a_combinar.sql"
   carregar "$RAIZ/supabase/100_pix_recebido.sql"
   carregar "$RAIZ/supabase/101_whatsapp_loja.sql"
+  carregar "$RAIZ/supabase/102_whatsapp_completo.sql"
   carregar "$AQUI/00_ajuda.sql"
 }
 

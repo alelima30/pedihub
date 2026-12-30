@@ -205,6 +205,11 @@ $$;
    o resultado volta por notificacao_resultado. Só os quatro avisos do
    cliente, só da casa ligada, só os avisos que a casa deixou ligados. Leva
    junto o número e o token da casa: quem chama é o worker, como service_role. */
+/* ⚠ UMA VERSÃO SÓ. O 102 troca esta por (p_lote, p_salao). Colar o 101 de
+   novo depois dele deixaria as duas, e a chamada do worker (só p_lote) ficaria
+   ambígua: a fila da casa parava. Volta a esta, e o 102 colado de novo põe a
+   completa no lugar. */
+drop function if exists public.notificacao_proxima_loja(int, uuid);
 create or replace function public.notificacao_proxima_loja(p_lote int default 1)
 returns table (id uuid, salao_id uuid, destino text, corpo text, tipo text,
                modelo text, variaveis jsonb, phone_id text, token text)

@@ -8446,6 +8446,24 @@ function tokenDoPedidoNoLink(){
     return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(t) ? t.toLowerCase() : '';
   }catch(e){ return ''; }
 }
+async function abrirPedidoSemCasa(token){
+  let d = null;
+  try{ d = await Dados.chamar('meu_pedido', { p_token: token }); }catch(e){}
+  if(d && d.slug){
+    try{
+      const u = new URL(location.href);
+      u.searchParams.set('salao', d.slug);
+      history.replaceState(null, '', u.pathname + u.search);
+    }catch(e){}
+    abrirSalaoDaNuvem(d.slug);
+    return;
+  }
+  irPara('saloes', true);
+  soORecadoDosSaloes();
+  document.getElementById('listaSaloes').innerHTML =
+    `<div class="recado"><b>Não achei este pedido.</b><br>
+      Confira o link com o restaurante, que pode mandar de novo pelo WhatsApp.</div>`;
+}
 function abrirPedidoDoLink(token){
   if(!meusPedidosGuardados().some(x => x && x.token === token)) guardarPedido(token, null);
   abrirAcompanhar(token);
@@ -10152,6 +10170,12 @@ function registrarServiceWorker(){
   if(slug){
     if(NA_NUVEM){ abrirSalaoDaNuvem(slug); }
     else entrarNoSalao(slug);
+  } else if(NA_NUVEM && tokenDoPedidoNoLink()){
+    /* O botão "Acompanhar o pedido" do aviso automático no WhatsApp (102):
+       a Meta só deixa uma parte variável, no fim do endereço, e ela é o código
+       do pedido. O pedido diz de qual restaurante ele é, e o endereço ganha o
+       ?salao= de sempre antes de abrir. */
+    abrirPedidoSemCasa(tokenDoPedidoNoLink());
   } else if(NA_NUVEM){
     /* Sem apelido no endereço não há o que abrir, e agora não há mesmo: a
        lista de restaurantes da plataforma deixou de existir para quem não fez login

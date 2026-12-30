@@ -274,9 +274,10 @@ const ctxMp = {
    Graph API falsa. Uma conta (WABA) com um número, os modelos que a casa
    cria e as mensagens que saem.
 
-     POST /meta-falsa/estado { semCartao, recusar, aprovar, zerar }   muda a Meta
+     POST /meta-falsa/estado { semCartao, recusar, aprovar (true ou nomes), apagar, zerar }   muda a Meta
      GET  /meta-falsa/enviadas                              o que saiu
-     POST /bancada/despachar-whatsapp                       uma volta do worker */
+     POST /bancada/despachar-whatsapp                       uma volta do worker
+     POST /bancada/whatsapp-modelos { salao, modelos }      os modelos que o banco lembra */
 const metaFalsa = { seq: 0, modelos: new Map(), enviadas: [], semCartao: false, recusar: '', assinada: false, registrada: false };
 const META_WABA = '102030405060', META_PHONE = '908070605040';
 async function fetchMetaFalsa(url, opc = {}){
@@ -312,7 +313,16 @@ async function fetchMetaFalsa(url, opc = {}){
       if(metaFalsa.modelos.has(corpo.name)) return erro(100, 'already exists');
       const n = (String((corpo.components || [])[0]?.text || '').match(/\{\{\d+\}\}/g) || []).length;
       if(corpo.category !== 'UTILITY' || n !== (((corpo.components || [])[0]?.example?.body_text || [])[0] || []).length) return erro(100, 'bad template');
-      metaFalsa.modelos.set(corpo.name, { name: corpo.name, language: corpo.language, status: 'PENDING', n });
+      /* O botão de link (102): o endereço com a parte variável só no fim, e o
+         exemplo com o endereço inteiro, como a Meta exige. */
+      const bts = ((corpo.components || []).find(c => c.type === 'BUTTONS') || {}).buttons || [];
+      for(const b of bts){
+        if(b.type !== 'URL' || !/^https:\/\/[^{}]+\{\{1\}\}$/.test(String(b.url || ''))
+           || !Array.isArray(b.example) || !String(b.example[0] || '').startsWith(String(b.url).replace('{{1}}', '')))
+          return erro(100, 'bad button');
+      }
+      metaFalsa.modelos.set(corpo.name, { name: corpo.name, language: corpo.language, status: 'PENDING', n,
+        botao: bts.length ? String(bts[0].url) : '', texto: String((corpo.components || [])[0]?.text || '') });
       return resp(200, { id: String(++metaFalsa.seq), status: 'PENDING', category: 'UTILITY' });
     }
     return resp(200, { data: [...metaFalsa.modelos.values()].map(m => ({ name: m.name, status: m.status, language: m.language })) });
@@ -322,10 +332,18 @@ async function fetchMetaFalsa(url, opc = {}){
     if(metaFalsa.recusar) return erro(100, '(#100) Invalid parameter', metaFalsa.recusar);
     const m = metaFalsa.modelos.get(corpo.template?.name);
     if(!m || m.status !== 'APPROVED') return erro(132001, 'Template name does not exist in the translation');
-    const vars = corpo.template?.components?.[0]?.parameters || [];
+    const comps = corpo.template?.components || [];
+    const vars = (comps.find(c => c.type === 'body') || {}).parameters || [];
     if(vars.length !== m.n) return erro(132000, 'Number of parameters does not match');
+    // A Meta recusa valor vazio, com quebra de linha ou com mais de 4 espaços seguidos.
+    if(vars.some(v => !String(v.text || '').trim() || /[\n\t]| {5,}/.test(String(v.text))))
+      return erro(100, '(#100) Invalid parameter', 'Param text cannot have new-line/tab characters or more than 4 consecutive spaces');
+    const bt = comps.find(c => c.type === 'button');
+    if(!!m.botao !== !!bt || (bt && (bt.sub_type !== 'url' || String(bt.index) !== '0' || !(bt.parameters || [])[0]?.text)))
+      return erro(132000, 'Number of parameters does not match');
     const id = 'wamid.FALSO.' + (++metaFalsa.seq);
-    metaFalsa.enviadas.push({ id, para: corpo.to, modelo: corpo.template.name, vars: vars.map(v => v.text) });
+    metaFalsa.enviadas.push({ id, para: corpo.to, modelo: corpo.template.name, vars: vars.map(v => v.text),
+      link: bt ? m.botao.replace('{{1}}', bt.parameters[0].text) : '' });
     return resp(200, { messages: [{ id }] });
   }
   return resp(404, { error: { code: 803, message: 'not found ' + caminho } });
@@ -389,10 +407,19 @@ const http_ = http.createServer(async (req, res) => {
       if(b.zerar){ metaFalsa.modelos.clear(); metaFalsa.enviadas = []; metaFalsa.semCartao = false; metaFalsa.recusar = ''; metaFalsa.assinada = false; metaFalsa.registrada = false; }
       if(typeof b.semCartao === 'boolean') metaFalsa.semCartao = b.semCartao;
       if(typeof b.recusar === 'string') metaFalsa.recusar = b.recusar;
-      if(b.aprovar) for(const m of metaFalsa.modelos.values()) m.status = 'APPROVED';
+      if(b.aprovar) for(const m of metaFalsa.modelos.values())
+        if(b.aprovar === true || [].concat(b.aprovar).includes(m.name)) m.status = 'APPROVED';
+      // Tirar modelos (a casa conectada antes do 102 não tem os completos).
+      for(const nome of [].concat(b.apagar || [])) metaFalsa.modelos.delete(nome);
       return json(res, 200, { ok: true, modelos: [...metaFalsa.modelos.keys()], assinada: metaFalsa.assinada, registrada: metaFalsa.registrada });
     }
     if(u.pathname === '/meta-falsa/enviadas') return json(res, 200, metaFalsa.enviadas);
+    // A casa conectada antes do 102 (só os quatro modelos curtos no banco).
+    if(u.pathname === '/bancada/whatsapp-modelos'){
+      const b = await corpoDe(req) || {};
+      await rpcWa('whatsapp_loja_modelos', { p_salao: b.salao, p_modelos: b.modelos, p_religar: false });
+      return json(res, 200, { ok: true });
+    }
     if(u.pathname === '/bancada/despachar-whatsapp'){
       return json(res, 200, await WA.despachar(ctxWa, Date.now() + 3000, 0));
     }

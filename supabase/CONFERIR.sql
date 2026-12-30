@@ -1980,13 +1980,24 @@ with conferencia(ordem, item, veredito, detalhe) as (
   /* PediHub (101): o WhatsApp da lanchonete, conectado pela Meta. */
   select 116, 'WhatsApp da lanchonete (conectado pela Meta)',
          case when to_regclass('public.whatsapp_lojas') is null
-                or to_regprocedure('public.notificacao_proxima_loja(integer)') is null
+                or (to_regprocedure('public.notificacao_proxima_loja(integer)') is null
+                    and to_regprocedure('public.notificacao_proxima_loja(integer,uuid)') is null)
                 or position('whatsapp_lojas' in pg_get_functiondef('public.notificacao_proxima(integer)'::regprocedure)) = 0
               then 'FALTA' else 'certo' end,
          case when to_regclass('public.whatsapp_lojas') is null
-                or to_regprocedure('public.notificacao_proxima_loja(integer)') is null
+                or (to_regprocedure('public.notificacao_proxima_loja(integer)') is null
+                    and to_regprocedure('public.notificacao_proxima_loja(integer,uuid)') is null)
                 or position('whatsapp_lojas' in pg_get_functiondef('public.notificacao_proxima(integer)'::regprocedure)) = 0
               then 'cole o 101_whatsapp_loja.sql' else '' end
+  union all
+  /* PediHub (102): o aviso com o pedido completo, e o envio na hora. */
+  select 117, 'WhatsApp da lanchonete com o pedido completo',
+         case when to_regprocedure('public.aviso_completo(uuid,text)') is null
+                or to_regprocedure('public.notificacao_proxima_loja(integer,uuid)') is null
+              then 'FALTA' else 'certo' end,
+         case when to_regprocedure('public.aviso_completo(uuid,text)') is null
+                or to_regprocedure('public.notificacao_proxima_loja(integer,uuid)') is null
+              then 'cole o 102_whatsapp_completo.sql' else '' end
   union all
   /* OS ACENTOS. Colado com a codificação errada, o banco fica com "Ã£" no
      lugar de "ã" — no nome do plano que o dono vê e em todo texto das

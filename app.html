@@ -2425,7 +2425,7 @@ function ligarViradaDoDia(){
 
    Sobe a cada correção publicada. É o mesmo número do `sw.js`, e é de
    propósito: se os dois discordassem, o carimbo mentiria. */
-const VERSAO_APP = 'v9.94a2a9';
+const VERSAO_APP = 'v9.34a76f';
 
 function recarregarDeVerdade(){
   /* Recarregar com F5 pode devolver a mesma página do cache. Isto derruba o
@@ -27073,6 +27073,27 @@ async function atualizarAvisosAuto(){
     w.avisos = m;
   }catch(e){}
 }
+/* "DEMOROU PARA CHEGAR" (102). O aviso entra na fila quando o pedido muda, e
+   a fila só andava na volta do despertador. Agora o painel pede o envio na
+   hora: a função manda o que está na fila DESTA casa e volta. O despertador
+   continua, para o que sobrar (a internet caiu, o painel fechou). Sem esperar
+   a resposta: a tela de pedidos não fica presa. Quando volta, o cartão do
+   pedido troca "Enviando sozinho" por "Avisado sozinho". Só casa conectada,
+   com a conexão ligada. */
+const WZ_STATUS_COM_AVISO = ['em_preparo', 'saiu', 'pronto', 'cancelado'];
+function whatsAgora(status){
+  if(!NA_NUVEM || !WZ_STATUS_COM_AVISO.includes(status)) return;
+  const w = whatsLojaDoSalao();
+  if(!w.info || !w.info.conectado || w.info.estado !== 'ligado') return;
+  const salao = salaoAtual;
+  Dados.borda('whatsapp-conectar', { acao: 'agora', salaoId: salao })
+    .then(async () => {
+      if(salao !== salaoAtual) return;
+      await atualizarAvisosAuto();
+      if(salao === salaoAtual) desenharPedidos();
+    })
+    .catch(() => {});
+}
 function caixaAutoDoPedido(p, simples){
   if(!whatsLojaVisivel()) return '';
   const w = whatsLojaDoSalao();
@@ -27559,6 +27580,8 @@ async function mudarPedidoAgora(id, status){
     pintarSeloDePedidos();
     // Entregue vira venda (65): a faixa do dia busca o valor novo na hora.
     if(status === 'entregue' || status === 'cancelado') resumoDiaEm = 0;
+    // O aviso no WhatsApp da lanchonete sai na hora, sem esperar a fila (102).
+    whatsAgora(status);
   }
   await carregarPedidos();
 }

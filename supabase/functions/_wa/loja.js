@@ -24,7 +24,8 @@
         número de outra casa);
      3. assina a conta para os avisos de entregue e lido (o webhook);
      4. registra o número, quando NÃO é coexistência (o número só da API);
-     5. cria os quatro modelos de mensagem do pedido na conta da casa;
+     5. cria os modelos de mensagem do pedido na conta da casa (os quatro
+        curtos do 101 e os três completos do 102);
      6. grava tudo no banco, com o token numa tabela que só o servidor lê.
 
    ── ⚠ O QUE NUNCA SAI ────────────────────────────────────────────────────
@@ -50,7 +51,30 @@ export const MODELOS = {
   pedihub_pedido_cancelado: {
     texto: 'Olá, {{1}}. O pedido #{{2}} foi cancelado.\n\n🏪 {{3}}\nMotivo: {{4}}\n\nQualquer dúvida, fale com o estabelecimento.',
     exemplo: ['Bruna', '12', 'Lanche do Zé', 'acabou a massa'] },
+
+  /* Os COMPLETOS (102): o pedido inteiro, com o botão "Acompanhar o pedido".
+     A ordem das variáveis é a de `aviso_completo()` no banco. A Meta não
+     aceita quebra de linha dentro de um valor: os itens vêm numa linha só,
+     separados por " · ". Enquanto um destes está em análise, sai o curto. */
+  pedihub_pedido_completo: {
+    texto: '✅ *Pedido confirmado!*\n\nOlá, {{1}}! O seu pedido #{{2}} foi confirmado.\n\n🏪 {{3}}\n🧾 Itens: {{4}}\n📍 {{5}}\n💳 Pagamento: {{6}}\n💰 Total: {{7}}\n⏱️ Previsão: {{8}}\n\nObrigado pela preferência!',
+    exemplo: ['Bruna', '12', 'Lanche do Zé', '1x X-Salada, obs.: sem cebola (R$ 22,00) · 1x Milk-shake, Sabor: Morango (R$ 18,00)',
+      'Entrega: Rua das Flores, 120 · Cidade Nova', 'Dinheiro, troco para R$ 50,00', 'R$ 45,00 (com R$ 5,00 de entrega)', '30 min'],
+    botao: true },
+  pedihub_pedido_saiu: {
+    texto: '🛵 *Seu pedido saiu para entrega!*\n\nOlá, {{1}}! O pedido #{{2}} já está a caminho.\n\n🏪 {{3}}\n📍 {{4}}\n💰 Total: {{5}}\n💳 Pagamento: {{6}}\n\nAté já!',
+    exemplo: ['Bruna', '12', 'Lanche do Zé', 'Entrega: Rua das Flores, 120 · Cidade Nova', 'R$ 45,00', 'Dinheiro, troco para R$ 50,00'],
+    botao: true },
+  pedihub_pedido_retirar: {
+    texto: '✅ *Seu pedido está pronto para retirada!*\n\nOlá, {{1}}! O pedido #{{2}} já está pronto. Pode vir buscar.\n\n🏪 {{3}}\n📍 {{4}}\n💰 Total: {{5}}\n💳 Pagamento: {{6}}\n\nAté já!',
+    exemplo: ['Bruna', '12', 'Lanche do Zé', 'Retirar em: Rua Principal, 45 · Centro', 'R$ 40,00', 'Pix, já pago'] },
 };
+
+/* O botão "Acompanhar o pedido": o endereço do link do cliente, com o código
+   do pedido no fim (a Meta só deixa a parte variável no fim). O cardápio
+   acha a casa pelo código (cardapio.html, tokenDoPedidoNoLink). */
+export const SITE = 'https://pedihubgestao.com.br';
+const urlDoBotao = ctx => ((ctx.env && ctx.env.site) || SITE) + '/cardapio.html?pedido={{1}}';
 
 const versao = ctx => (ctx.env && ctx.env.versao) || 'v27.0';
 const idioma = ctx => (ctx.env && ctx.env.idioma) || 'pt_BR';
@@ -179,8 +203,8 @@ export async function conectar(ctx, corpo, comoDono) {
   }
 }
 
-/* Cria os quatro modelos na conta da casa (o que já existe fica) e devolve
-   o status de cada um na Meta: { nome: 'APPROVED' | 'PENDING' | ... }. */
+/* Cria os modelos na conta da casa (o que já existe fica) e devolve o status
+   de cada um na Meta: { nome: 'APPROVED' | 'PENDING' | ... }. */
 export async function criarModelos(ctx, waba, token) {
   const atuais = await statusDosModelos(ctx, waba, token);
   for (const [nome, m] of Object.entries(MODELOS)) {
@@ -188,7 +212,10 @@ export async function criarModelos(ctx, waba, token) {
     try {
       const r = await graph(ctx, '/' + waba + '/message_templates', { metodo: 'POST', token, corpo: {
         name: nome, language: idioma(ctx), category: 'UTILITY',
-        components: [{ type: 'BODY', text: m.texto, example: { body_text: [m.exemplo] } }] } });
+        components: [{ type: 'BODY', text: m.texto, example: { body_text: [m.exemplo] } }].concat(m.botao
+          ? [{ type: 'BUTTONS', buttons: [{ type: 'URL', text: 'Acompanhar o pedido', url: urlDoBotao(ctx),
+                 example: [urlDoBotao(ctx).replace('{{1}}', '6f1c2d3e-4b5a-4c6d-8e7f-901234567890')] }] }]
+          : []) } });
       atuais[nome] = String(r.status || 'PENDING');
     } catch (e) {
       console.error('whatsapp-conectar: modelo', nome, e.message);
@@ -258,6 +285,15 @@ export async function acao(ctx, corpo, comoDono) {
   if (a === 'conectar') return conectar(ctx, corpo, comoDono);
   const salao = String((corpo && corpo.salaoId) || '');
   if (!/^[0-9a-f-]{36}$/i.test(salao)) return resposta(400, { erro: 'Faltou o estabelecimento.' });
+  /* "Demorou para chegar": o painel pede o envio NA HORA em que a casa toca
+     em Aceitar, Saiu, Pronto ou Cancelar, sem esperar o despertador. Quem
+     atende também muda o pedido, por isso a porta é a da equipe (e não a do
+     dono). Só a fila desta casa; o despertador continua para o resto. */
+  if (a === 'agora') {
+    try { await comoDono('whatsapp_da_loja', { p_salao: salao }); }
+    catch (e) { return resposta(403, { erro: 'Sem permissão neste estabelecimento.' }); }
+    return resposta(200, Object.assign({ ok: true }, await despachar(ctx, Date.now() + 6000, 0, salao)));
+  }
   try { await comoDono('whatsapp_posso_conectar', { p_salao: salao }); }
   catch (e) { return resposta(403, { erro: 'Só o dono ou quem administra mexe na conexão do WhatsApp.' }); }
   if (a === 'conferir') return conferir(ctx, salao);
@@ -279,8 +315,11 @@ export async function mandar(ctx, alvo) {
     const r = await graph(ctx, '/' + alvo.phone_id + '/messages', { metodo: 'POST', token: alvo.token, corpo: {
       messaging_product: 'whatsapp', to: paraMeta(alvo.destino), type: 'template',
       template: { name: alvo.modelo, language: { code: idioma(ctx) },
-        components: (alvo.variaveis || []).length
-          ? [{ type: 'body', parameters: alvo.variaveis.map(v => ({ type: 'text', text: String(v) })) }] : [] } } });
+        components: ((alvo.variaveis || []).length
+          ? [{ type: 'body', parameters: alvo.variaveis.map(v => ({ type: 'text', text: String(v) })) }] : [])
+          .concat(alvo.botao
+            ? [{ type: 'button', sub_type: 'url', index: '0', parameters: [{ type: 'text', text: String(alvo.botao) }] }]
+            : []) } } });
     return { ok: true, wamId: (r.messages && r.messages[0] && r.messages[0].id) || null };
   } catch (e) {
     console.error('whatsapp: a Meta recusou', e.codigo || 'rede', e.detalhe || '');
@@ -305,14 +344,42 @@ async function registrarParada(ctx, salao, codigo) {
   return false;
 }
 
-/* Despacha a fila das casas conectadas até `ate` (ms). Devolve as contas. */
-export async function despachar(ctx, ate, entreMs = 900) {
+/* O aviso completo (102), e o curto de reserva. O completo sai primeiro; se
+   a Meta diz que o modelo não existe ou ainda está em análise (os erros 132…),
+   sai o curto na mesma volta, e a casa que ainda não tem os completos ganha
+   os modelos (uma vez: depois eles constam em `modelos`). O modelo que a
+   Meta recusou de vez nem é tentado. */
+async function mandarOMelhor(ctx, alvo) {
+  const c = alvo.completo;
+  const ja = alvo.modelos || {};
+  if (!c || !c.modelo || !MODELOS[c.modelo] || ja[c.modelo] === 'REJECTED') return mandar(ctx, alvo);
+  const r = await mandar(ctx, Object.assign({}, alvo, { modelo: c.modelo, variaveis: c.variaveis || [], botao: c.botao || null }));
+  if (r.ok) {
+    if (ja[c.modelo] !== 'APPROVED') await anotarModelo(ctx, alvo, { [c.modelo]: 'APPROVED' });
+    return r;
+  }
+  if (!/^132/.test(String(r.codigo))) return r;
+  if (Object.keys(MODELOS).some(n => !ja[n]) && alvo.waba_id) {
+    try { await anotarModelo(ctx, alvo, await criarModelos(ctx, alvo.waba_id, alvo.token)); }
+    catch (e) { console.error('whatsapp: criar os modelos completos', e.codigo || '', e.detalhe || ''); }
+  }
+  return mandar(ctx, alvo);
+}
+async function anotarModelo(ctx, alvo, novos) {
+  alvo.modelos = Object.assign({}, alvo.modelos || {}, novos);
+  await ctx.rpc('whatsapp_loja_modelos', { p_salao: alvo.salao_id, p_modelos: alvo.modelos, p_religar: false });
+}
+
+/* Despacha a fila das casas conectadas até `ate` (ms). Devolve as contas.
+   Com `salao`, só a fila daquela casa (o envio na hora, pelo painel). */
+export async function despachar(ctx, ate, entreMs = 900, salao = null) {
   let enviadas = 0, falhas = 0;
+  const args = salao ? { p_lote: 1, p_salao: salao } : { p_lote: 1 };
   while (Date.now() < ate) {
-    const lote = await ctx.rpc('notificacao_proxima_loja', { p_lote: 1 });
+    const lote = await ctx.rpc('notificacao_proxima_loja', args);
     if (!lote || !lote.length) break;
     const alvo = lote[0];
-    const r = await mandar(ctx, alvo);
+    const r = await mandarOMelhor(ctx, alvo);
     await ctx.rpc('notificacao_resultado', {
       p_id: alvo.id, p_ok: r.ok, p_wam_id: r.ok ? r.wamId : null,
       p_codigo: r.ok ? null : r.codigo, p_msg: r.ok ? null : r.msg });

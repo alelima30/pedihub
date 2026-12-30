@@ -197,6 +197,7 @@ partes.append(limpar(open('supabase/96_chamados.sql', encoding='utf-8').read()))
 partes.append(limpar(open('supabase/97_taxa_a_combinar.sql', encoding='utf-8').read()))
 partes.append(limpar(open('supabase/100_pix_recebido.sql', encoding='utf-8').read()))
 partes.append(limpar(open('supabase/101_whatsapp_loja.sql', encoding='utf-8').read()))
+partes.append(limpar(open('supabase/102_whatsapp_completo.sql', encoding='utf-8').read()))
 
 # ⚠ E O 09_cliente.sql POR ÚLTIMO, porque é dele o `agendar()` que vale.
 #
