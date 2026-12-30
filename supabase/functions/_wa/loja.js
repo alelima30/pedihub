@@ -72,6 +72,11 @@ async function graph(ctx, caminho, { metodo = 'GET', token, corpo, query } = {})
       + (er.code || r.status) + ' ' + String(er.message || '').slice(0, 160));
     e.codigo = String(er.code || r.status);
     e.sub = er.error_subcode ? String(er.error_subcode) : '';
+    /* O motivo que a Meta escreveu ("Parameter of type text is missing…").
+       Sem ele, o código 100 diz só "algum dado não confere" e ninguém sabe
+       qual. Não leva o token: ele vai no cabeçalho, e a Meta não o repete. */
+    e.detalhe = String((er.error_data && er.error_data.details) || er.error_user_msg || er.message || '')
+      .replace(/\s+/g, ' ').trim().slice(0, 200);
     throw e;
   }
   return dados;
@@ -80,16 +85,20 @@ async function graph(ctx, caminho, { metodo = 'GET', token, corpo, query } = {})
 const so = v => String(v == null ? '' : v).replace(/\D/g, '');
 const resposta = (status, corpo) => ({ status, corpo });
 
-/* As frases que a casa lê. O código da Meta fica no log. */
+/* As frases que a casa lê. Quando a frase não explica tudo, vai junto o
+   motivo que a Meta escreveu (e.detalhe), para o suporte saber o que houve. */
 export function fraseDoErro(e) {
   const c = String((e && e.codigo) || '');
+  const meta = e && e.detalhe ? ' Motivo da Meta: ' + e.detalhe : '';
   if (c === '131042') return 'Falta o cartão na Meta. Cadastre a forma de pagamento da conta do WhatsApp e confira de novo.';
   if (c === '132001') return 'O modelo da mensagem ainda está em análise na Meta. Costuma levar alguns minutos.';
   if (c === '131026' || c === '131030') return 'Este número não recebe mensagens pelo WhatsApp (confira o número).';
   if (c === '190' || c === '10' || c === '200') return 'A conexão com a Meta caiu. Toque em Conectar WhatsApp de novo.';
   if (c === '133010') return 'O número ainda não terminou de conectar na Meta. Tente de novo em alguns minutos.';
   if (c === '133005' || c === '133006') return 'A Meta pediu a confirmação de duas etapas do número. Desconecte e conecte de novo.';
-  return 'A Meta não aceitou agora. Tente de novo em alguns minutos.';
+  if (c === '131021') return 'O número do cliente é o mesmo da lanchonete: o WhatsApp não manda mensagem para o próprio número.';
+  if (c === '100') return 'A Meta recusou a mensagem: algum dado não confere.' + meta;
+  return 'A Meta não aceitou agora. Tente de novo em alguns minutos.' + meta;
 }
 
 /* ── 1) CONECTAR ────────────────────────────────────────────────────────── */
@@ -227,7 +236,7 @@ export async function teste(ctx, salao, telefone) {
     modelo: 'pedihub_pedido_confirmado', variaveis: vars });
   if (r.ok) return resposta(200, { ok: true });
   await registrarParada(ctx, salao, r.codigo);
-  return resposta(502, { erro: fraseDoErro(r) });
+  return resposta(502, { erro: r.msg });
 }
 
 /* ── 4) DESCONECTAR ────────────────────────────────────────────────────── */
@@ -274,6 +283,7 @@ export async function mandar(ctx, alvo) {
           ? [{ type: 'body', parameters: alvo.variaveis.map(v => ({ type: 'text', text: String(v) })) }] : [] } } });
     return { ok: true, wamId: (r.messages && r.messages[0] && r.messages[0].id) || null };
   } catch (e) {
+    console.error('whatsapp: a Meta recusou', e.codigo || 'rede', e.detalhe || '');
     return { ok: false, codigo: e.codigo || 'rede', msg: fraseDoErro(e) };
   }
 }

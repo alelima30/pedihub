@@ -318,6 +318,22 @@ await p.click('#cartaoWhatsLoja button:has-text("Já cadastrei, conferir")');
 await p.waitForSelector('#cartaoWhatsLoja .wz-tog', { timeout: 8000 });
 igual('"Já cadastrei, conferir" religa', (await dono.chamar('whatsapp_da_loja', { p_salao: salaoId })).estado, 'ligado');
 
+secao('9b. A Meta recusa com o código 100: o motivo fica guardado');
+await post('/meta-falsa/estado', { recusar: 'Parameter of type text is missing text value' });
+const ped3 = await pedir('11977006006');
+await p.evaluate(() => carregarPedidos());
+await p.waitForFunction(n => pedidosLista.some(x => x.numero === n), ped3.numero, { timeout: 8000 });
+const id3 = await p.evaluate(n => pedidosLista.find(x => x.numero === n).id, ped3.numero);
+await p.evaluate(i => mudarPedido(i, 'em_preparo'), id3);
+await p.waitForFunction(i => (pedidosLista.find(x => x.id === i) || {}).status === 'em_preparo', id3, { timeout: 8000 });
+igual('a Meta recusa (código 100): nada sai', await post('/bancada/despachar-whatsapp', {}), { enviadas: 0, falhas: 1 });
+const av3 = (await dono.chamar('whatsapp_avisos_dos_pedidos', { p_salao: salaoId })).find(a => a.pedido === id3) || {};
+verdade('o aviso guarda o motivo que a Meta escreveu',
+  /A Meta recusou a mensagem: algum dado não confere\. Motivo da Meta: Parameter of type text is missing text value/.test(av3.erro || ''), av3.erro);
+igual('o aviso tenta de novo depois (pendente), e a casa continua ligada',
+  [av3.status, (await dono.chamar('whatsapp_da_loja', { p_salao: salaoId })).estado], ['pendente', 'ligado']);
+await post('/meta-falsa/estado', { recusar: '' });
+
 secao('10. Desconectar e esconder');
 await p.click('#cartaoWhatsLoja button:has-text("Desconectar")');
 await p.waitForSelector('#btConectarWhats', { timeout: 8000 });

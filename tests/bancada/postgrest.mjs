@@ -274,16 +274,16 @@ const ctxMp = {
    Graph API falsa. Uma conta (WABA) com um número, os modelos que a casa
    cria e as mensagens que saem.
 
-     POST /meta-falsa/estado { semCartao, aprovar, zerar }   muda a Meta
+     POST /meta-falsa/estado { semCartao, recusar, aprovar, zerar }   muda a Meta
      GET  /meta-falsa/enviadas                              o que saiu
      POST /bancada/despachar-whatsapp                       uma volta do worker */
-const metaFalsa = { seq: 0, modelos: new Map(), enviadas: [], semCartao: false, assinada: false, registrada: false };
+const metaFalsa = { seq: 0, modelos: new Map(), enviadas: [], semCartao: false, recusar: '', assinada: false, registrada: false };
 const META_WABA = '102030405060', META_PHONE = '908070605040';
 async function fetchMetaFalsa(url, opc = {}){
   const u = new URL(url);
   const corpo = opc.body ? JSON.parse(opc.body) : {};
   const resp = (status, obj) => ({ ok: status < 400, status, json: async () => obj });
-  const erro = (code, message) => resp(400, { error: { code, message } });
+  const erro = (code, message, details) => resp(400, { error: { code, message, ...(details ? { error_data: { details } } : {}) } });
   const caminho = u.pathname.replace(/^\/v\d+\.\d+/, '');
   const metodo = opc.method || 'GET';
   if(caminho === '/oauth/access_token'){
@@ -319,6 +319,7 @@ async function fetchMetaFalsa(url, opc = {}){
   }
   if(caminho === '/' + META_PHONE + '/messages' && metodo === 'POST'){
     if(metaFalsa.semCartao) return erro(131042, 'Business eligibility payment issue');
+    if(metaFalsa.recusar) return erro(100, '(#100) Invalid parameter', metaFalsa.recusar);
     const m = metaFalsa.modelos.get(corpo.template?.name);
     if(!m || m.status !== 'APPROVED') return erro(132001, 'Template name does not exist in the translation');
     const vars = corpo.template?.components?.[0]?.parameters || [];
@@ -385,8 +386,9 @@ const http_ = http.createServer(async (req, res) => {
     // ── O WHATSAPP DA LANCHONETE E A META DE MENTIRA (101) ──
     if(u.pathname === '/meta-falsa/estado'){
       const b = await corpoDe(req) || {};
-      if(b.zerar){ metaFalsa.modelos.clear(); metaFalsa.enviadas = []; metaFalsa.semCartao = false; metaFalsa.assinada = false; metaFalsa.registrada = false; }
+      if(b.zerar){ metaFalsa.modelos.clear(); metaFalsa.enviadas = []; metaFalsa.semCartao = false; metaFalsa.recusar = ''; metaFalsa.assinada = false; metaFalsa.registrada = false; }
       if(typeof b.semCartao === 'boolean') metaFalsa.semCartao = b.semCartao;
+      if(typeof b.recusar === 'string') metaFalsa.recusar = b.recusar;
       if(b.aprovar) for(const m of metaFalsa.modelos.values()) m.status = 'APPROVED';
       return json(res, 200, { ok: true, modelos: [...metaFalsa.modelos.keys()], assinada: metaFalsa.assinada, registrada: metaFalsa.registrada });
     }
